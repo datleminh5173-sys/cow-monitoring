@@ -11,3 +11,5 @@ data/detection/labels/*
 data/pose/images/*
 data/pose/labels/*
 runs/
+pose_dataset.zip
+
