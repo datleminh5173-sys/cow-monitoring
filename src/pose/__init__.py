@@ -1,0 +1,1 @@
+"""Cow pose training package."""

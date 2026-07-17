@@ -1,0 +1,13 @@
+__pycache__/
+*.py[cod]
+.venv/
+.pytest_cache/
+models/**/*.pt
+outputs/*
+!outputs/**/.gitkeep
+data/raw/*
+data/detection/images/*
+data/detection/labels/*
+data/pose/images/*
+data/pose/labels/*
+runs/

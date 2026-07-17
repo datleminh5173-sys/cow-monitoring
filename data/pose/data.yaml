@@ -1,0 +1,8 @@
+path: data/pose
+train: images/train
+val: images/val
+test: images/test
+names:
+  0: cow
+kpt_shape: [18, 3]
+flip_idx: [0, 1, 2, 3, 4, 5, 6, 7, 11, 12, 10, 9, 13, 16, 17, 15, 14, 8]
