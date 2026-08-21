@@ -136,6 +136,7 @@ pose_dataset.zip
 outputs/*
 !outputs/**/.gitkeep
 node_modules/
+reports/**/*.odp
 
 # ---- Vendored repository / external checkout ----
 /xtcocoapi/
