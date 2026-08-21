@@ -1,0 +1,22 @@
+# Feed density calibration per feed type (kg/mÂ³)
+tmr:
+  base_density: 450
+  reference_moisture: 45
+  moisture_coefficient: 3.5
+silage:
+  base_density: 600
+  reference_moisture: 65
+  moisture_coefficient: 5.0
+hay:
+  base_density: 80
+  reference_moisture: 12
+  moisture_coefficient: 1.5
+concentrate:
+  base_density: 700
+  reference_moisture: 12
+  moisture_coefficient: 2.0
+elephant_grass:
+  base_density: 280
+  reference_moisture: 78
+  moisture_coefficient: 4.0
+

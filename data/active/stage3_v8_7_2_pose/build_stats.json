@@ -1,0 +1,12 @@
+{
+    "seed":  20260818,
+    "train_images":  20968,
+    "val_images":  586,
+    "test_images":  293,
+    "train_manifest_rows":  20968,
+    "high_res_train_rows":  13932,
+    "crowded_train_rows":  5447,
+    "black_white_train_rows":  10558,
+    "hard_pose_train_rows":  56
+}
+

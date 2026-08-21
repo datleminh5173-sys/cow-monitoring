@@ -1,0 +1,9 @@
+# Detection dataset configuration
+# Points to the active detection dataset
+path: data/active/stage1_v7
+train: images/train
+val: images/val
+test: images/test
+nc: 1
+names: ['cow']
+

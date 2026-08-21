@@ -1,0 +1,128 @@
+{
+  "total_hard_samples_mined": 404,
+  "category_breakdown": {
+    "03_head_turned": 231,
+    "09_front_rear_view": 48,
+    "05_leg_crossing_occlusion": 187,
+    "06_crowd_occlusion": 225,
+    "04_body_turned_vertical": 141,
+    "02_head_down": 51,
+    "01_lying": 87,
+    "08_top_down_view": 25,
+    "10_low_light_contrast": 4
+  },
+  "keypoint_error_matrix": [
+    {
+      "id": 0,
+      "name": "head_top",
+      "average_confidence": 0.403,
+      "low_confidence_pct": 52.2,
+      "samples_analyzed": 404
+    },
+    {
+      "id": 1,
+      "name": "neck",
+      "average_confidence": 0.606,
+      "low_confidence_pct": 30.9,
+      "samples_analyzed": 404
+    },
+    {
+      "id": 2,
+      "name": "spine",
+      "average_confidence": 0.733,
+      "low_confidence_pct": 21.3,
+      "samples_analyzed": 404
+    },
+    {
+      "id": 3,
+      "name": "right_front_root",
+      "average_confidence": 0.539,
+      "low_confidence_pct": 31.9,
+      "samples_analyzed": 404
+    },
+    {
+      "id": 4,
+      "name": "right_front_knee",
+      "average_confidence": 0.465,
+      "low_confidence_pct": 44.6,
+      "samples_analyzed": 404
+    },
+    {
+      "id": 5,
+      "name": "right_front_hoof",
+      "average_confidence": 0.338,
+      "low_confidence_pct": 60.4,
+      "samples_analyzed": 404
+    },
+    {
+      "id": 6,
+      "name": "left_front_root",
+      "average_confidence": 0.662,
+      "low_confidence_pct": 22.5,
+      "samples_analyzed": 404
+    },
+    {
+      "id": 7,
+      "name": "left_front_knee",
+      "average_confidence": 0.56,
+      "low_confidence_pct": 35.1,
+      "samples_analyzed": 404
+    },
+    {
+      "id": 8,
+      "name": "left_front_hoof",
+      "average_confidence": 0.404,
+      "low_confidence_pct": 53.2,
+      "samples_analyzed": 404
+    },
+    {
+      "id": 9,
+      "name": "coccyx",
+      "average_confidence": 0.872,
+      "low_confidence_pct": 3.7,
+      "samples_analyzed": 404
+    },
+    {
+      "id": 10,
+      "name": "right_hind_root",
+      "average_confidence": 0.625,
+      "low_confidence_pct": 31.2,
+      "samples_analyzed": 404
+    },
+    {
+      "id": 11,
+      "name": "right_hind_knee",
+      "average_confidence": 0.544,
+      "low_confidence_pct": 42.3,
+      "samples_analyzed": 404
+    },
+    {
+      "id": 12,
+      "name": "right_hind_hoof",
+      "average_confidence": 0.443,
+      "low_confidence_pct": 46.3,
+      "samples_analyzed": 404
+    },
+    {
+      "id": 13,
+      "name": "left_hind_root",
+      "average_confidence": 0.702,
+      "low_confidence_pct": 23.0,
+      "samples_analyzed": 404
+    },
+    {
+      "id": 14,
+      "name": "left_hind_knee",
+      "average_confidence": 0.615,
+      "low_confidence_pct": 34.7,
+      "samples_analyzed": 404
+    },
+    {
+      "id": 15,
+      "name": "left_hind_hoof",
+      "average_confidence": 0.505,
+      "low_confidence_pct": 38.6,
+      "samples_analyzed": 404
+    }
+  ]
+}

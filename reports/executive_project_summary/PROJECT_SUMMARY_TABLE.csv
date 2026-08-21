@@ -1,0 +1,10 @@
+Objective,Subsystem,Primary Input,Output,Current Status,Acceptance Focus,Operational Action
+"1. Early health-risk warning","Cow detection","RGB video","Cow locations","Dataset/pipeline in development","Detection accuracy on farm video","Feeds tracking; no diagnosis"
+"1. Early health-risk warning","Individual tracking","Detection sequence","Persistent cow ID and trajectory","Pipeline ready for integration","ID switches and track continuity","Build individual history"
+"1. Early health-risk warning","Pose and behavior","Per-cow video sequence","Keypoints and eating/lying/walking states","Prepared/in development","Per-state accuracy and temporal stability","Create evidence for alerts"
+"1. Early health-risk warning","Lameness/anomaly model","Tracked pose and behavior history","Risk score plus evidence clip","Development baseline only; not clinically validated","Sensitivity specificity false alerts per cow/day","Human or veterinarian checks cow"
+"2. Feed amount and distribution","RGB-D trough measurement","Empty-trough baseline plus depth sequence","Volume and estimated kg per trough segment","GOKE method documented; local validation pending","MAE/RMSE by feed type and environment","Know total feed remaining"
+"2. Feed amount and distribution","Feed accessibility map","Feed geometry by trough segment","Feed near versus outside cow reach","Required feature; implementation pending","Distribution-map error","Distinguish push from refill"
+"2. Feed amount and distribution","Feed decision engine","Amount location time ration and herd size","Distribute push collect or no-action recommendation","Rules and thresholds pending farm calibration","Precision/recall for each action","Notify staff then supervised robot scheduling"
+"Supporting only","Sprinkler cooling","Temperature humidity and cow position","Valve command","Out of current project scope","N/A","Reference from GOKE slides only"
+

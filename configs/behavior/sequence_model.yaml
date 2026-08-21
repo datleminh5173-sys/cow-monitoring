@@ -1,0 +1,9 @@
+# Sequence model (TCN/GRU/LSTM) for behavior classification
+model_type: tcn  # tcn, gru, lstm, transformer
+input_features: 36  # Flattened keypoint features
+hidden_dim: 128
+num_layers: 3
+sequence_length: 60  # frames
+num_classes: 6
+learning_rate: 0.001
+

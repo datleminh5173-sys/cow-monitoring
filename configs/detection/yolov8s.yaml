@@ -1,0 +1,11 @@
+# YOLOv8 Small â€” balanced speed & accuracy
+model: models/pretrained/yolo26s.pt
+task: detect
+imgsz: 640
+batch: 16
+epochs: 150
+device: "0"
+workers: 4
+patience: 50
+amp: true
+

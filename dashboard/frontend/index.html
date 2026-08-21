@@ -1,0 +1,432 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="description" content="AI Cow Monitoring Dashboard — Hệ thống giám sát bò thông minh bằng AI">
+    <title>AI Cow Monitoring — Dashboard</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="src/pages/Overview/style.css">
+</head>
+<body>
+    <!-- ===== SIDEBAR NAVIGATION ===== -->
+    <nav class="sidebar" id="sidebar">
+        <div class="sidebar-header">
+            <div class="logo">
+                <span class="logo-icon">🐄</span>
+                <span class="logo-text">AI<span class="logo-accent">COW</span></span>
+            </div>
+        </div>
+
+        <ul class="nav-menu">
+            <li class="nav-item active" data-page="overview">
+                <span class="nav-icon">📊</span>
+                <span class="nav-label">Tổng quan</span>
+            </li>
+            <li class="nav-item" data-page="live-camera">
+                <span class="nav-icon">📹</span>
+                <span class="nav-label">Camera Live</span>
+            </li>
+            <li class="nav-item" data-page="cow-detail">
+                <span class="nav-icon">🐮</span>
+                <span class="nav-label">Chi tiết Bò</span>
+            </li>
+            <li class="nav-item" data-page="health-alerts">
+                <span class="nav-icon">🚨</span>
+                <span class="nav-label">Cảnh báo</span>
+            </li>
+            <li class="nav-item" data-page="feed-monitoring">
+                <span class="nav-icon">🌾</span>
+                <span class="nav-label">Thức ăn</span>
+            </li>
+            <li class="nav-item" data-page="robot-tasks">
+                <span class="nav-icon">🤖</span>
+                <span class="nav-label">Robot</span>
+            </li>
+            <li class="nav-item" data-page="settings">
+                <span class="nav-icon">⚙️</span>
+                <span class="nav-label">Cài đặt</span>
+            </li>
+        </ul>
+
+        <div class="sidebar-footer">
+            <div class="system-status">
+                <span class="status-dot online"></span>
+                <span class="status-text">Hệ thống hoạt động</span>
+            </div>
+        </div>
+    </nav>
+
+    <!-- ===== MAIN CONTENT ===== -->
+    <main class="main-content" id="main-content">
+        <!-- HEADER -->
+        <header class="top-header">
+            <div class="header-left">
+                <h1 id="page-title">Tổng quan Trang trại</h1>
+                <span class="header-subtitle" id="page-subtitle">Cập nhật real-time</span>
+            </div>
+            <div class="header-right">
+                <div class="header-clock" id="header-clock"></div>
+                <div class="notification-bell" id="notification-bell">
+                    🔔
+                    <span class="badge" id="alert-badge">0</span>
+                </div>
+            </div>
+        </header>
+
+        <!-- ===== OVERVIEW PAGE ===== -->
+        <section class="page active" id="page-overview">
+            <!-- KPI Cards -->
+            <div class="kpi-grid">
+                <div class="kpi-card">
+                    <div class="kpi-icon">🐄</div>
+                    <div class="kpi-info">
+                        <span class="kpi-value" id="kpi-total-cows">--</span>
+                        <span class="kpi-label">Tổng đàn bò</span>
+                    </div>
+                </div>
+                <div class="kpi-card">
+                    <div class="kpi-icon">📹</div>
+                    <div class="kpi-info">
+                        <span class="kpi-value" id="kpi-cameras">--</span>
+                        <span class="kpi-label">Camera hoạt động</span>
+                    </div>
+                </div>
+                <div class="kpi-card alert-card">
+                    <div class="kpi-icon">⚠️</div>
+                    <div class="kpi-info">
+                        <span class="kpi-value" id="kpi-alerts">--</span>
+                        <span class="kpi-label">Cảnh báo mới</span>
+                    </div>
+                </div>
+                <div class="kpi-card">
+                    <div class="kpi-icon">💚</div>
+                    <div class="kpi-info">
+                        <span class="kpi-value" id="kpi-health">--</span>
+                        <span class="kpi-label">Điểm sức khỏe TB</span>
+                    </div>
+                </div>
+                <div class="kpi-card">
+                    <div class="kpi-icon">🌾</div>
+                    <div class="kpi-info">
+                        <span class="kpi-value" id="kpi-feed">--%</span>
+                        <span class="kpi-label">Mức thức ăn</span>
+                    </div>
+                </div>
+                <div class="kpi-card">
+                    <div class="kpi-icon">🤖</div>
+                    <div class="kpi-info">
+                        <span class="kpi-value" id="kpi-robot">--</span>
+                        <span class="kpi-label">Task Robot</span>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Activity & Alerts Panel -->
+            <div class="dashboard-grid">
+                <div class="panel panel-wide">
+                    <div class="panel-header">
+                        <h2>Hoạt động đàn bò</h2>
+                        <span class="panel-badge">24h gần nhất</span>
+                    </div>
+                    <div class="panel-body">
+                        <div class="activity-bars" id="activity-bars">
+                            <div class="activity-row">
+                                <span class="activity-label">🟢 Đứng</span>
+                                <div class="bar-track"><div class="bar-fill standing" style="width: 35%"></div></div>
+                                <span class="activity-percent">35%</span>
+                            </div>
+                            <div class="activity-row">
+                                <span class="activity-label">🔵 Nằm</span>
+                                <div class="bar-track"><div class="bar-fill lying" style="width: 40%"></div></div>
+                                <span class="activity-percent">40%</span>
+                            </div>
+                            <div class="activity-row">
+                                <span class="activity-label">🟡 Đi bộ</span>
+                                <div class="bar-track"><div class="bar-fill walking" style="width: 10%"></div></div>
+                                <span class="activity-percent">10%</span>
+                            </div>
+                            <div class="activity-row">
+                                <span class="activity-label">🟠 Ăn</span>
+                                <div class="bar-track"><div class="bar-fill feeding" style="width: 12%"></div></div>
+                                <span class="activity-percent">12%</span>
+                            </div>
+                            <div class="activity-row">
+                                <span class="activity-label">🔴 Uống</span>
+                                <div class="bar-track"><div class="bar-fill drinking" style="width: 3%"></div></div>
+                                <span class="activity-percent">3%</span>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="panel">
+                    <div class="panel-header">
+                        <h2>Cảnh báo gần đây</h2>
+                        <span class="panel-badge urgent">Mới</span>
+                    </div>
+                    <div class="panel-body">
+                        <div class="alert-list" id="recent-alerts">
+                            <div class="alert-item urgent">
+                                <span class="alert-severity">🔴</span>
+                                <div class="alert-content">
+                                    <span class="alert-title">Bò #12 — Nghi đi khập khiễng</span>
+                                    <span class="alert-time">5 phút trước</span>
+                                </div>
+                            </div>
+                            <div class="alert-item warning">
+                                <span class="alert-severity">🟡</span>
+                                <div class="alert-content">
+                                    <span class="alert-title">Máng 2 — Thức ăn sắp hết</span>
+                                    <span class="alert-time">12 phút trước</span>
+                                </div>
+                            </div>
+                            <div class="alert-item info">
+                                <span class="alert-severity">🔵</span>
+                                <div class="alert-content">
+                                    <span class="alert-title">Bò #07 — Giảm thời gian ăn 35%</span>
+                                    <span class="alert-time">1 giờ trước</span>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Feed Trough Status -->
+            <div class="dashboard-grid">
+                <div class="panel panel-wide">
+                    <div class="panel-header">
+                        <h2>Trạng thái Máng ăn</h2>
+                    </div>
+                    <div class="panel-body">
+                        <div class="trough-grid" id="trough-grid">
+                            <div class="trough-card">
+                                <h3>Máng 1</h3>
+                                <div class="trough-level">
+                                    <div class="level-fill" style="height: 68%"></div>
+                                    <span class="level-text">68%</span>
+                                </div>
+                                <span class="trough-weight">~140 kg</span>
+                                <span class="trough-status ok">Bình thường</span>
+                            </div>
+                            <div class="trough-card">
+                                <h3>Máng 2</h3>
+                                <div class="trough-level">
+                                    <div class="level-fill low" style="height: 15%"></div>
+                                    <span class="level-text">15%</span>
+                                </div>
+                                <span class="trough-weight">~31 kg</span>
+                                <span class="trough-status warning">Cần bổ sung</span>
+                            </div>
+                            <div class="trough-card">
+                                <h3>Máng 3</h3>
+                                <div class="trough-level">
+                                    <div class="level-fill" style="height: 82%"></div>
+                                    <span class="level-text">82%</span>
+                                </div>
+                                <span class="trough-weight">~168 kg</span>
+                                <span class="trough-status ok">Bình thường</span>
+                            </div>
+                            <div class="trough-card">
+                                <h3>Máng 4</h3>
+                                <div class="trough-level">
+                                    <div class="level-fill push" style="height: 45%"></div>
+                                    <span class="level-text">45%</span>
+                                </div>
+                                <span class="trough-weight">~92 kg</span>
+                                <span class="trough-status push">Cần đẩy lại</span>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- ===== FEED MONITORING PAGE ===== -->
+        <section class="page" id="page-feed-monitoring">
+            <div class="feed-tabs">
+                <button class="tab-btn active" data-tab="feed-live">📷 Camera Máng ăn</button>
+                <button class="tab-btn" data-tab="feed-ration">🧮 Phối trộn Khẩu phần</button>
+                <button class="tab-btn" data-tab="feed-history">📈 Lịch sử Tiêu thụ</button>
+            </div>
+
+            <!-- Tab 1: Live Feed Camera -->
+            <div class="tab-content active" id="tab-feed-live">
+                <div class="feed-live-grid">
+                    <div class="panel panel-wide">
+                        <div class="panel-header">
+                            <h2>Camera RGB-D — Máng ăn #1</h2>
+                            <span class="panel-badge live">● LIVE</span>
+                        </div>
+                        <div class="panel-body">
+                            <div class="camera-placeholder" id="feed-camera-view">
+                                <span class="placeholder-text">📷 Chưa kết nối camera RGB-D<br>Cấu hình tại <code>configs/cameras/trough_cameras.yaml</code></span>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="panel">
+                        <div class="panel-header">
+                            <h2>Thông số hiện tại</h2>
+                        </div>
+                        <div class="panel-body">
+                            <div class="feed-stats">
+                                <div class="stat-row">
+                                    <span class="stat-label">Lượng thức ăn</span>
+                                    <span class="stat-value" id="feed-weight-current">-- kg</span>
+                                </div>
+                                <div class="stat-row">
+                                    <span class="stat-label">Tỷ lệ đầy</span>
+                                    <span class="stat-value" id="feed-percent-current">--%</span>
+                                </div>
+                                <div class="stat-row">
+                                    <span class="stat-label">Tỷ lệ tiếp cận</span>
+                                    <span class="stat-value" id="feed-access-current">--%</span>
+                                </div>
+                                <div class="stat-row">
+                                    <span class="stat-label">Loại thức ăn</span>
+                                    <span class="stat-value" id="feed-type-current">TMR</span>
+                                </div>
+                                <div class="stat-row">
+                                    <span class="stat-label">Đề xuất hành động</span>
+                                    <span class="stat-value decision" id="feed-decision">Không có</span>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Tab 2: Ration Calculator -->
+            <div class="tab-content" id="tab-feed-ration">
+                <div class="ration-grid">
+                    <div class="panel">
+                        <div class="panel-header">
+                            <h2>Thông số đàn bò</h2>
+                        </div>
+                        <div class="panel-body">
+                            <form id="ration-form" class="ration-form">
+                                <div class="form-group">
+                                    <label for="input-num-cows">Số lượng bò trong chuồng</label>
+                                    <input type="number" id="input-num-cows" value="50" min="1" max="500">
+                                </div>
+                                <div class="form-group">
+                                    <label for="input-cow-weight">Trọng lượng trung bình (kg)</label>
+                                    <input type="number" id="input-cow-weight" value="550" min="200" max="1000" step="10">
+                                </div>
+                                <div class="form-group">
+                                    <label for="input-milk-yield">Năng suất sữa (kg/con/ngày)</label>
+                                    <input type="number" id="input-milk-yield" value="20" min="0" max="60" step="0.5">
+                                </div>
+                                <button type="submit" class="btn-calculate" id="btn-calculate">
+                                    🧮 Tính toán Khẩu phần
+                                </button>
+                            </form>
+                        </div>
+                    </div>
+                    <div class="panel panel-wide">
+                        <div class="panel-header">
+                            <h2>Công thức Phối trộn TMR</h2>
+                            <span class="panel-badge" id="ration-dmi-badge">DMI: --</span>
+                        </div>
+                        <div class="panel-body">
+                            <div class="ration-summary" id="ration-summary">
+                                <div class="summary-item">
+                                    <span class="summary-label">DMI / con / ngày</span>
+                                    <span class="summary-value" id="ration-dmi-per-cow">-- kg</span>
+                                </div>
+                                <div class="summary-item">
+                                    <span class="summary-label">Tổng DMI cả đàn</span>
+                                    <span class="summary-value" id="ration-total-dmi">-- kg</span>
+                                </div>
+                                <div class="summary-item highlight">
+                                    <span class="summary-label">Tổng khối lượng tươi cần trộn</span>
+                                    <span class="summary-value" id="ration-total-fresh">-- kg</span>
+                                </div>
+                            </div>
+                            <table class="ration-table" id="ration-table">
+                                <thead>
+                                    <tr>
+                                        <th>Nguyên liệu</th>
+                                        <th>DMI (kg)</th>
+                                        <th>KL Tươi cần cân (kg)</th>
+                                        <th>Tỷ lệ trộn (%)</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="ration-table-body">
+                                    <tr><td colspan="4" class="empty-row">Nhấn "Tính toán" để xem kết quả</td></tr>
+                                </tbody>
+                                <tfoot id="ration-table-foot" style="display:none">
+                                    <tr>
+                                        <td><strong>TỔNG CỘNG</strong></td>
+                                        <td id="ration-foot-dmi">--</td>
+                                        <td id="ration-foot-fresh">--</td>
+                                        <td><strong>100%</strong></td>
+                                    </tr>
+                                </tfoot>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Tab 3: History -->
+            <div class="tab-content" id="tab-feed-history">
+                <div class="panel panel-full">
+                    <div class="panel-header">
+                        <h2>Biểu đồ Tiêu thụ Thức ăn</h2>
+                    </div>
+                    <div class="panel-body">
+                        <div class="chart-placeholder">
+                            <span class="placeholder-text">📈 Biểu đồ sẽ hiển thị khi có dữ liệu từ camera RGB-D</span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- ===== OTHER PAGES (stubs) ===== -->
+        <section class="page" id="page-live-camera">
+            <div class="panel panel-full">
+                <div class="panel-header"><h2>Camera Live Stream</h2></div>
+                <div class="panel-body">
+                    <div class="camera-placeholder"><span class="placeholder-text">📹 Kết nối camera tại configs/cameras/barn_cameras.yaml</span></div>
+                </div>
+            </div>
+        </section>
+
+        <section class="page" id="page-cow-detail">
+            <div class="panel panel-full">
+                <div class="panel-header"><h2>Chi tiết Bò</h2></div>
+                <div class="panel-body"><p>Chọn một con bò từ danh sách để xem timeline hành vi, lịch sử sức khỏe và dữ liệu keypoint.</p></div>
+            </div>
+        </section>
+
+        <section class="page" id="page-health-alerts">
+            <div class="panel panel-full">
+                <div class="panel-header"><h2>Danh sách Cảnh báo Sức khỏe</h2></div>
+                <div class="panel-body"><p>Cảnh báo sẽ hiển thị khi pipeline phát hiện bất thường: đi khập khiễng, giảm ăn, nằm quá lâu.</p></div>
+            </div>
+        </section>
+
+        <section class="page" id="page-robot-tasks">
+            <div class="panel panel-full">
+                <div class="panel-header"><h2>Quản lý Robot</h2></div>
+                <div class="panel-body"><p>Robot chưa được kích hoạt. Cấu hình tại <code>configs/robot/robot.yaml</code></p></div>
+            </div>
+        </section>
+
+        <section class="page" id="page-settings">
+            <div class="panel panel-full">
+                <div class="panel-header"><h2>Cài đặt Hệ thống</h2></div>
+                <div class="panel-body"><p>Quản lý camera, model, ngưỡng cảnh báo và cấu hình trang trại.</p></div>
+            </div>
+        </section>
+    </main>
+
+    <script src="src/pages/Overview/app.js"></script>
+</body>
+</html>
+

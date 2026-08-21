@@ -1,0 +1,14 @@
+# Behavior class definitions
+classes:
+  - standing
+  - lying
+  - walking
+  - feeding
+  - drinking
+  - unknown
+
+# Zone-based behavior rules
+feeding_zone_required: true
+drinking_zone_required: true
+min_duration_seconds: 3.0
+

@@ -1,0 +1,27 @@
+path: D:\cow-monitoring\data\active\stage3_v8_6_seg_copypaste_pose
+train: images/train
+val: images/val
+test: images/test
+names:
+  0: cow
+kpt_shape:
+- 16
+- 3
+flip_idx:
+- 0
+- 1
+- 2
+- 6
+- 7
+- 8
+- 3
+- 4
+- 5
+- 9
+- 13
+- 14
+- 15
+- 10
+- 11
+- 12
+

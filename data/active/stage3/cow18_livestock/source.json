@@ -1,0 +1,24 @@
+{
+  "name": "Livestock-keypoint-detection cattle subset",
+  "source_repository": "https://github.com/yww0411/Livestock-keypoint-detection",
+  "paper": "https://doi.org/10.1016/j.compag.2025.111230",
+  "license": "CC-BY-4.0",
+  "source_layout": "data_process/cattle/{A,B,C}",
+  "keypoints": 18,
+  "keypoint_schema": [
+    "mouth", "eye", "ear", "neck", "shoulder", "chest", "hip", "tail",
+    "elbow", "left_fore_wrist", "left_fore_foot", "right_fore_wrist",
+    "right_fore_foot", "hind_knee", "left_hind_hock", "left_hind_foot",
+    "right_hind_hock", "right_hind_foot"
+  ],
+  "images": 888,
+  "splits": {"train": 670, "val": 131, "test": 87},
+  "integrity_checks": {
+    "every_image_has_label": true,
+    "missing_source_images": 0,
+    "exact_duplicate_images": 0,
+    "yolo_validator": "passed"
+  },
+  "note": "Separate schema: never concatenate its labels with 16-, 17-, or 20-keypoint datasets."
+}
+

@@ -1,0 +1,12 @@
+{
+  "dataset_root": "data\\active\\stage3_expanded",
+  "total_cow_instances_scanned": 5115,
+  "hard_poses_extracted": {
+    "bo_dung_doc": 563,
+    "bo_nam": 653,
+    "tu_the_phuc_tap_occluded": 636,
+    "total_hard_poses": 1852
+  },
+  "standard_poses_skipped": 3263,
+  "manifest_path": "manifest.csv"
+}

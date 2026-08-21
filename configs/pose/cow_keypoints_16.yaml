@@ -1,0 +1,19 @@
+schema: cow_pose_16_v1
+names:
+  - kpt_00
+  - kpt_01
+  - kpt_02
+  - kpt_03
+  - kpt_04
+  - kpt_05
+  - kpt_06
+  - kpt_07
+  - kpt_08
+  - kpt_09
+  - kpt_10
+  - kpt_11
+  - kpt_12
+  - kpt_13
+  - kpt_14
+  - kpt_15
+

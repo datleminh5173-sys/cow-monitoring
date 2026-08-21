@@ -1,0 +1,12 @@
+{
+  "name": "AnimalPose Part 2 - cow subset",
+  "source_archive": "data/Self_collected_Images.tar.gz",
+  "annotation_file": "data/keypoints.json",
+  "selection": "cow only; dog, cat, sheep, and horse excluded",
+  "images_copied": 199,
+  "labels_copied": 199,
+  "keypoints_per_instance": 20,
+  "missing_referenced_images": 334,
+  "note": "Kept separate from the current 18-keypoint pose set until the keypoint order is mapped."
+}
+

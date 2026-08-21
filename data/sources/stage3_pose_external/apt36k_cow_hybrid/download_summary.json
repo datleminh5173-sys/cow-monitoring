@@ -1,0 +1,11 @@
+{
+  "source": "APT-36K official OneDrive archive",
+  "archive_name": "APT-36k.zip",
+  "archive_size": 23225585337,
+  "cow_jpegs_expected": 1200,
+  "downloaded": 462,
+  "skipped_existing": 738,
+  "failed": 0,
+  "failures": [],
+  "output": "D:\\cow-monitoring\\data\\sources\\stage3_pose_external\\apt36k_cow_hybrid\\raw_images"
+}

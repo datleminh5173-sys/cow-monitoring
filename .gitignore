@@ -1,13 +1,143 @@
+# =============================================================================
+# AI COW MONITORING — .gitignore
+# =============================================================================
+
+# ---- Python ----
 __pycache__/
 *.py[cod]
+*.egg-info/
+dist/
+build/
 .venv/
 .pytest_cache/
+*.egg
+
+# ---- Binaries & Tools ----
+cloudflared.exe
+*.exe
+
+# ---- Environment ----
+.env
+*.db
+
+# ---- Model Weights (large binary files) ----
 models/**/*.pt
+models/**/*.onnx
+models/**/*.engine
+models/**/*.pkl
+/*.pt
+/*.onnx
+/*.engine
+/*.pkl
+!models/**/.gitkeep
+
+# ---- Runs / Training Output ----
+runs/
+!runs/.gitkeep
+
+# ---- Storage (evidence clips, recordings) ----
+storage/
+!storage/.gitkeep
+
+# ---- Data — Large binary datasets ----
+**/*.webm
+**/*.mp4
+**/*.avi
+**/*.mov
+**/*.mkv
+**/*.jpg
+**/*.jpeg
+**/*.png
+**/*.npy
+**/*.npz
+**/*.parquet
+**/*.zip
+**/*.part
+data/**/images/**
+data/**/labels/**
+data/**/videos/**
+data/**/video/**
+data/**/frames/**
+data/**/clips/**
+data/**/depth/**
+data/**/rgb/**
+data/**/keypoints/**
+data/**/annotations/**
+data/**/extracted/**
+data/**/raw/**
+data/**/*.txt
+data/**/*.xml
+data/**/*.cache
+data/**/*manifest*.json
+data/raw/*/images/*
+data/raw/*/videos/*
+data/raw/*/depth/*
+data/raw/*/rgb/*
+data/external/*/images/*
+data/external/*/labels/*
+data/interim/*
+data/processed/*/images/*
+data/processed/*/labels/*
+data/active/*/images/*
+data/active/*/labels/*
+data/test_farm/*/
+!data/test_farm/*/.gitkeep
+
+# Legacy data patterns (backward compat)
+data/source_detection/images/*
+data/source_detection/labels/*
+data/stage1_detection_clean/images/*
+data/stage1_detection_clean/labels/*
+data/stage1_detection_merged*/images/*
+data/stage1_detection_merged*/labels/*
+data/stage1_video_pseudolabel_*/images/*
+data/stage1_video_pseudolabel_*/labels/*
+data/source_pose/images/*
+data/source_pose/labels/*
+data/stage3_pose_ready/images/*
+data/stage3_pose_ready/labels/*
+data/external_sources/downloads/*
+!data/external_sources/downloads/.gitkeep
+data/external_sources/*/images/*
+data/external_sources/*/labels/*
+data/stage3_pose_external/*
+!data/stage3_pose_external/.gitkeep
+data/stage4_behavior/external_cattle_lameness_video_binary_research_only/clips/*
+data/stage4_behavior/runtime_pose18_collection*/keypoints/*
+data/sources/*/images/*
+data/sources/keypoints.json
+
+# ---- Database ----
+database/backups/*.sql
+database/backups/*.db
+*.db
+
+# ---- IDE ----
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+
+# ---- OS ----
+.DS_Store
+**/.DS_Store
+Thumbs.db
+desktop.ini
+
+# ---- Backup / Junk files ----
+*.bak
+*.tmp
+*.orig
+*.old
+
+# ---- Misc ----
+pose_dataset.zip
 outputs/*
 !outputs/**/.gitkeep
-data/raw/*
-data/detection/images/*
-data/detection/labels/*
-data/pose/images/*
-data/pose/labels/*
-runs/
+node_modules/
+reports/**/*.odp
+
+# ---- Vendored repository / external checkout ----
+/xtcocoapi/
+

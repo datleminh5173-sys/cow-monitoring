@@ -1,0 +1,12 @@
+# Trough RGB-D camera configuration
+cameras:
+  - camera_id: trough_cam_01
+    url: ""  # Local USB for RealSense
+    location: "Mang an 1"
+    type: rgbd
+    resolution: [1280, 720]
+    fps: 15
+    zones: [feeding]
+    enabled: false
+    depth_device_index: 0
+

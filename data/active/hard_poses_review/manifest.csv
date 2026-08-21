@@ -1,0 +1,253 @@
+Image_Name,Category,Selection_Reason,Pixel_Width,Pixel_Height,Pixel_Aspect_Ratio,Visible_Keypoints,Occluded_Keypoints,Absent_Keypoints,Source_Relative_Path
+cow_pose_16k_01dba113c06f4554.jpg,bo_nam,"Bò nằm (Pixel AR=1.37, Chân ẩn=5/8)",170,124,1.37,9,0,7,test\cow_pose_16k_01dba113c06f4554.jpg
+cow_pose_16k_047d5196e734b342.jpg,bo_nam,"Bò nằm (Pixel AR=1.69, Chân ẩn=0/8)",733,434,1.689,16,0,0,test\cow_pose_16k_047d5196e734b342.jpg
+cow_pose_16k_115c0e6b7cc1d08a_inst0.jpg,tu_the_phuc_tap_occluded,Hiển thị ít (5/16 kpts) | Che khuất nhiều (11 kpts),954,847,1.126,5,2,9,test\cow_pose_16k_115c0e6b7cc1d08a.jpg
+cow_pose_16k_115c0e6b7cc1d08a_inst1.jpg,bo_dung_doc,"Đứng dọc (Pixel AR=0.37, Trunk dX=1.00)",180,486,0.371,4,1,11,test\cow_pose_16k_115c0e6b7cc1d08a.jpg
+cow_pose_16k_115c0e6b7cc1d08a_inst2.jpg,bo_dung_doc,"Đứng dọc (Pixel AR=0.20, Trunk dX=1.00)",88,439,0.201,6,1,9,test\cow_pose_16k_115c0e6b7cc1d08a.jpg
+cow_pose_16k_12b6291d64dd206c_inst0.jpg,tu_the_phuc_tap_occluded,Che khuất nhiều (5 kpts),286,267,1.07,11,2,3,test\cow_pose_16k_12b6291d64dd206c.jpg
+cow_pose_16k_13dbe050414f350f.jpg,tu_the_phuc_tap_occluded,Hiển thị ít (6/16 kpts) | Che khuất nhiều (10 kpts),217,265,0.819,6,2,8,test\cow_pose_16k_13dbe050414f350f.jpg
+cow_pose_16k_1652f6209c99757b.jpg,bo_nam,"Bò nằm (Pixel AR=1.63, Chân ẩn=0/8)",753,462,1.63,16,0,0,test\cow_pose_16k_1652f6209c99757b.jpg
+cow_pose_16k_16b4f889d1c1d92d.jpg,bo_dung_doc,"Đứng dọc (Pixel AR=0.57, Trunk dX=0.13)",105,185,0.567,14,2,0,test\cow_pose_16k_16b4f889d1c1d92d.jpg
+cow_pose_16k_18d09a777ef19f1d.jpg,tu_the_phuc_tap_occluded,Hiển thị ít (6/16 kpts) | Che khuất nhiều (10 kpts),149,122,1.221,6,0,10,test\cow_pose_16k_18d09a777ef19f1d.jpg
+cow_pose_16k_1b0b93b2e02d7ed6.jpg,bo_nam,"Bò nằm (Pixel AR=1.69, Chân ẩn=0/8)",741,439,1.686,16,0,0,test\cow_pose_16k_1b0b93b2e02d7ed6.jpg
+cow_pose_16k_1b4af6a06bc91db0.jpg,tu_the_phuc_tap_occluded,Hiển thị ít (9/16 kpts) | Che khuất nhiều (7 kpts),142,114,1.251,9,3,4,test\cow_pose_16k_1b4af6a06bc91db0.jpg
+cow_pose_16k_1c3aa1efec85fc08.jpg,bo_nam,"Bò nằm (Pixel AR=1.93, Chân ẩn=8/8)",157,81,1.928,4,0,12,test\cow_pose_16k_1c3aa1efec85fc08.jpg
+cow_pose_16k_1ef09d47b22c6484.jpg,bo_nam,"Bò nằm (Pixel AR=1.57, Chân ẩn=6/8)",169,108,1.566,7,1,8,test\cow_pose_16k_1ef09d47b22c6484.jpg
+cow_pose_16k_1f4bed6716ada73c_inst1.jpg,tu_the_phuc_tap_occluded,Che khuất nhiều (5 kpts),348,401,0.868,11,3,2,test\cow_pose_16k_1f4bed6716ada73c.jpg
+cow_pose_16k_21bf1c5c8ebc3fa8.jpg,bo_nam,"Bò nằm (Pixel AR=1.62, Chân ẩn=0/8)",727,450,1.616,16,0,0,test\cow_pose_16k_21bf1c5c8ebc3fa8.jpg
+cow_pose_16k_21ce86f1029f9bdd.jpg,tu_the_phuc_tap_occluded,Hiển thị ít (4/16 kpts) | Che khuất nhiều (12 kpts),85,85,0.999,4,0,12,test\cow_pose_16k_21ce86f1029f9bdd.jpg
+cow_pose_16k_29d79224a7485e9e.jpg,bo_nam,"Bò nằm (Pixel AR=1.66, Chân ẩn=0/8)",692,416,1.659,16,0,0,test\cow_pose_16k_29d79224a7485e9e.jpg
+cow_pose_16k_2cf179a2c67fadce.jpg,bo_nam,"Bò nằm (Pixel AR=1.58, Chân ẩn=6/8)",339,214,1.584,7,1,8,test\cow_pose_16k_2cf179a2c67fadce.jpg
+cow_pose_16k_2ded0087577ae797_inst0.jpg,tu_the_phuc_tap_occluded,Hiển thị ít (2/16 kpts) | Che khuất nhiều (14 kpts),127,133,0.954,2,1,13,test\cow_pose_16k_2ded0087577ae797.jpg
+cow_pose_16k_2ded0087577ae797_inst1.jpg,bo_nam,"Bò nằm (Pixel AR=2.70, Chân ẩn=8/8)",23,8,2.703,2,0,14,test\cow_pose_16k_2ded0087577ae797.jpg
+cow_pose_16k_2ded0087577ae797_inst2.jpg,tu_the_phuc_tap_occluded,Hiển thị ít (8/16 kpts) | Che khuất nhiều (8 kpts),375,304,1.235,8,2,6,test\cow_pose_16k_2ded0087577ae797.jpg
+cow_pose_16k_2ded0087577ae797_inst3.jpg,tu_the_phuc_tap_occluded,Hiển thị ít (9/16 kpts) | Che khuất nhiều (7 kpts),325,294,1.105,9,7,0,test\cow_pose_16k_2ded0087577ae797.jpg
+cow_pose_16k_2ea820dc4244fe6d_inst2.jpg,bo_nam,"Bò nằm (Pixel AR=1.59, Chân ẩn=4/8)",166,104,1.592,10,2,4,test\cow_pose_16k_2ea820dc4244fe6d.jpg
+cow_pose_16k_2ea820dc4244fe6d_inst3.jpg,tu_the_phuc_tap_occluded,Hiển thị ít (6/16 kpts) | Che khuất nhiều (10 kpts),91,88,1.033,6,5,5,test\cow_pose_16k_2ea820dc4244fe6d.jpg
+cow_pose_16k_2f57b767fadd6d52_inst0.jpg,tu_the_phuc_tap_occluded,Che khuất nhiều (5 kpts),219,228,0.964,11,2,3,test\cow_pose_16k_2f57b767fadd6d52.jpg
+cow_pose_16k_2f57b767fadd6d52_inst1.jpg,tu_the_phuc_tap_occluded,Hiển thị ít (9/16 kpts) | Che khuất nhiều (7 kpts),236,213,1.111,9,7,0,test\cow_pose_16k_2f57b767fadd6d52.jpg
+cow_pose_16k_3249ad0a172884cb_inst0.jpg,bo_dung_doc,"Đứng dọc (Pixel AR=0.56, Trunk dX=0.17)",151,268,0.563,13,0,3,test\cow_pose_16k_3249ad0a172884cb.jpg
+cow_pose_16k_3249ad0a172884cb_inst2.jpg,bo_dung_doc,"Đứng dọc (Pixel AR=0.54, Trunk dX=1.00)",87,161,0.543,11,3,2,test\cow_pose_16k_3249ad0a172884cb.jpg
+cow_pose_16k_3249ad0a172884cb_inst3.jpg,bo_dung_doc,"Đứng dọc (Pixel AR=0.74, Trunk dX=0.14)",127,172,0.738,14,2,0,test\cow_pose_16k_3249ad0a172884cb.jpg
+cow_pose_16k_332a1dc5e27ca5fc.jpg,bo_dung_doc,"Đứng dọc (Pixel AR=0.73, Trunk dX=1.00)",206,281,0.733,11,0,5,test\cow_pose_16k_332a1dc5e27ca5fc.jpg
+cow_pose_16k_350f1c20407cc78f.jpg,bo_nam,"Bò nằm (Pixel AR=1.62, Chân ẩn=0/8)",512,316,1.62,16,0,0,test\cow_pose_16k_350f1c20407cc78f.jpg
+cow_pose_16k_3a31d5883e057116.jpg,bo_nam,"Bò nằm (Pixel AR=1.40, Chân ẩn=3/8)",131,94,1.399,10,2,4,test\cow_pose_16k_3a31d5883e057116.jpg
+cow_pose_16k_3d087bec0dedb6f4_inst0.jpg,tu_the_phuc_tap_occluded,Che khuất nhiều (5 kpts),518,422,1.226,11,1,4,test\cow_pose_16k_3d087bec0dedb6f4.jpg
+cow_pose_16k_3d087bec0dedb6f4_inst1.jpg,bo_nam,"Bò nằm (Pixel AR=2.34, Chân ẩn=8/8)",338,144,2.339,4,1,11,test\cow_pose_16k_3d087bec0dedb6f4.jpg
+cow_pose_16k_3d087bec0dedb6f4_inst2.jpg,bo_dung_doc,"Đứng dọc (Pixel AR=0.41, Trunk dX=0.04)",187,453,0.413,8,2,6,test\cow_pose_16k_3d087bec0dedb6f4.jpg
+cow_pose_16k_3ded876b753dc149.jpg,bo_nam,"Bò nằm (Pixel AR=1.62, Chân ẩn=2/8)",421,260,1.618,12,2,2,test\cow_pose_16k_3ded876b753dc149.jpg
+cow_pose_16k_40255601e0f47add_inst1.jpg,bo_nam,"Bò nằm (Pixel AR=1.85, Chân ẩn=4/8)",288,155,1.854,9,1,6,test\cow_pose_16k_40255601e0f47add.jpg
+cow_pose_16k_40255601e0f47add_inst2.jpg,bo_dung_doc,"Đứng dọc (Pixel AR=0.79, Trunk dX=0.20)",164,207,0.793,6,4,6,test\cow_pose_16k_40255601e0f47add.jpg
+cow_pose_16k_40255601e0f47add_inst3.jpg,tu_the_phuc_tap_occluded,Hiển thị ít (7/16 kpts) | Che khuất nhiều (9 kpts),137,121,1.131,7,0,9,test\cow_pose_16k_40255601e0f47add.jpg
+cow_pose_16k_40255601e0f47add_inst4.jpg,bo_nam,"Bò nằm (Pixel AR=4.44, Chân ẩn=8/8)",220,49,4.437,4,0,12,test\cow_pose_16k_40255601e0f47add.jpg
+cow_pose_16k_40255601e0f47add_inst5.jpg,tu_the_phuc_tap_occluded,Hiển thị ít (4/16 kpts) | Che khuất nhiều (12 kpts),94,92,1.022,4,0,12,test\cow_pose_16k_40255601e0f47add.jpg
+cow_pose_16k_40255601e0f47add_inst6.jpg,bo_nam,"Bò nằm (Pixel AR=3.87, Chân ẩn=8/8)",172,44,3.875,4,0,12,test\cow_pose_16k_40255601e0f47add.jpg
+cow_pose_16k_413f625c8f2cbba4.jpg,bo_nam,"Bò nằm (Pixel AR=1.63, Chân ẩn=0/8)",636,389,1.631,16,0,0,test\cow_pose_16k_413f625c8f2cbba4.jpg
+cow_pose_16k_4301efe1779ef98c.jpg,bo_dung_doc,"Đứng dọc (Pixel AR=0.78, Trunk dX=0.15)",361,461,0.783,16,0,0,test\cow_pose_16k_4301efe1779ef98c.jpg
+cow_pose_16k_44347d686f982bbd.jpg,bo_nam,"Bò nằm (Pixel AR=1.45, Chân ẩn=6/8)",187,129,1.453,7,0,9,test\cow_pose_16k_44347d686f982bbd.jpg
+cow_pose_16k_44da3bcfe0da3f39.jpg,bo_nam,"Bò nằm (Pixel AR=1.85, Chân ẩn=7/8)",267,144,1.846,6,0,10,test\cow_pose_16k_44da3bcfe0da3f39.jpg
+cow_pose_16k_47a91d0cc3498054.jpg,bo_nam,"Bò nằm (Pixel AR=1.60, Chân ẩn=4/8)",139,87,1.604,9,1,6,test\cow_pose_16k_47a91d0cc3498054.jpg
+cow_pose_16k_49b59612c76424bb.jpg,bo_nam,"Bò nằm (Pixel AR=1.71, Chân ẩn=0/8)",739,430,1.715,16,0,0,test\cow_pose_16k_49b59612c76424bb.jpg
+cow_pose_16k_4a78ab5df959de81.jpg,bo_dung_doc,"Đứng dọc (Pixel AR=0.67, Trunk dX=0.05)",99,148,0.674,4,0,12,test\cow_pose_16k_4a78ab5df959de81.jpg
+cow_pose_16k_4d67893dc1bba617.jpg,bo_nam,"Bò nằm (Pixel AR=1.63, Chân ẩn=0/8)",657,402,1.633,16,0,0,test\cow_pose_16k_4d67893dc1bba617.jpg
+cow_pose_16k_4f969b2d8cccb12f.jpg,bo_nam,"Bò nằm (Pixel AR=1.76, Chân ẩn=7/8)",259,147,1.762,6,0,10,test\cow_pose_16k_4f969b2d8cccb12f.jpg
+cow_pose_16k_515afec72bc2c4ee.jpg,bo_nam,"Bò nằm (Pixel AR=1.47, Chân ẩn=5/8)",172,116,1.471,9,0,7,test\cow_pose_16k_515afec72bc2c4ee.jpg
+cow_pose_16k_59fdb62d8caa0fbc.jpg,tu_the_phuc_tap_occluded,Hiển thị ít (9/16 kpts) | Che khuất nhiều (7 kpts),123,115,1.072,9,0,7,test\cow_pose_16k_59fdb62d8caa0fbc.jpg
+cow_pose_16k_5c2ba8cd73e44f65.jpg,tu_the_phuc_tap_occluded,Hiển thị ít (7/16 kpts) | Che khuất nhiều (9 kpts),115,131,0.878,7,0,9,test\cow_pose_16k_5c2ba8cd73e44f65.jpg
+cow_pose_16k_5c662dbda1cd4dbe.jpg,tu_the_phuc_tap_occluded,Hiển thị ít (4/16 kpts) | Che khuất nhiều (12 kpts),94,83,1.127,4,0,12,test\cow_pose_16k_5c662dbda1cd4dbe.jpg
+cow_pose_16k_5f5d817349ca14d0.jpg,tu_the_phuc_tap_occluded,Hiển thị ít (7/16 kpts) | Che khuất nhiều (9 kpts),125,142,0.887,7,0,9,test\cow_pose_16k_5f5d817349ca14d0.jpg
+cow_pose_16k_608dbf51ee322bce.jpg,bo_nam,"Bò nằm (Pixel AR=1.39, Chân ẩn=4/8)",199,143,1.387,10,0,6,test\cow_pose_16k_608dbf51ee322bce.jpg
+cow_pose_16k_610cfaf8365664fd.jpg,bo_nam,"Bò nằm (Pixel AR=1.64, Chân ẩn=0/8)",651,397,1.642,16,0,0,test\cow_pose_16k_610cfaf8365664fd.jpg
+cow_pose_16k_615228ecbbddf8e0.jpg,bo_dung_doc,"Đứng dọc (Pixel AR=0.70, Trunk dX=0.04)",276,392,0.704,16,0,0,test\cow_pose_16k_615228ecbbddf8e0.jpg
+cow_pose_16k_626bf3470acf6d2e.jpg,tu_the_phuc_tap_occluded,Hiển thị ít (7/16 kpts) | Che khuất nhiều (9 kpts),108,106,1.016,7,0,9,test\cow_pose_16k_626bf3470acf6d2e.jpg
+cow_pose_16k_633751cc98c8f714.jpg,bo_nam,"Bò nằm (Pixel AR=1.77, Chân ẩn=4/8)",217,122,1.771,9,1,6,test\cow_pose_16k_633751cc98c8f714.jpg
+cow_pose_16k_65e527cad33fcb13.jpg,bo_nam,"Bò nằm (Pixel AR=1.61, Chân ẩn=0/8)",624,387,1.608,16,0,0,test\cow_pose_16k_65e527cad33fcb13.jpg
+cow_pose_16k_6ab7163d94c3ce65.jpg,tu_the_phuc_tap_occluded,Hiển thị ít (6/16 kpts) | Che khuất nhiều (10 kpts),264,202,1.31,6,0,10,test\cow_pose_16k_6ab7163d94c3ce65.jpg
+cow_pose_16k_6d7937a59e05a7e5.jpg,tu_the_phuc_tap_occluded,Hiển thị ít (10/16 kpts) | Che khuất nhiều (6 kpts),669,531,1.26,10,2,4,test\cow_pose_16k_6d7937a59e05a7e5.jpg
+cow_pose_16k_6d855671b06a12d9.jpg,bo_nam,"Bò nằm (Pixel AR=1.92, Chân ẩn=6/8)",362,189,1.917,7,0,9,test\cow_pose_16k_6d855671b06a12d9.jpg
+cow_pose_16k_6d996866e6af6232_inst0.jpg,bo_dung_doc,"Đứng dọc (Pixel AR=0.50, Trunk dX=0.03)",107,216,0.495,12,4,0,test\cow_pose_16k_6d996866e6af6232.jpg
+cow_pose_16k_70992de2f9ea3030.jpg,bo_nam,"Bò nằm (Pixel AR=1.50, Chân ẩn=6/8)",187,124,1.5,7,0,9,test\cow_pose_16k_70992de2f9ea3030.jpg
+cow_pose_16k_70a5894ff4bb4865.jpg,bo_dung_doc,"Đứng dọc (Pixel AR=0.79, Trunk dX=0.09)",84,106,0.794,4,0,12,test\cow_pose_16k_70a5894ff4bb4865.jpg
+cow_pose_16k_719a9abaef8aefba.jpg,tu_the_phuc_tap_occluded,Che khuất nhiều (5 kpts),155,123,1.257,11,4,1,test\cow_pose_16k_719a9abaef8aefba.jpg
+cow_pose_16k_71e87c8ea446ae68.jpg,bo_nam,"Bò nằm (Pixel AR=1.66, Chân ẩn=0/8)",176,106,1.663,14,2,0,test\cow_pose_16k_71e87c8ea446ae68.jpg
+cow_pose_16k_72177130857f6785.jpg,bo_nam,"Bò nằm (Pixel AR=1.71, Chân ẩn=0/8)",741,434,1.71,16,0,0,test\cow_pose_16k_72177130857f6785.jpg
+cow_pose_16k_763ce371d9aded86_inst0.jpg,bo_dung_doc,"Đứng dọc (Pixel AR=0.41, Trunk dX=0.08)",182,445,0.409,9,0,7,test\cow_pose_16k_763ce371d9aded86.jpg
+cow_pose_16k_763ce371d9aded86_inst1.jpg,bo_nam,"Bò nằm (Pixel AR=2.09, Chân ẩn=8/8)",351,168,2.087,5,0,11,test\cow_pose_16k_763ce371d9aded86.jpg
+cow_pose_16k_7683a87a61cb8548_inst0.jpg,tu_the_phuc_tap_occluded,Hiển thị ít (9/16 kpts) | Che khuất nhiều (7 kpts),260,163,1.595,9,3,4,test\cow_pose_16k_7683a87a61cb8548.jpg
+cow_pose_16k_7683a87a61cb8548_inst1.jpg,bo_dung_doc,"Đứng dọc (Pixel AR=0.14, Trunk dX=1.00)",44,315,0.142,4,3,9,test\cow_pose_16k_7683a87a61cb8548.jpg
+cow_pose_16k_7683a87a61cb8548_inst2.jpg,bo_dung_doc,"Đứng dọc (Pixel AR=0.38, Trunk dX=1.00)",113,300,0.379,7,2,7,test\cow_pose_16k_7683a87a61cb8548.jpg
+cow_pose_16k_7683a87a61cb8548_inst6.jpg,bo_dung_doc,"Đứng dọc (Pixel AR=0.14, Trunk dX=1.00)",48,350,0.139,3,2,11,test\cow_pose_16k_7683a87a61cb8548.jpg
+cow_pose_16k_76ace052384bc71c_inst0.jpg,tu_the_phuc_tap_occluded,Che khuất nhiều (5 kpts),145,175,0.828,11,2,3,test\cow_pose_16k_76ace052384bc71c.jpg
+cow_pose_16k_774b90c519d9280e.jpg,bo_dung_doc,"Đứng dọc (Pixel AR=0.67, Trunk dX=0.38)",208,309,0.673,15,1,0,test\cow_pose_16k_774b90c519d9280e.jpg
+cow_pose_16k_782bf4877edd59bb_inst0.jpg,bo_dung_doc,"Đứng dọc (Pixel AR=0.13, Trunk dX=1.00)",39,295,0.134,4,3,9,test\cow_pose_16k_782bf4877edd59bb.jpg
+cow_pose_16k_782bf4877edd59bb_inst1.jpg,bo_dung_doc,"Đứng dọc (Pixel AR=0.37, Trunk dX=1.00)",107,286,0.374,7,2,7,test\cow_pose_16k_782bf4877edd59bb.jpg
+cow_pose_16k_782bf4877edd59bb_inst2.jpg,bo_dung_doc,"Đứng dọc (Pixel AR=0.23, Trunk dX=1.00)",61,267,0.23,3,2,11,test\cow_pose_16k_782bf4877edd59bb.jpg
+cow_pose_16k_782bf4877edd59bb_inst4.jpg,tu_the_phuc_tap_occluded,Hiển thị ít (9/16 kpts) | Che khuất nhiều (7 kpts),260,163,1.595,9,3,4,test\cow_pose_16k_782bf4877edd59bb.jpg
+cow_pose_16k_782bf4877edd59bb_inst6.jpg,tu_the_phuc_tap_occluded,Hiển thị ít (10/16 kpts) | Che khuất nhiều (6 kpts),281,270,1.042,10,4,2,test\cow_pose_16k_782bf4877edd59bb.jpg
+cow_pose_16k_7a5b48ea77fb988a_inst0.jpg,bo_dung_doc,"Đứng dọc (Pixel AR=0.45, Trunk dX=0.03)",67,150,0.447,4,0,12,test\cow_pose_16k_7a5b48ea77fb988a.jpg
+cow_pose_16k_7a5b48ea77fb988a_inst2.jpg,tu_the_phuc_tap_occluded,Che khuất nhiều (5 kpts),526,588,0.895,11,2,3,test\cow_pose_16k_7a5b48ea77fb988a.jpg
+cow_pose_16k_7b0fa31895840a4d_inst0.jpg,tu_the_phuc_tap_occluded,Hiển thị ít (3/16 kpts) | Che khuất nhiều (13 kpts),81,96,0.843,3,1,12,test\cow_pose_16k_7b0fa31895840a4d.jpg
+cow_pose_16k_7b0fa31895840a4d_inst1.jpg,tu_the_phuc_tap_occluded,Hiển thị ít (9/16 kpts) | Che khuất nhiều (7 kpts),277,277,1.001,9,4,3,test\cow_pose_16k_7b0fa31895840a4d.jpg
+cow_pose_16k_7cb71020b6e0cb42_inst0.jpg,bo_dung_doc,"Đứng dọc (Pixel AR=0.28, Trunk dX=1.00)",225,816,0.276,5,2,9,test\cow_pose_16k_7cb71020b6e0cb42.jpg
+cow_pose_16k_7cb71020b6e0cb42_inst2.jpg,bo_dung_doc,"Đứng dọc (Pixel AR=0.37, Trunk dX=1.00)",369,990,0.373,7,2,7,test\cow_pose_16k_7cb71020b6e0cb42.jpg
+cow_pose_16k_7da4692ef0f66691.jpg,bo_nam,"Bò nằm (Pixel AR=1.38, Chân ẩn=6/8)",123,89,1.383,6,1,9,test\cow_pose_16k_7da4692ef0f66691.jpg
+cow_pose_16k_7dd217e1021ac3db.jpg,bo_nam,"Bò nằm (Pixel AR=1.36, Chân ẩn=3/8)",128,94,1.364,10,2,4,test\cow_pose_16k_7dd217e1021ac3db.jpg
+cow_pose_16k_7df6015b33b5f1d7.jpg,bo_nam,"Bò nằm (Pixel AR=1.62, Chân ẩn=4/8)",171,106,1.618,9,1,6,test\cow_pose_16k_7df6015b33b5f1d7.jpg
+cow_pose_16k_7e1d5395e81c3707.jpg,bo_nam,"Bò nằm (Pixel AR=1.64, Chân ẩn=0/8)",729,444,1.64,16,0,0,test\cow_pose_16k_7e1d5395e81c3707.jpg
+cow_pose_16k_80480b0899a6fcdc_inst0.jpg,bo_nam,"Bò nằm (Pixel AR=7.45, Chân ẩn=8/8)",136,18,7.45,4,0,12,test\cow_pose_16k_80480b0899a6fcdc.jpg
+cow_pose_16k_811cc7d2573bb65e_inst0.jpg,bo_dung_doc,"Đứng dọc (Pixel AR=0.34, Trunk dX=1.00)",303,884,0.343,7,2,7,test\cow_pose_16k_811cc7d2573bb65e.jpg
+cow_pose_16k_83cd5c4051bc337b.jpg,bo_nam,"Bò nằm (Pixel AR=1.75, Chân ẩn=0/8)",529,303,1.746,16,0,0,test\cow_pose_16k_83cd5c4051bc337b.jpg
+cow_pose_16k_84a2cf5d2331365f.jpg,tu_the_phuc_tap_occluded,Hiển thị ít (7/16 kpts) | Che khuất nhiều (9 kpts),171,140,1.221,7,0,9,test\cow_pose_16k_84a2cf5d2331365f.jpg
+cow_pose_16k_871a9f917e9ca5cd.jpg,bo_nam,"Bò nằm (Pixel AR=1.66, Chân ẩn=5/8)",277,167,1.659,8,1,7,test\cow_pose_16k_871a9f917e9ca5cd.jpg
+cow_pose_16k_8ada23db023d458f.jpg,bo_nam,"Bò nằm (Pixel AR=2.11, Chân ẩn=0/8)",722,342,2.111,16,0,0,test\cow_pose_16k_8ada23db023d458f.jpg
+cow_pose_16k_8b5e1f52f5478f06_inst1.jpg,bo_dung_doc,"Đứng dọc (Pixel AR=0.77, Trunk dX=0.22)",254,331,0.768,11,3,2,test\cow_pose_16k_8b5e1f52f5478f06.jpg
+cow_pose_16k_8b5e1f52f5478f06_inst2.jpg,tu_the_phuc_tap_occluded,Hiển thị ít (10/16 kpts) | Che khuất nhiều (6 kpts),201,225,0.896,10,6,0,test\cow_pose_16k_8b5e1f52f5478f06.jpg
+cow_pose_16k_8c5d3f16a058d7e1.jpg,bo_dung_doc,"Đứng dọc (Pixel AR=0.63, Trunk dX=0.15)",98,156,0.632,14,2,0,test\cow_pose_16k_8c5d3f16a058d7e1.jpg
+cow_pose_16k_8c888f875215b269.jpg,bo_dung_doc,"Đứng dọc (Pixel AR=0.66, Trunk dX=0.26)",198,298,0.664,13,3,0,test\cow_pose_16k_8c888f875215b269.jpg
+cow_pose_16k_8cb502b577bc38df_inst1.jpg,bo_dung_doc,"Đứng dọc (Pixel AR=0.79, Trunk dX=0.45)",194,246,0.791,12,1,3,test\cow_pose_16k_8cb502b577bc38df.jpg
+cow_pose_16k_90819a65519e0ae6.jpg,bo_nam,"Bò nằm (Pixel AR=1.73, Chân ẩn=0/8)",782,451,1.734,16,0,0,test\cow_pose_16k_90819a65519e0ae6.jpg
+cow_pose_16k_91f7f62ea91d43c8.jpg,tu_the_phuc_tap_occluded,Hiển thị ít (10/16 kpts) | Che khuất nhiều (6 kpts),689,528,1.305,10,2,4,test\cow_pose_16k_91f7f62ea91d43c8.jpg
+cow_pose_16k_9469887a237bc976.jpg,bo_nam,"Bò nằm (Pixel AR=1.63, Chân ẩn=0/8)",612,375,1.628,16,0,0,test\cow_pose_16k_9469887a237bc976.jpg
+cow_pose_16k_958aff1da5e0abbb.jpg,tu_the_phuc_tap_occluded,Hiển thị ít (10/16 kpts) | Che khuất nhiều (6 kpts),141,116,1.22,10,0,6,test\cow_pose_16k_958aff1da5e0abbb.jpg
+cow_pose_16k_9680ccf07eb31884_inst0.jpg,tu_the_phuc_tap_occluded,Hiển thị ít (10/16 kpts) | Che khuất nhiều (6 kpts),260,262,0.994,10,6,0,test\cow_pose_16k_9680ccf07eb31884.jpg
+cow_pose_16k_96d623d064ca1310_inst0.jpg,tu_the_phuc_tap_occluded,Che khuất nhiều (5 kpts),252,234,1.074,11,5,0,test\cow_pose_16k_96d623d064ca1310.jpg
+cow_pose_16k_96de808f3ae5fd78.jpg,bo_nam,"Bò nằm (Pixel AR=1.73, Chân ẩn=8/8)",181,105,1.728,4,0,12,test\cow_pose_16k_96de808f3ae5fd78.jpg
+cow_pose_16k_97b3cca227c9f6fa.jpg,bo_nam,"Bò nằm (Pixel AR=2.26, Chân ẩn=0/8)",723,319,2.259,16,0,0,test\cow_pose_16k_97b3cca227c9f6fa.jpg
+cow_pose_16k_9808e4064dc760a8.jpg,bo_nam,"Bò nằm (Pixel AR=1.68, Chân ẩn=1/8)",156,92,1.681,13,3,0,test\cow_pose_16k_9808e4064dc760a8.jpg
+cow_pose_16k_989e575b2606eca8.jpg,tu_the_phuc_tap_occluded,Hiển thị ít (7/16 kpts) | Che khuất nhiều (9 kpts),128,99,1.295,7,0,9,test\cow_pose_16k_989e575b2606eca8.jpg
+cow_pose_16k_9a700cd8ea23dd72.jpg,bo_nam,"Bò nằm (Pixel AR=1.72, Chân ẩn=0/8)",808,469,1.721,16,0,0,test\cow_pose_16k_9a700cd8ea23dd72.jpg
+cow_pose_16k_a00cdf3cd8d71b00_inst0.jpg,tu_the_phuc_tap_occluded,Hiển thị ít (10/16 kpts) | Che khuất nhiều (6 kpts),171,134,1.273,10,6,0,test\cow_pose_16k_a00cdf3cd8d71b00.jpg
+cow_pose_16k_a00cdf3cd8d71b00_inst1.jpg,tu_the_phuc_tap_occluded,Che khuất nhiều (5 kpts),158,193,0.818,11,2,3,test\cow_pose_16k_a00cdf3cd8d71b00.jpg
+cow_pose_16k_a0a89b11f32bc05f_inst0.jpg,tu_the_phuc_tap_occluded,Hiển thị ít (10/16 kpts) | Che khuất nhiều (6 kpts),225,234,0.963,10,1,5,test\cow_pose_16k_a0a89b11f32bc05f.jpg
+cow_pose_16k_a0a89b11f32bc05f_inst1.jpg,bo_nam,"Bò nằm (Pixel AR=1.70, Chân ẩn=6/8)",121,71,1.697,5,0,11,test\cow_pose_16k_a0a89b11f32bc05f.jpg
+cow_pose_16k_a0a89b11f32bc05f_inst2.jpg,tu_the_phuc_tap_occluded,Hiển thị ít (10/16 kpts) | Che khuất nhiều (6 kpts),287,245,1.17,10,6,0,test\cow_pose_16k_a0a89b11f32bc05f.jpg
+cow_pose_16k_a1a27869d4f668d1.jpg,bo_nam,"Bò nằm (Pixel AR=1.36, Chân ẩn=4/8)",174,127,1.362,10,0,6,test\cow_pose_16k_a1a27869d4f668d1.jpg
+cow_pose_16k_a397f621871aa09a.jpg,tu_the_phuc_tap_occluded,Hiển thị ít (7/16 kpts) | Che khuất nhiều (9 kpts),220,172,1.28,7,1,8,test\cow_pose_16k_a397f621871aa09a.jpg
+cow_pose_16k_a878cf4ed25e45f1.jpg,bo_dung_doc,"Đứ…64296 tokens truncated…ow_pose_16k_755f7f41eea99f88.jpg
+cow_pose_16k_755f7f41eea99f88_inst4.jpg,bo_nam,"Bò nằm (Pixel AR=26.44, Chân ẩn=8/8)",168,6,26.439,2,0,14,val\cow_pose_16k_755f7f41eea99f88.jpg
+cow_pose_16k_760c3f90b2c7c284_inst1.jpg,bo_dung_doc,"Đứng dọc (Pixel AR=0.67, Trunk dX=0.24)",293,434,0.675,12,1,3,val\cow_pose_16k_760c3f90b2c7c284.jpg
+cow_pose_16k_79983cb36ba5b16f.jpg,bo_nam,"Bò nằm (Pixel AR=1.62, Chân ẩn=0/8)",864,533,1.621,16,0,0,val\cow_pose_16k_79983cb36ba5b16f.jpg
+cow_pose_16k_7a445ba50e1fa95a.jpg,bo_nam,"Bò nằm (Pixel AR=1.36, Chân ẩn=5/8)",122,89,1.362,7,3,6,val\cow_pose_16k_7a445ba50e1fa95a.jpg
+cow_pose_16k_7d3f16b79fe4b5ad.jpg,bo_nam,"Bò nằm (Pixel AR=2.17, Chân ẩn=8/8)",150,69,2.17,4,0,12,val\cow_pose_16k_7d3f16b79fe4b5ad.jpg
+cow_pose_16k_7e231418503731fe.jpg,bo_dung_doc,"Đứng dọc (Pixel AR=0.79, Trunk dX=0.46)",231,293,0.789,14,2,0,val\cow_pose_16k_7e231418503731fe.jpg
+cow_pose_16k_7f3015c99ba5fdd0_inst1.jpg,bo_dung_doc,"Đứng dọc (Pixel AR=0.74, Trunk dX=0.29)",305,414,0.736,11,3,2,val\cow_pose_16k_7f3015c99ba5fdd0.jpg
+cow_pose_16k_7f74ca5249defccb.jpg,tu_the_phuc_tap_occluded,Hiển thị ít (7/16 kpts) | Che khuất nhiều (9 kpts),181,161,1.123,7,1,8,val\cow_pose_16k_7f74ca5249defccb.jpg
+cow_pose_16k_80948a5f8991d49d.jpg,bo_nam,"Bò nằm (Pixel AR=1.55, Chân ẩn=4/8)",163,105,1.553,9,2,5,val\cow_pose_16k_80948a5f8991d49d.jpg
+cow_pose_16k_80dd9c3d14d02e3c.jpg,tu_the_phuc_tap_occluded,Hiển thị ít (10/16 kpts) | Che khuất nhiều (6 kpts),139,107,1.292,10,2,4,val\cow_pose_16k_80dd9c3d14d02e3c.jpg
+cow_pose_16k_8133a0a7eb6ab31f.jpg,tu_the_phuc_tap_occluded,Hiển thị ít (7/16 kpts) | Che khuất nhiều (9 kpts),104,107,0.968,7,0,9,val\cow_pose_16k_8133a0a7eb6ab31f.jpg
+cow_pose_16k_815d93df0288d553.jpg,tu_the_phuc_tap_occluded,Che khuất nhiều (5 kpts),184,149,1.236,11,5,0,val\cow_pose_16k_815d93df0288d553.jpg
+cow_pose_16k_82fd130096888d6c.jpg,bo_nam,"Bò nằm (Pixel AR=1.79, Chân ẩn=4/8)",222,124,1.789,9,1,6,val\cow_pose_16k_82fd130096888d6c.jpg
+cow_pose_16k_83c6ba78dae1112b.jpg,tu_the_phuc_tap_occluded,Hiển thị ít (7/16 kpts) | Che khuất nhiều (9 kpts),135,120,1.127,7,1,8,val\cow_pose_16k_83c6ba78dae1112b.jpg
+cow_pose_16k_8866df49fcb99dbf.jpg,bo_nam,"Bò nằm (Pixel AR=1.39, Chân ẩn=7/8)",248,179,1.385,6,0,10,val\cow_pose_16k_8866df49fcb99dbf.jpg
+cow_pose_16k_8b6ffb36d4d71d55.jpg,bo_nam,"Bò nằm (Pixel AR=1.60, Chân ẩn=0/8)",596,372,1.601,16,0,0,val\cow_pose_16k_8b6ffb36d4d71d55.jpg
+cow_pose_16k_8ba5b6d7171bd3e6.jpg,bo_nam,"Bò nằm (Pixel AR=1.96, Chân ẩn=8/8)",164,83,1.965,4,0,12,val\cow_pose_16k_8ba5b6d7171bd3e6.jpg
+cow_pose_16k_8c4fbaf76ecca218.jpg,bo_nam,"Bò nằm (Pixel AR=1.65, Chân ẩn=3/8)",191,116,1.647,9,4,3,val\cow_pose_16k_8c4fbaf76ecca218.jpg
+cow_pose_16k_8d27294af9e3fb31.jpg,bo_nam,"Bò nằm (Pixel AR=1.71, Chân ẩn=0/8)",792,463,1.711,16,0,0,val\cow_pose_16k_8d27294af9e3fb31.jpg
+cow_pose_16k_8d92e2327150f403.jpg,tu_the_phuc_tap_occluded,Hiển thị ít (7/16 kpts) | Che khuất nhiều (9 kpts),116,97,1.185,7,0,9,val\cow_pose_16k_8d92e2327150f403.jpg
+cow_pose_16k_8e9b61283749ff63.jpg,bo_nam,"Bò nằm (Pixel AR=1.36, Chân ẩn=4/8)",171,126,1.362,8,2,6,val\cow_pose_16k_8e9b61283749ff63.jpg
+cow_pose_16k_8ec8c3a10df238d7.jpg,bo_nam,"Bò nằm (Pixel AR=1.49, Chân ẩn=7/8)",297,199,1.49,6,0,10,val\cow_pose_16k_8ec8c3a10df238d7.jpg
+cow_pose_16k_94c148343a1e49ab.jpg,bo_nam,"Bò nằm (Pixel AR=1.64, Chân ẩn=0/8)",703,427,1.643,16,0,0,val\cow_pose_16k_94c148343a1e49ab.jpg
+cow_pose_16k_94d4f3811b1bff4f.jpg,tu_the_phuc_tap_occluded,Hiển thị ít (5/16 kpts) | Che khuất nhiều (11 kpts),136,168,0.807,5,3,8,val\cow_pose_16k_94d4f3811b1bff4f.jpg
+cow_pose_16k_957779833f8a88c8.jpg,tu_the_phuc_tap_occluded,Che khuất nhiều (5 kpts),180,164,1.098,11,5,0,val\cow_pose_16k_957779833f8a88c8.jpg
+cow_pose_16k_95da0d2d466a61d7.jpg,bo_nam,"Bò nằm (Pixel AR=1.50, Chân ẩn=3/8)",118,79,1.499,12,0,4,val\cow_pose_16k_95da0d2d466a61d7.jpg
+cow_pose_16k_966e415239123cce.jpg,tu_the_phuc_tap_occluded,Hiển thị ít (7/16 kpts) | Che khuất nhiều (9 kpts),130,124,1.044,7,0,9,val\cow_pose_16k_966e415239123cce.jpg
+cow_pose_16k_969b61f6afd63f1d.jpg,tu_the_phuc_tap_occluded,Hiển thị ít (4/16 kpts) | Che khuất nhiều (12 kpts),83,84,0.987,4,0,12,val\cow_pose_16k_969b61f6afd63f1d.jpg
+cow_pose_16k_96b38859321dac32.jpg,tu_the_phuc_tap_occluded,Hiển thị ít (10/16 kpts) | Che khuất nhiều (6 kpts),138,119,1.165,10,0,6,val\cow_pose_16k_96b38859321dac32.jpg
+cow_pose_16k_978953d37fdf21d1_inst0.jpg,tu_the_phuc_tap_occluded,Che khuất nhiều (5 kpts),488,486,1.005,11,2,3,val\cow_pose_16k_978953d37fdf21d1.jpg
+cow_pose_16k_978953d37fdf21d1_inst1.jpg,bo_dung_doc,"Đứng dọc (Pixel AR=0.27, Trunk dX=0.02)",127,466,0.274,9,1,6,val\cow_pose_16k_978953d37fdf21d1.jpg
+cow_pose_16k_9877dfd759f80de9.jpg,bo_nam,"Bò nằm (Pixel AR=1.62, Chân ẩn=0/8)",705,434,1.624,16,0,0,val\cow_pose_16k_9877dfd759f80de9.jpg
+cow_pose_16k_98bafea4f469c7c3.jpg,tu_the_phuc_tap_occluded,Hiển thị ít (9/16 kpts) | Che khuất nhiều (7 kpts),150,114,1.32,9,1,6,val\cow_pose_16k_98bafea4f469c7c3.jpg
+cow_pose_16k_98c3bc2dbeed7b7b.jpg,tu_the_phuc_tap_occluded,Hiển thị ít (6/16 kpts) | Che khuất nhiều (10 kpts),162,124,1.308,6,0,10,val\cow_pose_16k_98c3bc2dbeed7b7b.jpg
+cow_pose_16k_995b2beab0332338.jpg,bo_nam,"Bò nằm (Pixel AR=1.60, Chân ẩn=7/8)",169,105,1.602,6,0,10,val\cow_pose_16k_995b2beab0332338.jpg
+cow_pose_16k_9afd055eb4dd089f_inst0.jpg,bo_dung_doc,"Đứng dọc (Pixel AR=0.76, Trunk dX=0.30)",316,415,0.762,11,3,2,val\cow_pose_16k_9afd055eb4dd089f.jpg
+cow_pose_16k_9c964bfca8207528.jpg,tu_the_phuc_tap_occluded,Hiển thị ít (10/16 kpts) | Che khuất nhiều (6 kpts),135,119,1.136,10,0,6,val\cow_pose_16k_9c964bfca8207528.jpg
+cow_pose_16k_9d865c16cf711b41.jpg,bo_nam,"Bò nằm (Pixel AR=1.41, Chân ẩn=6/8)",147,104,1.411,7,1,8,val\cow_pose_16k_9d865c16cf711b41.jpg
+cow_pose_16k_9de2d5b48e30400f.jpg,tu_the_phuc_tap_occluded,Hiển thị ít (7/16 kpts) | Che khuất nhiều (9 kpts),116,93,1.246,7,1,8,val\cow_pose_16k_9de2d5b48e30400f.jpg
+cow_pose_16k_9fad9454963e3539.jpg,bo_dung_doc,"Đứng dọc (Pixel AR=0.64, Trunk dX=0.30)",115,179,0.645,14,2,0,val\cow_pose_16k_9fad9454963e3539.jpg
+cow_pose_16k_9fe7e9c1145a6055_inst1.jpg,bo_dung_doc,"Đứng dọc (Pixel AR=0.77, Trunk dX=0.19)",324,422,0.769,15,1,0,val\cow_pose_16k_9fe7e9c1145a6055.jpg
+cow_pose_16k_9fe7e9c1145a6055_inst3.jpg,bo_dung_doc,"Đứng dọc (Pixel AR=0.34, Trunk dX=0.08)",149,443,0.337,9,1,6,val\cow_pose_16k_9fe7e9c1145a6055.jpg
+cow_pose_16k_9fe7e9c1145a6055_inst4.jpg,bo_dung_doc,"Đứng dọc (Pixel AR=0.63, Trunk dX=0.07)",153,242,0.634,14,2,0,val\cow_pose_16k_9fe7e9c1145a6055.jpg
+cow_pose_16k_9fe7e9c1145a6055_inst5.jpg,tu_the_phuc_tap_occluded,Che khuất nhiều (5 kpts),191,142,1.348,11,1,4,val\cow_pose_16k_9fe7e9c1145a6055.jpg
+cow_pose_16k_9fe7e9c1145a6055_inst6.jpg,tu_the_phuc_tap_occluded,Hiển thị ít (4/16 kpts) | Che khuất nhiều (12 kpts),213,187,1.137,4,0,12,val\cow_pose_16k_9fe7e9c1145a6055.jpg
+cow_pose_16k_9fe7e9c1145a6055_inst7.jpg,bo_dung_doc,"Đứng dọc (Pixel AR=0.48, Trunk dX=0.09)",151,318,0.475,4,0,12,val\cow_pose_16k_9fe7e9c1145a6055.jpg
+cow_pose_16k_a1e9c5580a09e958.jpg,tu_the_phuc_tap_occluded,Hiển thị ít (4/16 kpts) | Che khuất nhiều (12 kpts),103,109,0.947,4,0,12,val\cow_pose_16k_a1e9c5580a09e958.jpg
+cow_pose_16k_a33fa57828dea9d5_inst1.jpg,tu_the_phuc_tap_occluded,Hiển thị ít (9/16 kpts) | Che khuất nhiều (7 kpts),565,588,0.961,9,2,5,val\cow_pose_16k_a33fa57828dea9d5.jpg
+cow_pose_16k_a3a7410de5286e56.jpg,tu_the_phuc_tap_occluded,Hiển thị ít (7/16 kpts) | Che khuất nhiều (9 kpts),192,155,1.234,7,1,8,val\cow_pose_16k_a3a7410de5286e56.jpg
+cow_pose_16k_a429fb5ad27d43df.jpg,tu_the_phuc_tap_occluded,Hiển thị ít (7/16 kpts) | Che khuất nhiều (9 kpts),129,109,1.185,7,1,8,val\cow_pose_16k_a429fb5ad27d43df.jpg
+cow_pose_16k_a7b4d8d37e78b371_inst1.jpg,bo_dung_doc,"Đứng dọc (Pixel AR=0.61, Trunk dX=1.00)",388,636,0.611,8,1,7,val\cow_pose_16k_a7b4d8d37e78b371.jpg
+cow_pose_16k_aa613fa239b000ad.jpg,tu_the_phuc_tap_occluded,Hiển thị ít (7/16 kpts) | Che khuất nhiều (9 kpts),131,109,1.197,7,1,8,val\cow_pose_16k_aa613fa239b000ad.jpg
+cow_pose_16k_aa90d4b589f778a2.jpg,tu_the_phuc_tap_occluded,Che khuất nhiều (5 kpts),147,99,1.489,11,4,1,val\cow_pose_16k_aa90d4b589f778a2.jpg
+cow_pose_16k_ad18bd4c20040064.jpg,bo_dung_doc,"Đứng dọc (Pixel AR=0.71, Trunk dX=0.40)",290,406,0.714,11,2,3,val\cow_pose_16k_ad18bd4c20040064.jpg
+cow_pose_16k_af151e41c7c8aee3.jpg,tu_the_phuc_tap_occluded,Hiển thị ít (10/16 kpts) | Che khuất nhiều (6 kpts),131,105,1.243,10,0,6,val\cow_pose_16k_af151e41c7c8aee3.jpg
+cow_pose_16k_afe39d38da04dceb.jpg,bo_nam,"Bò nằm (Pixel AR=1.63, Chân ẩn=0/8)",666,408,1.632,16,0,0,val\cow_pose_16k_afe39d38da04dceb.jpg
+cow_pose_16k_b0c0cfc23604ebf6.jpg,tu_the_phuc_tap_occluded,Che khuất nhiều (5 kpts),164,105,1.56,11,2,3,val\cow_pose_16k_b0c0cfc23604ebf6.jpg
+cow_pose_16k_b106fe06b742b0d0.jpg,bo_dung_doc,"Đứng dọc (Pixel AR=0.73, Trunk dX=0.06)",298,410,0.729,16,0,0,val\cow_pose_16k_b106fe06b742b0d0.jpg
+cow_pose_16k_b57eda65bcad3248_inst0.jpg,bo_dung_doc,"Đứng dọc (Pixel AR=0.58, Trunk dX=1.00)",120,208,0.578,8,1,7,val\cow_pose_16k_b57eda65bcad3248.jpg
+cow_pose_16k_b57eda65bcad3248_inst2.jpg,tu_the_phuc_tap_occluded,Hiển thị ít (9/16 kpts) | Che khuất nhiều (7 kpts),142,135,1.053,9,2,5,val\cow_pose_16k_b57eda65bcad3248.jpg
+cow_pose_16k_b7472cef83fc5f7c.jpg,bo_dung_doc,"Đứng dọc (Pixel AR=0.70, Trunk dX=0.05)",77,110,0.704,4,0,12,val\cow_pose_16k_b7472cef83fc5f7c.jpg
+cow_pose_16k_b890dba887888624.jpg,bo_dung_doc,"Đứng dọc (Pixel AR=0.73, Trunk dX=0.13)",338,462,0.732,16,0,0,val\cow_pose_16k_b890dba887888624.jpg
+cow_pose_16k_b9d749e8cc749aab.jpg,bo_nam,"Bò nằm (Pixel AR=1.68, Chân ẩn=0/8)",859,509,1.684,16,0,0,val\cow_pose_16k_b9d749e8cc749aab.jpg
+cow_pose_16k_bcb95adde4144913.jpg,bo_dung_doc,"Đứng dọc (Pixel AR=0.66, Trunk dX=1.00)",199,301,0.659,8,0,8,val\cow_pose_16k_bcb95adde4144913.jpg
+cow_pose_16k_bdb565bbd2976d58.jpg,bo_nam,"Bò nằm (Pixel AR=1.43, Chân ẩn=3/8)",166,116,1.432,10,2,4,val\cow_pose_16k_bdb565bbd2976d58.jpg
+cow_pose_16k_be4dd184b22abfeb.jpg,bo_dung_doc,"Đứng dọc (Pixel AR=0.71, Trunk dX=0.11)",272,382,0.715,16,0,0,val\cow_pose_16k_be4dd184b22abfeb.jpg
+cow_pose_16k_bf4770c39fe12d3a.jpg,bo_nam,"Bò nằm (Pixel AR=1.70, Chân ẩn=0/8)",790,465,1.697,16,0,0,val\cow_pose_16k_bf4770c39fe12d3a.jpg
+cow_pose_16k_c0a305b51a4e069c.jpg,bo_nam,"Bò nằm (Pixel AR=1.60, Chân ẩn=0/8)",675,422,1.602,16,0,0,val\cow_pose_16k_c0a305b51a4e069c.jpg
+cow_pose_16k_c15018dc090d0bb8.jpg,bo_dung_doc,"Đứng dọc (Pixel AR=0.51, Trunk dX=0.03)",328,646,0.509,16,0,0,val\cow_pose_16k_c15018dc090d0bb8.jpg
+cow_pose_16k_c20349645c1c388e.jpg,bo_dung_doc,"Đứng dọc (Pixel AR=0.93, Trunk dX=0.06)",105,113,0.929,4,0,12,val\cow_pose_16k_c20349645c1c388e.jpg
+cow_pose_16k_c3253ac104f06c06.jpg,bo_dung_doc,"Đứng dọc (Pixel AR=0.64, Trunk dX=0.07)",309,480,0.644,16,0,0,val\cow_pose_16k_c3253ac104f06c06.jpg
+cow_pose_16k_c4eae30b3b8b0560.jpg,bo_dung_doc,"Đứng dọc (Pixel AR=0.73, Trunk dX=0.02)",97,134,0.727,3,1,12,val\cow_pose_16k_c4eae30b3b8b0560.jpg
+cow_pose_16k_c94dc57a242fcbb2_inst1.jpg,tu_the_phuc_tap_occluded,Hiển thị ít (10/16 kpts) | Che khuất nhiều (6 kpts),259,234,1.105,10,6,0,val\cow_pose_16k_c94dc57a242fcbb2.jpg
+cow_pose_16k_c99f24515fd18e5b.jpg,bo_nam,"Bò nằm (Pixel AR=1.46, Chân ẩn=5/8)",116,79,1.458,8,1,7,val\cow_pose_16k_c99f24515fd18e5b.jpg
+cow_pose_16k_ca141c6ec0cc7394.jpg,bo_nam,"Bò nằm (Pixel AR=1.50, Chân ẩn=3/8)",169,113,1.497,10,3,3,val\cow_pose_16k_ca141c6ec0cc7394.jpg
+cow_pose_16k_cabaaa6c4edf53d7_inst2.jpg,bo_dung_doc,"Đứng dọc (Pixel AR=0.73, Trunk dX=0.21)",266,363,0.731,12,2,2,val\cow_pose_16k_cabaaa6c4edf53d7.jpg
+cow_pose_16k_cd5db65a07281e44.jpg,bo_nam,"Bò nằm (Pixel AR=1.55, Chân ẩn=8/8)",103,66,1.554,3,1,12,val\cow_pose_16k_cd5db65a07281e44.jpg
+cow_pose_16k_cf43f1eb9041bf32.jpg,bo_dung_doc,"Đứng dọc (Pixel AR=0.62, Trunk dX=0.07)",230,372,0.617,16,0,0,val\cow_pose_16k_cf43f1eb9041bf32.jpg
+cow_pose_16k_d14d7ea892f866e7.jpg,bo_dung_doc,"Đứng dọc (Pixel AR=0.79, Trunk dX=0.46)",164,207,0.793,13,3,0,val\cow_pose_16k_d14d7ea892f866e7.jpg
+cow_pose_16k_d1c8aa3842df93dc.jpg,bo_dung_doc,"Đứng dọc (Pixel AR=0.78, Trunk dX=0.45)",126,161,0.783,15,1,0,val\cow_pose_16k_d1c8aa3842df93dc.jpg
+cow_pose_16k_d2103f345f3216e6.jpg,bo_dung_doc,"Đứng dọc (Pixel AR=0.62, Trunk dX=0.15)",97,156,0.625,13,3,0,val\cow_pose_16k_d2103f345f3216e6.jpg
+cow_pose_16k_d3dc70f0e4b49b62.jpg,tu_the_phuc_tap_occluded,Hiển thị ít (7/16 kpts) | Che khuất nhiều (9 kpts),117,105,1.108,7,1,8,val\cow_pose_16k_d3dc70f0e4b49b62.jpg
+cow_pose_16k_d5ed1b54dd38174a.jpg,bo_dung_doc,"Đứng dọc (Pixel AR=0.76, Trunk dX=0.35)",169,223,0.76,13,3,0,val\cow_pose_16k_d5ed1b54dd38174a.jpg
+cow_pose_16k_d90f722dcba76cbe_inst1.jpg,bo_dung_doc,"Đứng dọc (Pixel AR=0.63, Trunk dX=1.00)",124,196,0.632,13,1,2,val\cow_pose_16k_d90f722dcba76cbe.jpg
+cow_pose_16k_d90f722dcba76cbe_inst2.jpg,bo_dung_doc,"Đứng dọc (Pixel AR=0.58, Trunk dX=0.03)",68,117,0.579,4,0,12,val\cow_pose_16k_d90f722dcba76cbe.jpg
+cow_pose_16k_d90f722dcba76cbe_inst3.jpg,bo_dung_doc,"Đứng dọc (Pixel AR=0.46, Trunk dX=0.05)",122,265,0.461,11,5,0,val\cow_pose_16k_d90f722dcba76cbe.jpg
+cow_pose_16k_d90f722dcba76cbe_inst4.jpg,bo_dung_doc,"Đứng dọc (Pixel AR=0.46, Trunk dX=1.00)",202,438,0.461,9,1,6,val\cow_pose_16k_d90f722dcba76cbe.jpg
+cow_pose_16k_d98cf4d72855f08d.jpg,bo_nam,"Bò nằm (Pixel AR=1.68, Chân ẩn=0/8)",470,280,1.676,16,0,0,val\cow_pose_16k_d98cf4d72855f08d.jpg
+cow_pose_16k_d9edc75d21949252_inst1.jpg,bo_dung_doc,"Đứng dọc (Pixel AR=0.34, Trunk dX=1.00)",78,232,0.339,12,2,2,val\cow_pose_16k_d9edc75d21949252.jpg
+cow_pose_16k_d9edc75d21949252_inst3.jpg,tu_the_phuc_tap_occluded,Hiển thị ít (9/16 kpts) | Che khuất nhiều (7 kpts),429,330,1.302,9,1,6,val\cow_pose_16k_d9edc75d21949252.jpg
+cow_pose_16k_d9edc75d21949252_inst4.jpg,bo_nam,"Bò nằm (Pixel AR=2.32, Chân ẩn=8/8)",209,90,2.315,3,1,12,val\cow_pose_16k_d9edc75d21949252.jpg
+cow_pose_16k_da8c2b48228b85d5.jpg,tu_the_phuc_tap_occluded,Hiển thị ít (9/16 kpts) | Che khuất nhiều (7 kpts),129,103,1.244,9,2,5,val\cow_pose_16k_da8c2b48228b85d5.jpg
+cow_pose_16k_dbc5a8993ef65853.jpg,bo_nam,"Bò nằm (Pixel AR=1.95, Chân ẩn=2/8)",166,85,1.95,9,4,3,val\cow_pose_16k_dbc5a8993ef65853.jpg
+cow_pose_16k_dbf855ed08e6b6ed.jpg,bo_nam,"Bò nằm (Pixel AR=1.73, Chân ẩn=0/8)",655,378,1.733,16,0,0,val\cow_pose_16k_dbf855ed08e6b6ed.jpg
+cow_pose_16k_dcaf90f16106b0d3_inst0.jpg,bo_dung_doc,"Đứng dọc (Pixel AR=0.36, Trunk dX=1.00)",78,219,0.358,12,2,2,val\cow_pose_16k_dcaf90f16106b0d3.jpg
+cow_pose_16k_dcaf90f16106b0d3_inst1.jpg,tu_the_phuc_tap_occluded,Che khuất nhiều (5 kpts),189,205,0.923,11,3,2,val\cow_pose_16k_dcaf90f16106b0d3.jpg
+cow_pose_16k_dcaf90f16106b0d3_inst2.jpg,tu_the_phuc_tap_occluded,Che khuất nhiều (5 kpts),282,236,1.197,11,5,0,val\cow_pose_16k_dcaf90f16106b0d3.jpg
+cow_pose_16k_dcaf90f16106b0d3_inst3.jpg,bo_dung_doc,"Đứng dọc (Pixel AR=0.38, Trunk dX=0.07)",229,606,0.379,12,1,3,val\cow_pose_16k_dcaf90f16106b0d3.jpg
+cow_pose_16k_ddaa2e2318fc76c4.jpg,tu_the_phuc_tap_occluded,Hiển thị ít (7/16 kpts) | Che khuất nhiều (9 kpts),161,133,1.202,7,1,8,val\cow_pose_16k_ddaa2e2318fc76c4.jpg
+cow_pose_16k_de15d49a6da4edf4.jpg,tu_the_phuc_tap_occluded,Hiển thị ít (6/16 kpts) | Che khuất nhiều (10 kpts),115,90,1.269,6,0,10,val\cow_pose_16k_de15d49a6da4edf4.jpg
+cow_pose_16k_dfb06fa4aa9ab809.jpg,tu_the_phuc_tap_occluded,Hiển thị ít (6/16 kpts) | Che khuất nhiều (10 kpts),129,106,1.217,6,1,9,val\cow_pose_16k_dfb06fa4aa9ab809.jpg
+cow_pose_16k_dfd973e6891a7fa1_inst2.jpg,tu_the_phuc_tap_occluded,Hiển thị ít (9/16 kpts) | Che khuất nhiều (7 kpts),228,159,1.433,9,3,4,val\cow_pose_16k_dfd973e6891a7fa1.jpg
+cow_pose_16k_e13cd92194385b66.jpg,bo_nam,"Bò nằm (Pixel AR=1.40, Chân ẩn=4/8)",236,168,1.401,9,1,6,val\cow_pose_16k_e13cd92194385b66.jpg
+cow_pose_16k_e67a345870cd9804_inst1.jpg,bo_dung_doc,"Đứng dọc (Pixel AR=0.63, Trunk dX=0.13)",332,530,0.628,11,2,3,val\cow_pose_16k_e67a345870cd9804.jpg
+cow_pose_16k_ea3ef041e229719f.jpg,bo_nam,"Bò nằm (Pixel AR=1.68, Chân ẩn=0/8)",770,456,1.685,16,0,0,val\cow_pose_16k_ea3ef041e229719f.jpg
+cow_pose_16k_eb3ade1cfb5c0fe9.jpg,bo_nam,"Bò nằm (Pixel AR=1.61, Chân ẩn=0/8)",682,425,1.607,16,0,0,val\cow_pose_16k_eb3ade1cfb5c0fe9.jpg
+cow_pose_16k_eead6da753c0363f_inst0.jpg,tu_the_phuc_tap_occluded,Che khuất nhiều (5 kpts),540,378,1.427,11,5,0,val\cow_pose_16k_eead6da753c0363f.jpg
+cow_pose_16k_eead6da753c0363f_inst2.jpg,bo_dung_doc,"Đứng dọc (Pixel AR=0.75, Trunk dX=0.09)",170,227,0.752,11,5,0,val\cow_pose_16k_eead6da753c0363f.jpg
+cow_pose_16k_eead6da753c0363f_inst3.jpg,tu_the_phuc_tap_occluded,Hiển thị ít (9/16 kpts) | Che khuất nhiều (7 kpts),146,154,0.944,9,2,5,val\cow_pose_16k_eead6da753c0363f.jpg
+cow_pose_16k_eead6da753c0363f_inst4.jpg,tu_the_phuc_tap_occluded,Hiển thị ít (10/16 kpts) | Che khuất nhiều (6 kpts),125,113,1.108,10,1,5,val\cow_pose_16k_eead6da753c0363f.jpg
+cow_pose_16k_eead6da753c0363f_inst5.jpg,bo_nam,"Bò nằm (Pixel AR=2.78, Chân ẩn=2/8)",154,55,2.779,6,0,10,val\cow_pose_16k_eead6da753c0363f.jpg
+cow_pose_16k_eec82a29823821b0.jpg,bo_nam,"Bò nằm (Pixel AR=1.67, Chân ẩn=3/8)",179,107,1.674,10,2,4,val\cow_pose_16k_eec82a29823821b0.jpg
+cow_pose_16k_efe4e012fa30b356.jpg,tu_the_phuc_tap_occluded,Hiển thị ít (6/16 kpts) | Che khuất nhiều (10 kpts),260,270,0.961,6,0,10,val\cow_pose_16k_efe4e012fa30b356.jpg
+cow_pose_16k_f182572a1b6c09a0.jpg,bo_nam,"Bò nằm (Pixel AR=1.63, Chân ẩn=3/8)",181,111,1.63,11,1,4,val\cow_pose_16k_f182572a1b6c09a0.jpg
+cow_pose_16k_f35c28a84ed499cf.jpg,bo_nam,"Bò nằm (Pixel AR=1.59, Chân ẩn=4/8)",162,102,1.587,10,0,6,val\cow_pose_16k_f35c28a84ed499cf.jpg
+cow_pose_16k_f3adda599c3286b3.jpg,bo_nam,"Bò nằm (Pixel AR=1.66, Chân ẩn=0/8)",765,462,1.658,16,0,0,val\cow_pose_16k_f3adda599c3286b3.jpg
+cow_pose_16k_f3e351a69332f452_inst0.jpg,bo_nam,"Bò nằm (Pixel AR=1.37, Chân ẩn=3/8)",446,326,1.365,5,3,8,val\cow_pose_16k_f3e351a69332f452.jpg
+cow_pose_16k_f3e351a69332f452_inst1.jpg,tu_the_phuc_tap_occluded,Che khuất nhiều (5 kpts),660,656,1.007,11,3,2,val\cow_pose_16k_f3e351a69332f452.jpg
+cow_pose_16k_f4cea13773a9958c.jpg,bo_nam,"Bò nằm (Pixel AR=1.63, Chân ẩn=6/8)",175,107,1.634,7,0,9,val\cow_pose_16k_f4cea13773a9958c.jpg
+cow_pose_16k_f862a101e7041c8f.jpg,bo_nam,"Bò nằm (Pixel AR=1.63, Chân ẩn=6/8)",237,145,1.632,7,0,9,val\cow_pose_16k_f862a101e7041c8f.jpg
+cow_pose_16k_fb76eab95dba0bac.jpg,bo_nam,"Bò nằm (Pixel AR=1.75, Chân ẩn=8/8)",119,67,1.751,3,1,12,val\cow_pose_16k_fb76eab95dba0bac.jpg
+cow_pose_16k_ff31490aec90db0c_inst0.jpg,bo_nam,"Bò nằm (Pixel AR=11.37, Chân ẩn=8/8)",239,21,11.366,4,0,12,val\cow_pose_16k_ff31490aec90db0c.jpg
+cow_pose_16k_ff31490aec90db0c_inst1.jpg,tu_the_phuc_tap_occluded,Hiển thị ít (10/16 kpts) | Che khuất nhiều (6 kpts),525,430,1.221,10,2,4,val\cow_pose_16k_ff31490aec90db0c.jpg
+cow_pose_16k_ff31490aec90db0c_inst2.jpg,tu_the_phuc_tap_occluded,Hiển thị ít (9/16 kpts) | Che khuất nhiều (7 kpts),522,386,1.35,9,1,6,val\cow_pose_16k_ff31490aec90db0c.jpg
+cow_pose_16k_ff31490aec90db0c_inst3.jpg,bo_dung_doc,"Đứng dọc (Pixel AR=0.69, Trunk dX=0.22)",324,470,0.69,14,2,0,val\cow_pose_16k_ff31490aec90db0c.jpg
+cow_pose_16k_ff31490aec90db0c_inst4.jpg,bo_nam,"Bò nằm (Pixel AR=1.65, Chân ẩn=7/8)",415,251,1.651,6,0,10,val\cow_pose_16k_ff31490aec90db0c.jpg
+

@@ -1,0 +1,6 @@
+# Pose inference settings
+confidence: 0.25
+iou: 0.7
+max_det: 50
+keypoint_confidence: 0.3
+

@@ -1,0 +1,17 @@
+# Lameness detection configuration
+task: binary  # binary or ordinal
+min_gait_frames: 30
+min_confidence: 0.5
+labels:
+  binary: [normal, lame]
+  ordinal: [normal, mild, moderate, severe]
+
+# Gait feature extraction
+stride_min_length: 5.0
+symmetry_threshold: 0.15
+back_angle_threshold: 10.0
+
+# IMPORTANT
+clinically_validated: false
+disclaimer: "Development only â€” not clinically validated"
+

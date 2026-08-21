@@ -1,0 +1,17 @@
+# Pose training hyperparameters
+epochs: 150
+batch: 16
+imgsz: 640
+device: "0"
+workers: 4
+patience: 50
+cache: false
+fliplr: 0.5
+erasing: 0.4
+degrees: 15.0
+mosaic: 0.5
+scale: 0.5
+pose: 12.0
+kobj: 1.0
+cls: 0.5
+

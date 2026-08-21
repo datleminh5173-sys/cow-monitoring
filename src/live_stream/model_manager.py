@@ -1,0 +1,457 @@
+"""Model Manager: Dynamic Discovery, Weights Registry, and Lazy Loading with PyTorch CUDA Lifecycle."""
+
+from __future__ import annotations
+
+from pathlib import Path
+import os
+import time
+import torch
+from ultralytics import YOLO
+from src.live_stream.config import WORKSPACE_ROOT
+
+class ModelManager:
+    """Manages dedicated Detection, Pose, and Segmentation models with automatic checkpoint discovery."""
+    
+    def __init__(self, workspace_root: Path = WORKSPACE_ROOT):
+        self.workspace = workspace_root
+        self._models: dict[str, YOLO | None] = {
+            "detect": None,
+            "pose": None,
+            "seg": None,
+            "depth": None,
+            "active": None,
+        }
+        self.active_model_name: str = "🌟 YOLO26L 3-in-1 Engine"
+        self.active_model_path: str = ""
+        self.active_detect_name: str = ""
+        self.active_detect_path: str = ""
+        self.active_pose_name: str = ""
+        self.active_pose_path: str = ""
+        self.active_seg_name: str = ""
+        self.active_seg_path: str = ""
+        self.active_depth_name: str = ""
+        self.active_depth_path: str = ""
+
+    def get_detect_model(self) -> YOLO:
+        """Loads and returns the highest-accuracy YOLO26 Detection model."""
+        if self._models["detect"] is None:
+            candidates = [
+                self.workspace / "runs/detect/runs/detect/detect-v6-2-yolo26l-imgsz1024/weights/best.pt",
+                self.workspace / "runs/detect/detect-v6-2-yolo26l-imgsz1024/weights/best.pt",
+                self.workspace / "runs/detect/runs/detect/detect-v6-1-yolo26m-max/weights/best.pt",
+                self.workspace / "runs/detect/runs/detect/detect-v6-1-yolo26m-max/weights/last.pt",
+                self.workspace / "runs/detect/runs/detect/cow-detection-v6-yolo26n/weights/best.pt",
+                self.workspace / "yolo26l.pt",
+                self.workspace / "models/pretrained/yolo26m.pt",
+            ]
+            for c in candidates:
+                if c.exists():
+                    try:
+                        print(f"🎯 [ModelManager] Loading Detection Model: {c.name} ({c.stat().st_size / 1024**2:.1f} MB)")
+                        self._models["detect"] = YOLO(str(c.resolve()))
+                        self.active_detect_path = str(c.resolve())
+                        self.active_detect_name = f"🎯 Detection {c.parent.parent.name.replace('cow-detection-', '')}"
+                        break
+                    except Exception as e:
+                        print(f"⚠️ [ModelManager] Failed loading {c}: {e}")
+            
+            if self._models["detect"] is None:
+                print("⚠️ [ModelManager] Falling back to pretrained yolo26l.pt for detection...")
+                self._models["detect"] = YOLO("yolo26l.pt")
+                self.active_detect_name = "🎯 YOLO26L Pretrained Detect"
+                self.active_detect_path = "yolo26l.pt"
+                
+        return self._models["detect"]
+
+    def get_pose_model(self) -> YOLO:
+        """Loads and returns the newest YOLO26L Pose 16-keypoint model."""
+        if self._models["pose"] is None:
+            candidates = [
+                self.workspace / "runs/pose/runs/pose/train-stage3-v8.7-yolo26x-pose-master/weights/best.pt",
+                self.workspace / "runs/pose/runs/pose/train-stage3-v8.6-yolo26l-pose-master/weights/best.pt",
+                self.workspace / "runs/pose/runs/pose/train-stage3-v8.5-yolo26l-pose-master/weights/best.pt",
+                self.workspace / "runs/pose/runs/pose/train-stage3-v8.5-yolo26l-pose-multiscale-master/weights/best.pt",
+                self.workspace / "runs/pose/runs/pose/train-stage3-v8.4-yolo26l-pose-imgsz1024/weights/best.pt",
+                self.workspace / "runs/pose/runs/pose/train-stage3-v8.4-yolo26l-pose-imgsz1024/weights/last.pt",
+                self.workspace / "runs/pose/runs/pose/train-stage3-v8.3.2-yolo26l-pose-imgsz1024/weights/best.pt",
+                self.workspace / "runs/pose/runs/pose/train-stage3-v8.3-yolo26l-pose-imgsz1024/weights/best.pt",
+                self.workspace / "runs/pose/runs/pose/train-stage3-v8.2-yolo26l-pose-rtx5060ti16gb-max/weights/best.pt",
+                self.workspace / "yolo26x-pose.pt",
+                self.workspace / "yolo26l-pose.pt",
+            ]
+            for c in candidates:
+                if c.exists():
+                    try:
+                        print(f"🦴 [ModelManager] Loading Pose Model: {c.name} ({c.stat().st_size / 1024**2:.1f} MB)")
+                        self._models["pose"] = YOLO(str(c.resolve()))
+                        self.active_pose_path = str(c.resolve())
+                        clean_name = c.parent.parent.name.replace("train-stage3-", "").replace("cow-pose-", "")
+                        self.active_pose_name = f"🦴 Pose {clean_name}"
+                        break
+                    except Exception as e:
+                        print(f"⚠️ [ModelManager] Failed loading {c}: {e}")
+
+            if self._models["pose"] is None:
+                print("⚠️ [ModelManager] Falling back to pretrained yolo26l-pose.pt...")
+                self._models["pose"] = YOLO("yolo26l-pose.pt")
+                self.active_pose_name = "🦴 YOLO26L Pretrained Pose"
+                self.active_pose_path = "yolo26l-pose.pt"
+
+        return self._models["pose"]
+
+    def get_seg_model(self) -> YOLO:
+        """Loads and returns the real YOLO Instance Segmentation model."""
+        if self._models["seg"] is None:
+            candidates = [
+                self.workspace / "yolo26x-seg.pt",
+                self.workspace / "yolo26l-seg.pt",
+                self.workspace / "yolo26m-seg.pt",
+                self.workspace / "models/pretrained/yolo26s-seg.pt",
+                self.workspace / "models/pretrained/yolo26n-seg.pt",
+                self.workspace / "yolo26s-seg.pt",
+                self.workspace / "yolo26n-seg.pt",
+            ]
+            for c in candidates:
+                if c.exists():
+                    try:
+                        print(f"🔮 [ModelManager] Loading Segmentation Model: {c.name} ({c.stat().st_size / 1024**2:.1f} MB)")
+                        self._models["seg"] = YOLO(str(c.resolve()))
+                        self.active_seg_path = str(c.resolve())
+                        self.active_seg_name = f"🔮 Seg {c.name}"
+                        break
+                    except Exception as e:
+                        print(f"⚠️ [ModelManager] Failed loading {c}: {e}")
+
+            if self._models["seg"] is None:
+                print("⚠️ [ModelManager] Downloading/Loading yolo26m-seg.pt...")
+                self._models["seg"] = YOLO("yolo26m-seg.pt")
+                self.active_seg_name = "🔮 YOLO26m Segment"
+                self.active_seg_path = "yolo26m-seg.pt"
+
+        return self._models["seg"]
+
+    def load_detect_model(self, path_or_id: str) -> YOLO:
+        target_path = Path(path_or_id)
+        if not target_path.exists(): target_path = self.workspace / path_or_id
+        if not target_path.exists(): raise FileNotFoundError(f"Detect model file not found: {path_or_id}")
+        
+        print(f"🎯 [ModelManager] Switching Detect Model to: {target_path}...")
+        model = YOLO(str(target_path.resolve()))
+        self._models["detect"] = model
+        self.active_detect_path = str(target_path.resolve())
+        clean_name = target_path.parent.parent.name.replace("cow-detection-", "") if target_path.parent.parent.name != "weights" else target_path.stem
+        self.active_detect_name = f"🎯 Detection {clean_name}"
+        return model
+
+    def load_pose_model(self, path_or_id: str) -> YOLO:
+        target_path = Path(path_or_id)
+        if not target_path.exists(): target_path = self.workspace / path_or_id
+        if not target_path.exists(): raise FileNotFoundError(f"Pose model file not found: {path_or_id}")
+        
+        print(f"🦴 [ModelManager] Switching Pose Model to: {target_path}...")
+        model = YOLO(str(target_path.resolve()))
+        self._models["pose"] = model
+        self.active_pose_path = str(target_path.resolve())
+        if target_path.parent == self.workspace or target_path.parent.name in ("", "."):
+            clean_name = target_path.stem.upper()
+        elif target_path.parent.name == "weights":
+            clean_name = target_path.parent.parent.name.replace("train-stage3-", "").replace("cow-pose-", "")
+        else:
+            clean_name = target_path.stem
+        self.active_pose_name = f"🦴 Pose {clean_name}"
+        return model
+
+    def load_seg_model(self, path_or_id: str) -> YOLO:
+        target_path = Path(path_or_id)
+        if not target_path.exists(): target_path = self.workspace / path_or_id
+        if not target_path.exists(): raise FileNotFoundError(f"Seg model file not found: {path_or_id}")
+        
+        print(f"🔮 [ModelManager] Switching Seg Model to: {target_path}...")
+        model = YOLO(str(target_path.resolve()))
+        self._models["seg"] = model
+        self.active_seg_path = str(target_path.resolve())
+        self.active_seg_name = f"🔮 Seg {target_path.stem}"
+        return model
+
+    def get_depth_model(self) -> YOLO:
+        """Loads and returns the YOLO26-Depth monocular depth estimation model."""
+        if self._models["depth"] is None:
+            candidates = [
+                self.workspace / "yolo26x-depth.pt",
+                self.workspace / "yolo26l-depth.pt",
+                self.workspace / "yolo26m-depth.pt",
+                self.workspace / "yolo26s-depth.pt",
+                self.workspace / "yolo26n-depth.pt",
+                self.workspace / "models/pretrained/yolo26n-depth.pt",
+                self.workspace / "models/pretrained/yolo26s-depth.pt",
+            ]
+            for c in candidates:
+                if c.exists():
+                    try:
+                        print(f"🌊 [ModelManager] Loading Depth Model: {c.name} ({c.stat().st_size / 1024**2:.1f} MB)")
+                        self._models["depth"] = YOLO(str(c.resolve()))
+                        self.active_depth_path = str(c.resolve())
+                        self.active_depth_name = f"🌊 Depth {c.name}"
+                        break
+                    except Exception as e:
+                        print(f"⚠️ [ModelManager] Failed loading {c}: {e}")
+
+            if self._models["depth"] is None:
+                print("⚠️ [ModelManager] Downloading/Loading yolo26m-depth.pt...")
+                self._models["depth"] = YOLO("yolo26m-depth.pt")
+                self.active_depth_name = "🌊 YOLO26m Depth Estimator"
+                self.active_depth_path = "yolo26m-depth.pt"
+
+        return self._models["depth"]
+
+    def load_depth_model(self, path_or_id: str) -> YOLO:
+        target_path = Path(path_or_id)
+        if not target_path.exists(): target_path = self.workspace / path_or_id
+        if not target_path.exists(): raise FileNotFoundError(f"Depth model file not found: {path_or_id}")
+        
+        print(f"🌊 [ModelManager] Switching Depth Model to: {target_path}...")
+        model = YOLO(str(target_path.resolve()))
+        self._models["depth"] = model
+        self.active_depth_path = str(target_path.resolve())
+        self.active_depth_name = f"🌊 Depth {target_path.stem}"
+        return model
+
+    def load_custom_model(self, path_or_id: str, mode: str = "all_in_one", model_type: str | None = None) -> YOLO:
+        """Loads a user-specified model with automatic or explicit type dispatch."""
+        target_path = Path(path_or_id)
+        if not target_path.exists():
+            target_path = self.workspace / path_or_id
+
+        if not target_path.exists():
+            raise FileNotFoundError(f"Model file not found: {path_or_id}")
+
+        print(f"🔄 [ModelManager] Loading model from: {target_path} (type={model_type}, mode={mode})...")
+        model = YOLO(str(target_path.resolve()))
+        self._models["active"] = model
+        self.active_model_path = str(target_path.resolve())
+        self.active_model_name = target_path.stem
+
+        if model_type == "detect" or mode == "detect" or "detect" in str(target_path).lower():
+            self._models["detect"] = model
+            self.active_detect_path = str(target_path.resolve())
+            self.active_detect_name = f"🎯 Detection {target_path.parent.parent.name.replace('cow-detection-', '')}"
+        elif model_type == "pose" or mode == "pose" or "pose" in str(target_path).lower():
+            self._models["pose"] = model
+            self.active_pose_path = str(target_path.resolve())
+            clean_name = target_path.parent.parent.name.replace("train-stage3-", "").replace("cow-pose-", "")
+            self.active_pose_name = f"🦴 Pose {clean_name}"
+        elif model_type == "seg" or mode == "seg" or "seg" in str(target_path).lower():
+            self._models["seg"] = model
+            self.active_seg_path = str(target_path.resolve())
+            self.active_seg_name = f"🔮 Seg {target_path.stem}"
+        elif model_type == "depth" or mode == "depth" or "depth" in str(target_path).lower():
+            self._models["depth"] = model
+            self.active_depth_path = str(target_path.resolve())
+            self.active_depth_name = f"🌊 Depth {target_path.stem}"
+
+        return model
+
+    def discover_all_presets(self) -> dict[str, list[dict]]:
+        """Dynamically scans runs/ directory and builds structured preset catalog sorted by newest first,
+        filtering out redundant last.pt checkpoints if best.pt exists for the same run.
+        """
+        pose_runs_dir = self.workspace / "runs" / "pose"
+        detect_runs_dir = self.workspace / "runs" / "detect"
+
+        discovered_pose: list[dict] = []
+        discovered_detect: list[dict] = []
+
+        # 1. Discover Pose runs (Unique per run version)
+        if pose_runs_dir.exists():
+            run_map: dict[str, list[Path]] = {}
+            for p in pose_runs_dir.glob("**/weights/*.pt"):
+                run_dir_name = p.parent.parent.name
+                run_map.setdefault(run_dir_name, []).append(p)
+
+            for run_name, pt_files in run_map.items():
+                best_file = next((f for f in pt_files if f.name == "best.pt"), pt_files[0])
+                mtime = best_file.stat().st_mtime
+                size_mb = best_file.stat().st_size / (1024 * 1024)
+
+                clean_name = run_name.replace("train-stage3-", "").replace("cow-pose-", "")
+                if "v8.7" in run_name:
+                    tag = "👑 ĐỈNH NHẤT (v8.7 X-Large)"
+                elif "v8.6" in run_name:
+                    tag = "🚀 MỚI NHẤT (v8.6 Master)"
+                elif "v8.5" in run_name:
+                    tag = "🔥 CAO CẤP (v8.5)"
+                elif "v8.4" in run_name:
+                    tag = "⭐ CHUẨN (v8.4)"
+                else:
+                    tag = "CHUẨN"
+                label = f"🦴 YOLO26 Pose {clean_name}"
+
+                discovered_pose.append({
+                    "id": f"pose_{clean_name}_{abs(hash(str(best_file))) % 10000}",
+                    "name": label,
+                    "path": str(best_file.resolve()),
+                    "tag": tag,
+                    "exists": True,
+                    "default_imgsz": 1024 if "1024" in run_name else 640,
+                    "size_mb": round(size_mb, 1),
+                    "mtime": mtime
+                })
+
+        # 2. Discover Detect runs (Unique per run version)
+        if detect_runs_dir.exists():
+            run_map: dict[str, list[Path]] = {}
+            for p in detect_runs_dir.glob("**/weights/*.pt"):
+                run_dir_name = p.parent.parent.name
+                run_map.setdefault(run_dir_name, []).append(p)
+
+            for run_name, pt_files in run_map.items():
+                best_file = next((f for f in pt_files if f.name == "best.pt"), pt_files[0])
+                mtime = best_file.stat().st_mtime
+                size_mb = best_file.stat().st_size / (1024 * 1024)
+
+                clean_name = run_name.replace("cow-detection-", "")
+                tag = "👑 MỚI NHẤT" if "v6-2" in run_name or "v6-1" in run_name else "CHUẨN"
+                label = f"🎯 YOLO26 Detection {clean_name}"
+
+                discovered_detect.append({
+                    "id": f"det_{clean_name}_{abs(hash(str(best_file))) % 10000}",
+                    "name": label,
+                    "path": str(best_file.resolve()),
+                    "tag": tag,
+                    "exists": True,
+                    "default_imgsz": 1024 if "1024" in run_name else 640,
+                    "size_mb": round(size_mb, 1),
+                    "mtime": mtime
+                })
+
+        if (self.workspace / "yolo26x-pose.pt").exists():
+            discovered_pose.insert(0, {
+                "id": "pose_yolo26x",
+                "name": "👑 YOLO26x Ultra Pose (Extra Large 120MB)",
+                "path": str((self.workspace / "yolo26x-pose.pt").resolve()),
+                "tag": "👑 X-LARGE (120MB)",
+                "exists": True,
+                "default_imgsz": 640,
+                "size_mb": 120.4,
+                "mtime": time.time()
+            })
+
+        discovered_pose.sort(key=lambda x: x["mtime"], reverse=True)
+        discovered_detect.sort(key=lambda x: x["mtime"], reverse=True)
+
+        all_in_one_presets = [
+            {
+                "id": "combo_v8_4",
+                "name": "🌟 YOLO26 4-in-1 Hybrid (Detect v6 + Pose v8.5 / 26x + Seg + Depth)",
+                "path": str((self.workspace / "runs/pose/runs/pose/train-stage3-v8.5-yolo26l-pose-master/weights/best.pt").resolve()),
+                "tag": "👑 KHUYÊN DÙNG",
+                "exists": (self.workspace / "runs/pose/runs/pose/train-stage3-v8.5-yolo26l-pose-master/weights/best.pt").exists(),
+                "default_imgsz": 640,
+                "size_mb": 54.9
+            }
+        ]
+
+        seg_presets = [
+            {
+                "id": "yolo26x_seg",
+                "name": "👑 YOLO26x Ultra Instance Segmentation (Mặt nạ siêu chi tiết)",
+                "path": str((self.workspace / "yolo26x-seg.pt").resolve() if (self.workspace / "yolo26x-seg.pt").exists() else "yolo26x-seg.pt"),
+                "tag": "👑 ĐỈNH CAO (X-LARGE)",
+                "exists": (self.workspace / "yolo26x-seg.pt").exists(),
+                "default_imgsz": 640,
+                "size_mb": 110.2
+            },
+            {
+                "id": "yolo26l_seg",
+                "name": "🔥 YOLO26l Large Instance Segmentation (Độ nét rất cao)",
+                "path": str((self.workspace / "yolo26l-seg.pt").resolve() if (self.workspace / "yolo26l-seg.pt").exists() else "yolo26l-seg.pt"),
+                "tag": "🔥 CHÍNH XÁC CAO",
+                "exists": (self.workspace / "yolo26l-seg.pt").exists(),
+                "default_imgsz": 640,
+                "size_mb": 52.8
+            },
+            {
+                "id": "yolo26m_seg",
+                "name": "⚡ YOLO26m Medium Instance Segmentation (Cân bằng chuẩn)",
+                "path": str((self.workspace / "yolo26m-seg.pt").resolve() if (self.workspace / "yolo26m-seg.pt").exists() else "yolo26m-seg.pt"),
+                "tag": "⚡ KHUYÊN DÙNG",
+                "exists": (self.workspace / "yolo26m-seg.pt").exists(),
+                "default_imgsz": 640,
+                "size_mb": 35.1
+            },
+            {
+                "id": "yolo26s_seg",
+                "name": "🔮 YOLO26s Fast Instance Segmentation (Nhanh)",
+                "path": str((self.workspace / "models/pretrained/yolo26s-seg.pt").resolve() if (self.workspace / "models/pretrained/yolo26s-seg.pt").exists() else ((self.workspace / "yolo26s-seg.pt").resolve() if (self.workspace / "yolo26s-seg.pt").exists() else "yolo26s-seg.pt")),
+                "tag": "✨ NHẸ",
+                "exists": (self.workspace / "models/pretrained/yolo26s-seg.pt").exists() or (self.workspace / "yolo26s-seg.pt").exists(),
+                "default_imgsz": 640,
+                "size_mb": 22.8
+            },
+            {
+                "id": "yolo26n_seg",
+                "name": "🚀 YOLO26n Nano Instance Segmentation (Siêu nhẹ)",
+                "path": str((self.workspace / "models/pretrained/yolo26n-seg.pt").resolve() if (self.workspace / "models/pretrained/yolo26n-seg.pt").exists() else ((self.workspace / "yolo26n-seg.pt").resolve() if (self.workspace / "yolo26n-seg.pt").exists() else "yolo26n-seg.pt")),
+                "tag": "🚀 SIÊU TỐC",
+                "exists": (self.workspace / "models/pretrained/yolo26n-seg.pt").exists() or (self.workspace / "yolo26n-seg.pt").exists(),
+                "default_imgsz": 640,
+                "size_mb": 6.8
+            }
+        ]
+
+        depth_presets = [
+            {
+                "id": "yolo26x_depth",
+                "name": "👑 YOLO26x Ultra Monocular Depth (Bản đồ 3D sắc nét nhất)",
+                "path": str((self.workspace / "yolo26x-depth.pt").resolve() if (self.workspace / "yolo26x-depth.pt").exists() else "yolo26x-depth.pt"),
+                "tag": "👑 3D ULTRA (X-LARGE)",
+                "exists": (self.workspace / "yolo26x-depth.pt").exists(),
+                "default_imgsz": 640,
+                "size_mb": 109.3
+            },
+            {
+                "id": "yolo26l_depth",
+                "name": "🔥 YOLO26l Large Monocular Depth (Độ sâu 3D chi tiết cao)",
+                "path": str((self.workspace / "yolo26l-depth.pt").resolve() if (self.workspace / "yolo26l-depth.pt").exists() else "yolo26l-depth.pt"),
+                "tag": "🔥 CHÍNH XÁC CAO",
+                "exists": (self.workspace / "yolo26l-depth.pt").exists(),
+                "default_imgsz": 640,
+                "size_mb": 53.6
+            },
+            {
+                "id": "yolo26m_depth",
+                "name": "⚡ YOLO26m Medium Monocular Depth (Cân bằng chuẩn)",
+                "path": str((self.workspace / "yolo26m-depth.pt").resolve() if (self.workspace / "yolo26m-depth.pt").exists() else "yolo26m-depth.pt"),
+                "tag": "⚡ KHUYÊN DÙNG",
+                "exists": (self.workspace / "yolo26m-depth.pt").exists(),
+                "default_imgsz": 640,
+                "size_mb": 36.2
+            },
+            {
+                "id": "yolo26s_depth",
+                "name": "🌊 YOLO26s Small Monocular Depth (Nhanh mượt)",
+                "path": str((self.workspace / "yolo26s-depth.pt").resolve() if (self.workspace / "yolo26s-depth.pt").exists() else "yolo26s-depth.pt"),
+                "tag": "✨ NHẸ",
+                "exists": (self.workspace / "yolo26s-depth.pt").exists(),
+                "default_imgsz": 640,
+                "size_mb": 24.1
+            },
+            {
+                "id": "yolo26n_depth",
+                "name": "🚀 YOLO26n Nano Monocular Depth (Siêu nhẹ ~8ms FPS cực cao)",
+                "path": str((self.workspace / "yolo26n-depth.pt").resolve() if (self.workspace / "yolo26n-depth.pt").exists() else "yolo26n-depth.pt"),
+                "tag": "🚀 SIÊU TỐC",
+                "exists": (self.workspace / "yolo26n-depth.pt").exists(),
+                "default_imgsz": 640,
+                "size_mb": 12.4
+            }
+        ]
+
+        return {
+            "all_in_one": all_in_one_presets,
+            "pose": discovered_pose or all_in_one_presets,
+            "detect": discovered_detect,
+            "seg": seg_presets,
+            "depth": depth_presets,
+        }
+

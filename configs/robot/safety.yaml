@@ -1,0 +1,9 @@
+# Robot safety configuration
+emergency_stop_enabled: true
+obstacle_detection_enabled: true
+exclusion_zones: []
+max_speed_m_per_s: 0.5
+min_clearance_m: 0.5
+fail_safe_on_disconnect: true
+manual_approval_required: true
+

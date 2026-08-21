@@ -1,0 +1,6 @@
+# Ear tag detection & OCR config
+ear_tag_model: models/reid/ear_tag_ocr/best.pt
+confidence: 0.5
+ocr_engine: tesseract
+min_tag_size: 30
+

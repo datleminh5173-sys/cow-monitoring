@@ -1,0 +1,31 @@
+schema: russello_lameness_anatomical17_v1
+purpose: Reference lameness baseline from expert-scored walking sequences.
+keypoints:
+  - LFHoof
+  - LFAnkle
+  - LFKnee
+  - RFHoof
+  - RFAnkle
+  - RFKnee
+  - LHHoof
+  - LHAnkle
+  - LHKnee
+  - RHHoof
+  - RHAnkle
+  - RHKnee
+  - Nose
+  - HeadTop
+  - Spine1
+  - Spine2
+  - Spine3
+score_scale:
+  1: normal
+  2: imperfect_or_mild
+  3: impaired
+  4: severely_impaired
+recommended_task: binary
+binary_mapping:
+  0: normal_score_1
+  1: lame_scores_2_to_4
+
+

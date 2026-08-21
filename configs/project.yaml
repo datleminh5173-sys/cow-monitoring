@@ -1,0 +1,28 @@
+# =============================================================================
+# AI COW MONITORING â€” Master Project Configuration
+# =============================================================================
+project:
+  name: ai-cow-monitoring
+  version: 0.1.0
+  environment: development  # development / edge / production
+
+farm:
+  name: "Pilot Farm"
+  location: ""
+  num_cows_estimate: 50
+  pilot_barn: "barn_01"
+
+defaults:
+  device: "0"
+  batch_size: 16
+  image_size: 640
+  confidence_threshold: 0.25
+  iou_threshold: 0.7
+
+paths:
+  data_root: data
+  models_root: models
+  runs_root: runs
+  storage_root: storage
+  configs_root: configs
+

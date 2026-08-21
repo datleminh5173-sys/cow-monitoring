@@ -1,0 +1,10 @@
+# Master Cow Detection Dataset v6.2 (Multi-Scale & Heavy Augmentations)
+path: D:/cow-monitoring/data/active/detect_v6_2_yolo26m
+train: images/train
+val: images/val
+test: images/test
+
+# Classes
+names:
+  0: cow
+

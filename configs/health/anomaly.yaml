@@ -1,0 +1,7 @@
+# Health anomaly detection thresholds
+feeding_drop_percent: 30.0
+lying_increase_percent: 40.0
+walking_drop_percent: 50.0
+baseline_history_days: 14
+min_confidence: 0.5
+

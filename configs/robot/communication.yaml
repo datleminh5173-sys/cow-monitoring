@@ -1,0 +1,12 @@
+# Robot communication settings
+mqtt:
+  broker: "localhost"
+  port: 1883
+  topic_prefix: "cow_farm/robot"
+  qos: 1
+
+modbus:
+  host: "127.0.0.1"
+  port: 502
+  unit_id: 1
+
