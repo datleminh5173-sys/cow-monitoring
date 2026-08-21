@@ -1,0 +1,5 @@
+ultralytics
+opencv-python
+pyyaml
+torch
+lap>=0.5.12

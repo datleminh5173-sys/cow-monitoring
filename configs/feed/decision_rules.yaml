@@ -1,0 +1,7 @@
+﻿# Feed decision engine rules
+refill_threshold_kg: 5.0
+push_threshold_ratio: 0.50
+stale_feed_hours: 8.0
+cooldown_add_feed_seconds: 1800
+cooldown_push_feed_seconds: 900
+require_approval: true

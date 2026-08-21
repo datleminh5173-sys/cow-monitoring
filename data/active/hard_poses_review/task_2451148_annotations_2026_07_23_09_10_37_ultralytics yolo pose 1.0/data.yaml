@@ -1,0 +1,6 @@
+Train: Train.txt
+kpt_shape:
+- 0
+- 3
+names: {}
+path: .

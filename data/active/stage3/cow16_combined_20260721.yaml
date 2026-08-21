@@ -1,0 +1,8 @@
+path: D:/cow-monitoring/data/active/stage3_expanded
+train: images/train
+val: images/val
+test: images/test
+kpt_shape: [16, 3]
+flip_idx: [0, 1, 2, 6, 7, 8, 3, 4, 5, 9, 13, 14, 15, 10, 11, 12]
+names:
+  0: cow

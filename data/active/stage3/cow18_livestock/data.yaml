@@ -1,0 +1,7 @@
+path: data/active/stage3/cow18_livestock
+train: images/train
+val: images/val
+test: images/test
+names:
+  0: cow
+kpt_shape: [18, 3]

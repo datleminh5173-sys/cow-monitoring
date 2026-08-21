@@ -1,0 +1,11 @@
+﻿# Camera zone definitions (polygon coordinates in image space)
+barn_cam_01:
+  - zone_id: feeding_area_1
+    zone_type: feeding
+    polygon: [[100, 400], [800, 400], [800, 700], [100, 700]]
+  - zone_id: water_trough_1
+    zone_type: water
+    polygon: [[850, 300], [1000, 300], [1000, 600], [850, 600]]
+  - zone_id: resting_area_1
+    zone_type: resting
+    polygon: [[1050, 200], [1900, 200], [1900, 1050], [1050, 1050]]

@@ -1,0 +1,6 @@
+﻿# RGB-D feed monitoring settings
+depth_scale: 0.001  # mm to meters
+max_depth: 3.0
+min_depth: 0.1
+pixel_size_m: 0.002
+camera_height_m: 1.5

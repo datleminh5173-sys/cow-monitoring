@@ -1,0 +1,16 @@
+# Ultralytics YOLO, AGPL-3.0 license
+# Custom BoT-SORT tracker settings for cow monitoring
+
+tracker_type: botsort # tracker type, ['botsort', 'bytetrack']
+track_high_thresh: 0.45 # threshold for the first association
+track_low_thresh: 0.15 # threshold for the second association
+new_track_thresh: 0.55 # threshold for init new track if the detection does not match any tracks
+track_buffer: 90 # Buffer to keep lost tracks alive (90 frames = 3 seconds at 30 FPS)
+match_thresh: 0.75 # threshold for matching tracks
+
+# BoT-SORT settings
+gmc_method: sparseOptFlow # method of global motion compensation
+proximity_thresh: 0.5
+appearance_thresh: 0.25
+with_reid: False
+

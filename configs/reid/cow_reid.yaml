@@ -1,0 +1,5 @@
+﻿# Cow Re-ID appearance model config
+model: models/reid/cow_reid_best.pt
+embedding_dim: 256
+gallery_path: data/processed/reid/gallery
+match_threshold: 0.7

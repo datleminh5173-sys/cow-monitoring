@@ -1,0 +1,9 @@
+path: data/active/stage3/cow17_ap10k
+train: images/train
+val: images/val
+test: images/test
+names:
+  0: cow
+kpt_shape:
+- 17
+- 3

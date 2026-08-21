@@ -1,0 +1,15 @@
+{
+  "name": "reference_lameness_anatomical17",
+  "purpose": "Licensed expert-scored reference dataset for the Stage 4 binary lameness baseline",
+  "source_repository": "https://github.com/hrussel/lameness-detection",
+  "paper": "https://doi.org/10.1016/j.compag.2024.109040",
+  "license": "Apache-2.0",
+  "samples": 20,
+  "keypoint_schema": "russello_lameness_anatomical17_v1",
+  "recommended_task": "binary: score 1 normal; scores 2-4 lame",
+  "limitations": [
+    "Only 20 example sequences are published in the repository.",
+    "This reference keypoint schema is not anatomically compatible with the current unmapped 18-point Stage 3 model.",
+    "Use leave-one-video-out metrics as a development signal, not as clinical validation."
+  ]
+}

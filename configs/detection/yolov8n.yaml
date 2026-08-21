@@ -1,0 +1,10 @@
+﻿# YOLOv8 Nano â€” lightweight, fast inference
+model: models/pretrained/yolo26n.pt
+task: detect
+imgsz: 640
+batch: 16
+epochs: 150
+device: "0"
+workers: 4
+patience: 50
+amp: true

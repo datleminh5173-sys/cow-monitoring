@@ -1,0 +1,15 @@
+﻿# Alert severity thresholds
+severity_levels:
+  monitor:
+    health_score_below: 80
+    auto_resolve_hours: 24
+  check_required:
+    health_score_below: 60
+    notify_staff: true
+  urgent_check:
+    health_score_below: 40
+    notify_staff: true
+    notify_veterinarian: true
+
+cooldown_minutes: 60
+max_alerts_per_cow_per_day: 5

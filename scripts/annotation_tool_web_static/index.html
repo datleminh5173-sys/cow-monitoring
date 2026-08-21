@@ -1,0 +1,349 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Cow 16-Keypoint Manual & AI Annotator</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=Outfit:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/static/style.css?v=20260807_v9">
+</head>
+
+<body>
+  <div class="app-container">
+    <!-- Header Navbar -->
+    <header class="app-header">
+      <div class="brand">
+        <div class="brand-icon">
+          <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <circle cx="12" cy="12" r="9"/>
+            <path d="M12 3v18M3 12h18"/>
+            <circle cx="12" cy="12" r="3" fill="currentColor"/>
+          </svg>
+        </div>
+        <div class="brand-text">
+          <h1>Cow Pose Annotator</h1>
+          <span>16 Keypoint Stage 1 Tool</span>
+        </div>
+      </div>
+
+      <div class="header-stats">
+        <div class="stat-badge">
+          <span class="label">Bộ dữ liệu:</span>
+          <select id="dataset-select" class="split-dropdown">
+            <option value="hard_poses_review">Hard Poses Review (1,350 ảnh)</option>
+            <option value="stage1_v7">Stage 1 v7</option>
+            <option value="zenodo_5min_frames">Zenodo Barn - 5 phút (72 ảnh cần chấm)</option>
+            <option value="stage3_livestock18">Stage 3 - Livestock 18 (888 ảnh)</option>
+            <option value="stage3_ap10k">Stage 3 - AP-10K 17 (200 ảnh)</option>
+            <option value="stage3_animalpose">Stage 3 - AnimalPose 20 (199 ảnh)</option>
+            <option value="stage3_8calves_pm">Stage 3 - 8 Calves PMFeed (365 ảnh)</option>
+            <option value="stage3_8calves_am">Stage 3 - 8 Calves AMFeed (500 ảnh)</option>
+            <option value="xgain_pasture">X-Gain Pasture Livestock (1,662 ảnh)</option>
+          </select>
+        </div>
+        <div class="stat-badge">
+          <span class="label">Nhóm:</span>
+          <select id="split-select" class="split-dropdown">
+          </select>
+        </div>
+        <div class="stat-badge">
+          <span class="label">Lọc:</span>
+          <select id="filter-select" class="filter-dropdown">
+            <option value="all">Tất cả ảnh</option>
+            <option value="ai_v7_pose">🟣 AI V7 Chấm (Cần Review)</option>
+            <option value="human_revised">🔵 Người Đã Sửa AI</option>
+            <option value="annotated">🟢 Người Tự Chấm</option>
+            <option value="unannotated">⚪ Chưa Chấm</option>
+          </select>
+        </div>
+        <div class="stat-badge">
+          <span class="label">Xếp:</span>
+          <select id="sort-select" class="filter-dropdown" style="color: #38bdf8; font-weight: bold;">
+            <option value="interleaved">🔀 Xen Kẽ Video (Đa Dạng Góc)</option>
+            <option value="name">📁 Theo Tên File (Nối Tiếp)</option>
+          </select>
+        </div>
+        <div class="stat-badge progress-badge">
+          <span id="stat-progress">0 / 0</span>
+          <div class="progress-bar-mini">
+            <div id="progress-fill" class="progress-fill" style="width: 0%;"></div>
+          </div>
+        </div>
+      </div>
+
+      <div class="header-actions">
+        <button id="btn-daily-stats" class="btn" title="Xem lịch sử số lượng ảnh đã chấm theo ngày (Tổng toàn bộ các bộ dữ liệu)" style="background: rgba(34, 197, 94, 0.18); border: 1px solid rgba(34, 197, 94, 0.4); color: #4ade80; padding: 6px 12px; font-size: 13px; border-radius: 8px; cursor: pointer; display: flex; align-items: center; gap: 6px; font-weight: 600;">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <rect x="3" y="4" width="18" height="18" rx="2" ry="2"/>
+            <line x1="16" y1="2" x2="16" y2="6"/>
+            <line x1="8" y1="2" x2="8" y2="6"/>
+            <line x1="3" y1="10" x2="21" y2="10"/>
+          </svg>
+          📅 Lịch Chấm Nhãn
+        </button>
+        <button id="btn-back-last-worked" class="btn btn-history" title="Quay về ảnh đang chấm dở / ảnh mới chấm trước đó (Phím B)">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <polyline points="9 14 4 9 9 4"/>
+            <path d="M20 20v-7a4 4 0 0 0-4-4H4"/>
+          </svg>
+          Ảnh Vừa Chấm (B)
+        </button>
+        <button id="btn-auto-predict" class="btn btn-ai" title="AI tự động dự đoán 16 keypoints cho ảnh hiện tại">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <path d="M12 2v4M12 18v4M4.93 4.93l2.83 2.83M16.24 16.24l2.83 2.83M2 12h4M18 12h4M4.93 19.07l2.83-2.83M16.24 7.76l2.83-2.83"/>
+          </svg>
+          AI Auto-Predict
+        </button>
+        <button id="btn-clear-ai" class="btn" title="Xóa tất cả điểm keypoint AI chấm của ảnh hiện tại để tự chấm tay" style="background: rgba(239, 68, 68, 0.15); border: 1px solid rgba(239, 68, 68, 0.4); color: #f87171; padding: 6px 12px; font-size: 13px; border-radius: 8px; cursor: pointer; display: flex; align-items: center; gap: 6px; font-weight: 600;">
+          🧹 Xóa AI Chấm
+        </button>
+        <button id="btn-save" class="btn btn-primary" title="Lưu nhãn (Ctrl+S / S)">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"/>
+            <polyline points="17 21 17 13 7 13 7 21"/>
+            <polyline points="7 3 7 8 15 8"/>
+          </svg>
+          Lưu Nhãn (Ctrl+S)
+        </button>
+      </div>
+    </header>
+
+    <!-- Main Workspace -->
+    <main class="app-body">
+      <!-- Sidebar Image Browser -->
+      <aside class="sidebar-left">
+        <div class="search-box" style="display: flex; gap: 6px;">
+          <input type="text" id="search-input" placeholder="🔍 Tên ảnh..." style="flex: 1;" />
+          <input type="number" id="jump-stt-input" placeholder="Nhảy số #..." style="width: 85px; padding: 6px 8px; border-radius: 6px; border: 1px solid rgba(255,255,255,0.15); background: rgba(15,23,42,0.6); color: #38bdf8; font-weight: bold; font-size: 12px;" title="Nhập số STT ảnh (Ví dụ 500) rồi bấm Enter">
+        </div>
+
+        <!-- Visual Color Legend Explanation Panel -->
+        <div class="color-legend-bar" style="display: flex; gap: 6px; justify-content: space-between; padding: 6px 8px; background: rgba(15,23,42,0.9); border: 1px solid rgba(255,255,255,0.12); border-radius: 6px; font-size: 11px; margin-bottom: 6px;">
+          <div style="display: flex; align-items: center; gap: 4px;" title="AI V7 tự động chấm 16 điểm khớp (Đang chờ duyệt)">
+            <span style="width: 8px; height: 8px; border-radius: 50%; background: #a855f7; box-shadow: 0 0 6px #a855f7; display: inline-block;"></span>
+            <span style="color: #c084fc; font-weight: 500;">AI Chấm</span>
+          </div>
+          <div style="display: flex; align-items: center; gap: 4px;" title="Người đã kiểm tra và lưu/sửa nhãn của AI">
+            <span style="width: 8px; height: 8px; border-radius: 50%; background: #38bdf8; box-shadow: 0 0 6px #38bdf8; display: inline-block;"></span>
+            <span style="color: #38bdf8; font-weight: 500;">Đã Sửa AI</span>
+          </div>
+          <div style="display: flex; align-items: center; gap: 4px;" title="Người tự chấm thủ công từ đầu">
+            <span style="width: 8px; height: 8px; border-radius: 50%; background: #22c55e; box-shadow: 0 0 6px #22c55e; display: inline-block;"></span>
+            <span style="color: #4ade80; font-weight: 500;">Người Chấm</span>
+          </div>
+        </div>
+
+        <div id="image-list" class="image-list">
+
+          <div class="empty-state">Đang tải danh sách ảnh...</div>
+        </div>
+      </aside>
+
+      <!-- Central Canvas Workspace -->
+      <section class="workspace-center">
+        <div class="canvas-toolbar">
+          <div class="tool-group">
+            <button id="btn-prev" class="btn-icon" title="Ảnh trước (A / Left)">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M15 18l-6-6 6-6"/></svg>
+            </button>
+            <button id="btn-back-last-worked-canvas" class="btn-icon btn-history-sm" title="Quay về ảnh đang chấm dở / ảnh vừa chấm trước đó (Phím B)" style="width: auto; padding: 0 8px; font-size: 11px; display: flex; align-items: center; gap: 4px; color: #c084fc; border: 1px solid rgba(168, 85, 247, 0.4); background: rgba(168, 85, 247, 0.15); border-radius: 6px; cursor: pointer;">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="9 14 4 9 9 4"/><path d="M20 20v-7a4 4 0 0 0-4-4H4"/></svg>
+              Ảnh vừa chấm (B)
+            </button>
+            <span id="current-image-name" class="image-title">Chưa chọn ảnh</span>
+            <button id="btn-next" class="btn-icon" title="Ảnh sau (D / Right)">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 18l6-6-6-6"/></svg>
+            </button>
+          </div>
+
+          <div class="tool-group">
+            <button id="btn-zoom-in" class="btn-icon" title="Phóng to (+)">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/><line x1="11" y1="8" x2="11" y2="14"/><line x1="8" y1="11" x2="14" y2="11"/></svg>
+            </button>
+            <button id="btn-zoom-out" class="btn-icon" title="Thu nhỏ (-)">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/><line x1="8" y1="11" x2="14" y2="11"/></svg>
+            </button>
+            <button id="btn-zoom-reset" class="btn-icon" title="Reset Phóng to/Thu nhỏ (R)">100%</button>
+          </div>
+
+          <div class="tool-group">
+            <label class="toggle-switch" title="Tự động lưu nhãn ảnh vừa làm khi chuyển sang ảnh khác">
+              <input type="checkbox" id="chk-auto-save" checked>
+              <span class="toggle-slider"></span>
+              <span class="toggle-label">💾 Tự lưu khi qua ảnh</span>
+            </label>
+            <label class="toggle-switch" title="Chấm 1 điểm cho nhiều con bò liên tiếp (ví dụ: Chấm 0 cho tất cả bò trước, rồi nhấn S chuyển điểm 1)">
+              <input type="checkbox" id="chk-batch-mode">
+              <span class="toggle-slider"></span>
+              <span class="toggle-label">Chấm hàng loạt (Nhiều bò)</span>
+            </label>
+            <label class="toggle-switch">
+              <input type="checkbox" id="chk-auto-next">
+              <span class="toggle-slider"></span>
+              <span class="toggle-label">Tự nhảy điểm</span>
+            </label>
+            <label class="toggle-switch">
+              <input type="checkbox" id="chk-skeleton" checked>
+              <span class="toggle-slider"></span>
+              <span class="toggle-label">Khung xương</span>
+            </label>
+            <label class="toggle-switch">
+              <input type="checkbox" id="chk-labels" checked>
+              <span class="toggle-slider"></span>
+              <span class="toggle-label">Tên điểm</span>
+            </label>
+            <label class="toggle-switch">
+              <input type="checkbox" id="chk-bbox" checked>
+              <span class="toggle-slider"></span>
+              <span class="toggle-label">Bounding Box</span>
+            </label>
+          </div>
+        </div>
+
+        <!-- Canvas Container -->
+        <div id="canvas-container" class="canvas-container">
+          <canvas id="annotation-canvas"></canvas>
+          <div id="canvas-loading" class="canvas-loading hidden">
+            <div class="spinner"></div>
+            <span id="loading-text">Đang tải ảnh...</span>
+          </div>
+        </div>
+      </section>
+
+      <!-- Sidebar Right: Keypoint Control Palette & Shortcuts -->
+      <aside class="sidebar-right">
+        <!-- Multi-Instance Cow Management Panel -->
+        <div class="panel-section">
+          <div class="panel-header-row" style="display: flex; align-items: center; justify-content: space-between;">
+            <h3>🐄 Danh sách Bò</h3>
+            <div style="display: flex; gap: 4px;">
+              <button id="btn-prev-cow-zoom" class="btn-sm btn-secondary" title="Chuyển sang con bò trước đó + zoom + điểm 0 (Phím Z)" style="background: rgba(56, 189, 248, 0.12); border: 1px solid var(--border-color); color: var(--text-main); padding: 3px 8px; font-size: 11px; font-weight: 700; border-radius: 4px; cursor: pointer;">◀ Z</button>
+              <button id="btn-next-cow-zoom" class="btn-sm btn-secondary" title="Chuyển sang con bò tiếp theo + zoom + điểm 0 (Phím X)" style="background: rgba(56, 189, 248, 0.22); border: 1px solid var(--primary); color: var(--primary); padding: 3px 8px; font-size: 11px; font-weight: 700; border-radius: 4px; cursor: pointer;">▶ X</button>
+              <button id="btn-add-instance" class="btn-sm btn-primary" title="Thêm 1 đối tượng bò mới trong ảnh hiện tại" style="padding: 3px 8px; font-size: 11px; font-weight: 700; border-radius: 4px;">+ Thêm</button>
+            </div>
+          </div>
+          <div id="instance-list" class="instance-list">
+            <!-- Dynamic Cow Instance Tabs rendered via JS -->
+          </div>
+          <button id="btn-delete-instance" class="btn-sm btn-danger" style="margin-top: 4px;" title="Xóa con bò đang chọn (Phím C)">🗑️ Xóa con bò đang chọn (C)</button>
+        </div>
+
+        <!-- 16 Keypoint Grid Panel (Ultra-Compact 2 Columns) -->
+        <div class="panel-section">
+          <div class="panel-header-row" style="display: flex; align-items: center; justify-content: space-between;">
+            <h3>🦴 Bảng Khớp (16 Điểm)</h3>
+            <span class="badge-placed"><strong id="kpt-placed-count">0</strong>/16 điểm</span>
+          </div>
+          <div class="keypoint-status-summary">
+            <span>Đang chọn: <strong id="selected-kpt-name" style="color:var(--primary)">None</strong></span>
+          </div>
+
+          <div id="keypoint-list" class="keypoint-list">
+            <!-- Dynamic 16 keypoint buttons rendered in 2 columns via CSS Grid -->
+          </div>
+        </div>
+
+        <!-- Visibility 3-State Controls -->
+        <div class="panel-section">
+          <h3>👁️ Trạng thái hiển thị (Visibility)</h3>
+          <div class="visibility-controls">
+            <button id="btn-vis-2" class="btn-vis vis-2 active" title="Rõ nét (V = 2)">
+              <span class="dot"></span> Visible (2)
+            </button>
+            <button id="btn-vis-1" class="btn-vis vis-1" title="Che khuất / Ẩn (V = 1)">
+              <span class="dot"></span> Occluded (1)
+            </button>
+            <button id="btn-vis-0" class="btn-vis vis-0" title="Không xuất hiện (V = 0)">
+              <span class="dot"></span> Absent (0)
+            </button>
+          </div>
+        </div>
+
+        <!-- Collapsible Shortcuts Accordion -->
+        <div class="panel-section shortcuts-section">
+          <details class="shortcuts-accordion">
+            <summary style="cursor: pointer; font-weight: 700; color: var(--text-muted); font-size: 11px; text-transform: uppercase; letter-spacing: 0.5px; user-select: none;">
+              ⌨️ Bảng Phím Tắt Nhanh (Bấm để xem)
+            </summary>
+            <ul class="shortcut-list" style="margin-top: 8px;">
+              <li><kbd>Z</kbd> / <kbd>X</kbd> : Bò TRƯỚC / TIẾP THEO + Zoom</li>
+              <li><kbd>C</kbd> / <kbd>D</kbd> : 🗑️ Xóa bò (C) / ➕ Thêm bò (D)</li>
+              <li><kbd>A</kbd> / <kbd>S</kbd> : ⬅️ Lùi / ➡️ Tiến điểm Keypoint</li>
+              <li><kbd>Click trái</kbd> : Đặt / Kéo di chuyển điểm</li>
+              <li><kbd>Click phải</kbd> : ❌ Xóa / Ẩn điểm khớp</li>
+              <li><kbd>B</kbd> : ↩️ Quay về ảnh vừa chấm</li>
+              <li><kbd>◄ ►</kbd> / <kbd>P N</kbd> : Ảnh trước / sau</li>
+              <li><kbd>1-9, 0, Q-Y</kbd> : Chọn nhanh điểm 1..16</li>
+              <li><kbd>Space / V</kbd> : Đổi trạng thái 2 ➔ 1 ➔ 0</li>
+              <li><kbd>Ctrl+Z / S</kbd> : ↺ Undo / 💾 Lưu nhãn</li>
+            </ul>
+          </details>
+        </div>
+      </aside>
+    </main>
+
+    <!-- Footer Toast Notifications -->
+    <div id="toast-container" class="toast-container"></div>
+  </div>
+
+  <!-- Modal Dialog for Daily Statistics Calendar -->
+  <div id="modal-daily-stats" class="modal-overlay hidden">
+    <div class="modal-card">
+      <div class="modal-header">
+        <div class="modal-title">
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <rect x="3" y="4" width="18" height="18" rx="2" ry="2"/>
+            <line x1="16" y1="2" x2="16" y2="6"/>
+            <line x1="8" y1="2" x2="8" y2="6"/>
+            <line x1="3" y1="10" x2="21" y2="10"/>
+          </svg>
+          <h2>📅 Lịch Sử Chấm Nhãn Theo Ngày (Tổng Các Bộ Dữ Liệu)</h2>
+        </div>
+        <button id="btn-close-modal-stats" class="btn-close" title="Đóng (ESC)">✕</button>
+      </div>
+
+      <div class="modal-body">
+        <div class="stats-summary-banner">
+          <div class="summary-card">
+            <span class="card-label">TỔNG SỐ ẢNH ĐÃ CHẤM</span>
+            <span id="stat-total-files" class="card-value">0</span>
+          </div>
+          <div class="summary-card">
+            <span class="card-label">TỔNG SỐ CON BÒ</span>
+            <span id="stat-total-cows" class="card-value">0</span>
+          </div>
+          <div class="summary-card">
+            <span class="card-label">TỔNG SỐ ĐIỂM KEYPOINT</span>
+            <span id="stat-total-kpts" class="card-value">0</span>
+          </div>
+        </div>
+
+        <div class="table-container">
+          <table class="daily-stats-table">
+            <thead>
+              <tr>
+                <th>📅 Ngày chấm</th>
+                <th>🖼️ Số ảnh đã chấm</th>
+                <th>🐄 Số con bò</th>
+                <th>📍 Keypoints</th>
+                <th>📊 Tiến độ</th>
+              </tr>
+            </thead>
+            <tbody id="daily-stats-tbody">
+              <tr>
+                <td colspan="5" style="text-align: center; color: var(--text-muted); padding: 20px;">Đang tải lịch sử chấm nhãn...</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script src="/static/app.js?v=20260814_v200"></script>
+</body>
+</html>
+
+

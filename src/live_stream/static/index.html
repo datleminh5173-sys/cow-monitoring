@@ -1,0 +1,639 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Cow Monitoring AI - Enterprise Live Stream</title>
+    <link rel="stylesheet" href="/static/css/style.css?v=20260817_depth_v3">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;800&display=swap" rel="stylesheet">
+</head>
+<body>
+    <header>
+        <div class="logo-title">
+            <h1>COW MONITORING AI</h1>
+            <span class="badge" id="headerModeBadge">🌟 ALL-IN-ONE (3-IN-1)</span>
+        </div>
+        <div style="display:flex; align-items:center; gap:10px">
+            <div style="font-size:0.8rem; color:var(--text-sub)" id="activeModelLabel">Đang tải mô hình...</div>
+            <label for="headerVideoFileInput" class="btn-header-open-video" title="Bấm để chọn file video từ máy tính và phát Live Stream ngay">
+                📁 MỞ VIDEO TỪ MÁY
+            </label>
+            <input type="file" id="headerVideoFileInput" accept="video/*" style="display:none" onchange="uploadAndLive(this.files[0])">
+            <button class="btn-header-export-video" onclick="openExportStudio()" title="Mở bảng Tùy Chọn & Tải Video AI (.MP4)">
+                📥 TẢI / XUẤT VIDEO AI
+            </button>
+        </div>
+    </header>
+
+    <main>
+        <div class="player-area">
+            <div class="video-container">
+                <img id="liveFeed" src="/video_feed" alt="Cow Monitoring Live Stream">
+                <canvas id="recorderCanvas" style="display:none"></canvas>
+            </div>
+
+            <!-- YouTube-Style Video Controller & Interactive Seekbar Bar -->
+            <div class="youtube-player-bar">
+                <!-- 1. Interactive Timeline / Progress Bar -->
+                <div class="timeline-container" id="timelineContainer">
+                    <div class="timeline-track">
+                        <div class="timeline-buffered"></div>
+                        <div class="timeline-hover-line" id="timelineHoverLine"></div>
+                        <div class="timeline-progress" id="timelineProgress" style="width: 0%"></div>
+                        <div class="timeline-scrubber" id="timelineScrubber" style="left: 0%"></div>
+                    </div>
+                    <div class="timeline-tooltip" id="timelineTooltip" style="display:none">00:00</div>
+                </div>
+
+                <!-- 2. Bottom Controls Row -->
+                <div class="player-controls-row">
+                    <div class="controls-left">
+                        <button class="btn-ctrl btn-play-pause" id="btnPlayPause" onclick="playerTogglePlay()" title="Phát / Tạm Dừng (Space)">
+                            <span id="playIcon">⏸️</span>
+                        </button>
+                        <button class="btn-ctrl" onclick="playerReplay()" title="Phát lại từ đầu (Home)">
+                            <span>🔄</span>
+                        </button>
+                        <button class="btn-ctrl" onclick="playerStep(-1)" title="Lùi 1 Frame (←)">
+                            <span>⏮️</span>
+                        </button>
+                        <button class="btn-ctrl" onclick="playerStep(1)" title="Tới 1 Frame (→)">
+                            <span>⏭️</span>
+                        </button>
+                        <button class="btn-ctrl btn-jump" onclick="playerJump(-5)" title="Lùi 5 giây (J)">
+                            <span>-5s</span>
+                        </button>
+                        <button class="btn-ctrl btn-jump" onclick="playerJump(5)" title="Tua 5 giây (L)">
+                            <span>+5s</span>
+                        </button>
+                        <div class="time-readout">
+                            <span class="time-current" id="timeCurrent">00:00</span>
+                            <span class="time-divider">/</span>
+                            <span class="time-total" id="timeTotal">00:00</span>
+                            <span class="frame-tag" id="frameCurrentTag">(Frame 0/0)</span>
+                        </div>
+                    </div>
+
+                    <div class="controls-right">
+                        <!-- Nút Mở File Video Nhanh -->
+                        <label for="playerBarVideoInput" class="btn-ctrl btn-open-file-quick" title="Bấm để chọn file video từ máy tính và Live ngay">
+                            <span>📁 Mở Video</span>
+                        </label>
+                        <input type="file" id="playerBarVideoInput" accept="video/*" style="display:none" onchange="uploadAndLive(this.files[0])">
+
+                        <!-- Nút Tải / Xuất Video AI Nhanh -->
+                        <button class="btn-ctrl btn-ctrl-export-quick" onclick="openExportStudio()" title="Mở bảng Tùy Chọn & Tải Video AI (.MP4)">
+                            <span>📥 Tải Video AI</span>
+                        </button>
+
+                        <button class="btn-ctrl btn-loop-toggle active" id="btnLoop" onclick="playerToggleLoop()" title="Bật / Tắt Lặp lại video liên tục">
+                            <span>🔁 Lặp: <strong id="loopStatusText" style="color:var(--accent-green)">BẬT</strong></span>
+                        </button>
+
+                        <div class="speed-selector-box">
+                            <label>⚡ Tốc độ:</label>
+                            <select id="speedSelect" onchange="playerSetSpeed(this.value)">
+                                <option value="0.25">0.25x (Siêu chậm)</option>
+                                <option value="0.5">0.5x (Chậm)</option>
+                                <option value="0.75">0.75x</option>
+                                <option value="1.0" selected>1.0x (Chuẩn)</option>
+                                <option value="1.25">1.25x</option>
+                                <option value="1.5">1.5x (Nhanh)</option>
+                                <option value="2.0">2.0x (Cực nhanh)</option>
+                            </select>
+                        </div>
+
+                        <!-- BỘ CHỌN KHUNG HÌNH FPS (30 / 60 / 120 / MAX) -->
+                        <div class="speed-selector-box" style="border-color:rgba(0, 242, 254, 0.3); background:rgba(0, 242, 254, 0.08)">
+                            <label style="color:var(--accent-cyan)">🎯 FPS:</label>
+                            <select id="fpsSelect" onchange="setTargetFps(this.value)" style="color:var(--accent-cyan); font-weight:700">
+                                <option value="30" selected>⚡ 30 FPS</option>
+                                <option value="60">🚀 60 FPS</option>
+                                <option value="120">🏎️ 120 FPS</option>
+                                <option value="999">♾️ MAX (Uncapped)</option>
+                            </select>
+                        </div>
+
+                        <button class="btn-ctrl btn-view-mode-toggle" id="btnToggleSplitView" onclick="toggleSplitViewMode()" title="Chuyển Chế độ 1 / Chế độ 2 (Song song 1:1)">
+                            <span>🌓</span>
+                            <span id="btnSplitViewText">Song Song 1:1</span>
+                        </button>
+
+                        <button class="btn-ctrl-primary" onclick="openKeypointEditor()" title="Dừng video tại frame này để sửa lại các keypoint bị sai">
+                            <span>⏸️ SỬA KEYPOINT</span>
+                        </button>
+
+                        <button class="btn-ctrl" onclick="takeSnapshot()" title="Chụp ảnh khung hình hiện tại">
+                            <span>📸</span>
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <sidebar class="sidebar-inspector-pro">
+            <!-- 1. COMPACT LIVE STATS HEADER (ALWAYS VISIBLE) -->
+            <div class="sidebar-stats-header">
+                <div class="stats-header-top">
+                    <div class="stats-live-title">
+                        <span class="live-pulse-dot"></span>
+                        <strong>BỘ ĐẾM BÒ LIVE</strong>
+                    </div>
+                    <span id="fpsBadge" class="sidebar-fps-pill">60.0 FPS</span>
+                </div>
+                <div class="stats-dual-cards">
+                    <div class="stat-mini-card in-frame">
+                        <span class="stat-mini-label">BÒ HIỆN TẠI</span>
+                        <span class="stat-mini-val" id="statCurrCows">0 con</span>
+                    </div>
+                    <div class="stat-mini-card total-count">
+                        <span class="stat-mini-label">TỔNG ĐÃ ĐẾM</span>
+                        <span class="stat-mini-val" id="statTotalCows">0 con</span>
+                    </div>
+                    <button class="btn-mini-reset" onclick="resetCowCounter()" title="Đặt lại bộ đếm về 0">🔄</button>
+                </div>
+            </div>
+
+            <!-- 2. SLEEK 5-TAB NAVIGATION BAR -->
+            <nav class="sidebar-tabs-nav">
+                <button class="sidebar-tab-btn active" id="tabNavControls" onclick="switchSidebarTab('controls')">
+                    <span>🎛️</span>
+                    <span>Điều Khiển</span>
+                </button>
+                <button class="sidebar-tab-btn" id="tabNavModels" onclick="switchSidebarTab('models')">
+                    <span>🧠</span>
+                    <span>Mô Hình</span>
+                </button>
+                <button class="sidebar-tab-btn" id="tabNavHealth" onclick="switchSidebarTab('health')">
+                    <span>🩺</span>
+                    <span>Bệnh & Sức Khỏe</span>
+                </button>
+                <button class="sidebar-tab-btn" id="tabNavMedia" onclick="switchSidebarTab('media')">
+                    <span>🎬</span>
+                    <span>Video</span>
+                </button>
+                <button class="sidebar-tab-btn" id="tabNavExport" onclick="switchSidebarTab('export')">
+                    <span>📥</span>
+                    <span>Xuất File</span>
+                </button>
+            </nav>
+
+            <!-- 3. SCROLLABLE TAB CONTENT PANELS -->
+            <div class="sidebar-tab-body">
+
+                <!-- TAB 1: CONTROLS & AI SETTINGS -->
+                <div class="sidebar-panel active" id="panelControls">
+                    <!-- A. View Mode Selector -->
+                    <div class="panel-card">
+                        <div class="panel-card-title">
+                            <span>👁️ Chế Độ Màn Hình</span>
+                            <span class="sync-badge" id="viewModeBadge">Tỉ lệ 1:1</span>
+                        </div>
+                        <div class="view-mode-grid">
+                            <button class="btn-view-mode active" id="btnViewOverlay" onclick="setViewMode('overlay')">
+                                📺 Chế Độ 1 (Vẽ Lên Video)
+                            </button>
+                            <button class="btn-view-mode" id="btnViewSplit" onclick="setViewMode('split_screen')">
+                                🌓 Chế Độ 2 (Song Song 1:1)
+                            </button>
+                        </div>
+                        <button class="btn-view-mode btn-view-mode-full" id="btnViewBlack" onclick="setViewMode('black_canvas')">
+                            🌌 Màn Hình Đen Studio (Chỉ AI Skeleton/Box/Seg)
+                        </button>
+                    </div>
+
+                    <!-- B. AI Pipeline Mode Selector -->
+                    <div class="panel-card">
+                        <div class="panel-card-title">
+                            <span>🎛️ Chế Độ AI & Lớp Hiển Thị</span>
+                            <span class="sync-badge" id="syncStatusBadge">⚡ Realtime</span>
+                        </div>
+                        <div class="mode-tabs">
+                            <button class="mode-tab active-all" id="tabAll" onclick="setMode('all_in_one')">🌟 4-IN-1</button>
+                            <button class="mode-tab" id="tabPose" onclick="setMode('pose')">🦴 POSE</button>
+                            <button class="mode-tab" id="tabDetect" onclick="setMode('detect')">🎯 DETECT</button>
+                            <button class="mode-tab" id="tabSeg" onclick="setMode('seg')">🔮 SEGMENT</button>
+                            <button class="mode-tab" id="tabDepth" onclick="setMode('depth')">🌊 DEPTH</button>
+                        </div>
+
+                        <div class="toggles-grid" style="margin-top:8px">
+                            <div class="toggle-chip active" id="chipMask" onclick="toggleLayer('layer_mask')" title="Bật / Tắt Lớp Mặt Nạ Phân Vùng (Segment)">
+                                <span class="chip-title">🔮 Mặt Nạ (Seg)</span>
+                                <span class="chip-status" id="statusMask">ON</span>
+                            </div>
+                            <div class="toggle-chip active" id="chipSkeleton" onclick="toggleLayer('layer_skeleton')" title="Bật / Tắt Lớp Khung Xương 16 Khớp (Pose)">
+                                <span class="chip-title">🦴 Khung Xương</span>
+                                <span class="chip-status" id="statusSkeleton">ON</span>
+                            </div>
+                            <div class="toggle-chip active" id="chipBox" onclick="toggleLayer('layer_box')" title="Bật / Tắt Hộp Bao Thân Bò (Box)">
+                                <span class="chip-title">🎯 Hộp Thân</span>
+                                <span class="chip-status" id="statusBox">ON</span>
+                            </div>
+                            <div class="toggle-chip active" id="chipId" onclick="toggleLayer('layer_id')" title="Bật / Tắt Thẻ Tên & ID Định Danh (ID)">
+                                <span class="chip-title">🏷️ Mã ID</span>
+                                <span class="chip-status" id="statusId">ON</span>
+                            </div>
+                            <div class="toggle-chip active" id="chipHealth" onclick="toggleLayer('layer_health')" title="Bật / Tắt Thẻ Chẩn Đoán Bệnh & Sức Khỏe">
+                                <span class="chip-title">🩺 Thẻ Sức Khỏe</span>
+                                <span class="chip-status" id="statusHealth">ON</span>
+                            </div>
+                            <div class="toggle-chip" id="chipDepth" onclick="toggleLayer('layer_depth')" title="Bật / Tắt Lớp Phủ Độ Sâu 3D Relief (Depth)">
+                                <span class="chip-title">🌊 Độ Sâu 3D</span>
+                                <span class="chip-status" id="statusDepth">OFF</span>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- C. Sensitivity Presets & Sliders -->
+                    <div class="panel-card">
+                        <div class="panel-card-title">⚡ Chọn Nhanh Độ Nhạy</div>
+                        <div class="preset-grid">
+                            <button class="btn-preset active" id="presetMaxRecall" onclick="applyPreset('max_recall')">🔥 Bắt Hết Bò</button>
+                            <button class="btn-preset" id="presetBalanced" onclick="applyPreset('balanced')">🎯 Chuẩn</button>
+                            <button class="btn-preset" id="presetClean" onclick="applyPreset('clean')">🛡️ Chống Nhiễu</button>
+                        </div>
+
+                        <div class="control-group" style="margin-top:10px">
+                            <div class="control-header">
+                                <span>Độ Nhạy Box (Conf):</span>
+                                <span class="control-val" id="confVal">0.15</span>
+                            </div>
+                            <input type="range" id="sliderConf" min="0.05" max="0.80" step="0.01" value="0.15" oninput="setConf(this.value)">
+                        </div>
+
+                        <div class="control-group">
+                            <div class="control-header">
+                                <span>Độ Nhạy Khớp Xương (Conf Kpt):</span>
+                                <span class="control-val" id="confKptVal">0.15</span>
+                            </div>
+                            <input type="range" id="sliderConfKpt" min="0.05" max="0.70" step="0.01" value="0.15" oninput="setConfKpt(this.value)">
+                        </div>
+
+                        <div class="control-group">
+                            <div class="control-header">
+                                <span>Lọc Trùng Lặp Đàn Bò (IoU):</span>
+                                <span class="control-val" id="iouVal">0.60</span>
+                            </div>
+                            <input type="range" id="sliderIoU" min="0.20" max="0.90" step="0.05" value="0.60" oninput="setIoU(this.value)">
+                        </div>
+                    </div>
+
+                    <!-- D. Resolution & Filters -->
+                    <div class="panel-card">
+                        <div class="panel-card-title">🎨 Bộ Lọc Hình Ảnh & Kích Thước</div>
+                        <div class="btn-group" style="margin-bottom:8px">
+                            <button class="btn-opt btn-flt active" id="btnFilter_normal" onclick="setImageFilter('normal')">Gốc</button>
+                            <button class="btn-opt btn-flt" id="btnFilter_clahe" onclick="setImageFilter('clahe')">✨ CLAHE</button>
+                            <button class="btn-opt btn-flt" id="btnFilter_sharpen" onclick="setImageFilter('sharpen')">🔪 Làm Nét</button>
+                            <button class="btn-opt btn-flt" id="btnFilter_night" onclick="setImageFilter('night')">🌙 Đêm</button>
+                        </div>
+                        <div class="btn-group">
+                            <button class="btn-opt active" id="btnImg640" onclick="setImgsz(640)">640px</button>
+                            <button class="btn-opt" id="btnImg1024" onclick="setImgsz(1024)">1024px</button>
+                            <button class="btn-opt" id="btnImg1280" onclick="setImgsz(1280)">1280px</button>
+                            <button class="btn-opt" id="btnImg1920" onclick="setImgsz(1920)">1920px</button>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- TAB 2: MODEL SELECTION (DUAL SELECTORS FOR 3-IN-1) -->
+                <div class="sidebar-panel" id="panelModels">
+                    <div class="panel-card" style="flex:1; display:flex; flex-direction:column">
+                        <div class="panel-card-title">
+                            <span>🧠 Quản Lý & Lựa Chọn Mô Hình AI</span>
+                            <span style="font-size:0.65rem; color:var(--text-muted)">1-Click chuyển đổi ngay</span>
+                        </div>
+                        <div class="model-list" id="modelListContainer" style="flex:1">
+                            <div style="color:var(--text-muted); font-size:0.7rem; text-align:center">Đang tải danh sách mô hình...</div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- TAB 3: VIDEO SOURCES & IMPROVEMENT DATA -->
+                <div class="sidebar-panel" id="panelMedia">
+                    <!-- Upload Box (Prominent at top) -->
+                    <div class="panel-card" style="border: 2px dashed rgba(56, 189, 248, 0.4); background: rgba(56, 189, 248, 0.05); text-align: center;">
+                        <div style="font-size: 1.5rem; margin-bottom: 4px;">📂</div>
+                        <div style="font-size: 0.82rem; font-weight: 800; color: #fff; margin-bottom: 4px;">
+                            CHỌN FILE VIDEO ĐỂ LIVE STREAM
+                        </div>
+                        <div style="font-size: 0.68rem; color: var(--text-muted); margin-bottom: 10px;">
+                            Hỗ trợ tất cả định dạng: .MP4, .AVI, .MOV, .MKV, .WEBM
+                        </div>
+                        <label class="btn-primary" for="videoFileInput" style="display:inline-block; width:100%; padding:10px; font-weight:800; cursor:pointer; background:linear-gradient(135deg, #00f2fe, #4facfe); color:#000;">
+                            📁 BẤM ĐỂ CHỌN VIDEO TỪ MÁY TÍNH
+                        </label>
+                        <input type="file" id="videoFileInput" accept="video/*" style="display:none" onchange="uploadAndLive(this.files[0])">
+                    </div>
+
+                    <!-- Video Preset List -->
+                    <div class="panel-card">
+                        <div class="panel-card-title">🎬 Video Mẫu Có Sẵn Trên Hệ Thống</div>
+                        <div class="video-list" id="videoListContainer">
+                            <div style="color:var(--text-muted); font-size:0.7rem; text-align:center">Đang tải video...</div>
+                        </div>
+                    </div>
+
+                    <!-- Improvement Data -->
+                    <div class="panel-card highlight-border" style="border-left:3px solid var(--accent-gold); background:rgba(255,184,0,0.04)">
+                        <div class="panel-card-title">
+                            <span style="color:var(--accent-gold)">📁 Dữ Liệu Cải Tiến (Framcai Tien)</span>
+                            <span class="badge" id="improvedCountBadge" style="background:var(--accent-gold); color:#000; font-weight:800">0 Frames</span>
+                        </div>
+                        <div style="font-size:0.72rem; color:var(--text-sub); margin-bottom:8px; line-height:1.4">
+                            Dừng lại sửa keypoint để lưu vào <code>data/active/framcai_tien</code> phục vụ huấn luyện nâng cấp model.
+                        </div>
+                        <button class="btn-primary" style="background:linear-gradient(135deg, #FFB800, #FF8800); color:#000; font-weight:800; width:100%; padding:9px" onclick="openKeypointEditor()">
+                            ⏸️ SỬA KEYPOINT FRAME NÀY
+                        </button>
+                        <div id="recentImprovedList" style="font-size:0.7rem; color:var(--text-muted); max-height:100px; overflow-y:auto; margin-top:6px"></div>
+                    </div>
+                </div>
+
+                <!-- TAB 3: HEALTH & DISEASE DIAGNOSTICS -->
+                <div class="sidebar-panel" id="panelHealth">
+                    <div class="panel-card" style="border-color: rgba(50, 255, 120, 0.35); background: rgba(10, 25, 20, 0.65);">
+                        <div class="panel-card-title" style="color: var(--accent-green)">
+                            <span>🩺 Tổng Quan Sức Khỏe Đàn Bò</span>
+                            <span class="sync-badge" id="healthSyncBadge" style="color:var(--accent-green); border-color:var(--accent-green)">⚡ Realtime AI</span>
+                        </div>
+                        <div class="health-metrics-grid" style="display:grid; grid-template-columns: 1fr 1fr 1fr; gap:8px; margin-top:8px;">
+                            <button class="health-filter-btn" id="btnFilterHealthy" onclick="filterHealthCategory('healthy')" title="Nhấn để chỉ lọc danh sách bò Khỏe Mạnh (Nhấn lại để hiện tất cả)">
+                                <div class="health-btn-label">KHỎE MẠNH</div>
+                                <div id="statHealthyCount" class="health-btn-count count-healthy">0</div>
+                                <span class="health-btn-sub">🟢 Lọc xem</span>
+                            </button>
+                            <button class="health-filter-btn" id="btnFilterWarn" onclick="filterHealthCategory('warn')" title="Nhấn để chỉ lọc danh sách bò Nguy Cơ / Lưng Cong (Nhấn lại để hiện tất cả)">
+                                <div class="health-btn-label">NGUY CƠ / NHẸ</div>
+                                <div id="statWarnCount" class="health-btn-count count-warn">0</div>
+                                <span class="health-btn-sub">⚠️ Lọc xem</span>
+                            </button>
+                            <button class="health-filter-btn" id="btnFilterAlert" onclick="filterHealthCategory('alert')" title="Nhấn để chỉ lọc danh sách bò Cảnh Báo Bệnh / Què Chân (Nhấn lại để hiện tất cả)">
+                                <div class="health-btn-label">CẢNH BÁO BỆNH</div>
+                                <div id="statAlertCount" class="health-btn-count count-alert">0</div>
+                                <span class="health-btn-sub">🚨 Lọc xem</span>
+                            </button>
+                        </div>
+                    </div>
+
+                    <div class="panel-card" style="margin-top:10px">
+                        <div class="panel-card-title">
+                            <span>📋 Chi Tiết Từng Con Bò</span>
+                            <span id="activeCowsCountBadge" style="font-size:0.75rem; color:var(--accent-cyan); font-weight:700">0 con trong khung hình</span>
+                        </div>
+                        <div id="cowHealthListContainer" style="display:flex; flex-direction:column; gap:8px; max-height:420px; overflow-y:auto; margin-top:8px; padding-right:2px;">
+                            <div style="text-align:center; color:var(--text-sub); font-size:0.8rem; padding:20px 0;">
+                                Đang theo dõi khung xương & dáng đi từng con bò...
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- TAB 4: EXPORT & DOWNLOAD STUDIO -->
+                <div class="sidebar-panel" id="panelExport">
+                    <div class="panel-card highlight-export">
+                        <div class="panel-card-title">
+                            <span>📥 Tùy Chọn Xuất Video AI (.MP4)</span>
+                            <span class="sync-badge" style="color:var(--accent-green); border-color:var(--accent-green)">⚡ Full HD</span>
+                        </div>
+
+                        <!-- Current Source Video Tag -->
+                        <div style="background:rgba(0, 242, 254, 0.08); border:1px solid rgba(0, 242, 254, 0.3); border-radius:6px; padding:6px 8px; margin-bottom:10px; display:flex; align-items:center; justify-content:space-between; font-size:0.72rem">
+                            <span style="color:var(--text-sub)">📹 Video nguồn:</span>
+                            <strong id="exportCurrentVideoName" style="color:var(--accent-cyan); overflow:hidden; text-overflow:ellipsis; white-space:nowrap; max-width:180px">709.mp4</strong>
+                        </div>
+
+                        <!-- 1. Export View Mode Selection -->
+                        <div style="margin-top:2px">
+                            <label style="font-size:0.7rem; font-weight:700; color:var(--accent-cyan); display:block; margin-bottom:5px">
+                                👁️ 1. CHỌN CHẾ ĐỘ MÀN HÌNH XUẤT:
+                            </label>
+                            <div class="view-mode-grid">
+                                <button class="btn-view-mode active" id="expViewOverlay" onclick="setExportViewMode('overlay')">
+                                    📺 Vẽ Lên Video
+                                </button>
+                                <button class="btn-view-mode" id="expViewSplit" onclick="setExportViewMode('split_screen')">
+                                    🌓 Song Song 1:1
+                                </button>
+                            </div>
+                            <button class="btn-view-mode btn-view-mode-full" id="expViewBlack" onclick="setExportViewMode('black_canvas')">
+                                🌌 Màn Hình Đen Studio (Chỉ AI Skeleton/Box/Seg)
+                            </button>
+                        </div>
+
+                        <!-- 2. Granular Layer Toggles for Export -->
+                        <div style="margin-top:8px">
+                            <label style="font-size:0.7rem; font-weight:700; color:var(--accent-orange); display:block; margin-bottom:5px">
+                                🎛️ 2. CHỌN LỚP AI TRÊN VIDEO (BẬT/TẮT TÙY Ý):
+                            </label>
+                            <div class="toggles-grid">
+                                <div class="toggle-chip active" id="expChipSkeleton" onclick="toggleExportLayer('layer_skeleton')">
+                                    <span class="chip-title">🦴 Khung Xương</span>
+                                    <span class="chip-status" id="expStatusSkeleton">ON</span>
+                                </div>
+                                <div class="toggle-chip" id="expChipMask" onclick="toggleExportLayer('layer_mask')">
+                                    <span class="chip-title">🔮 Mặt Nạ (Seg)</span>
+                                    <span class="chip-status" id="expStatusMask">OFF</span>
+                                </div>
+                                <div class="toggle-chip active" id="expChipBox" onclick="toggleExportLayer('layer_box')">
+                                    <span class="chip-title">🎯 Hộp Thân</span>
+                                    <span class="chip-status" id="expStatusBox">ON</span>
+                                </div>
+                                <div class="toggle-chip active" id="expChipId" onclick="toggleExportLayer('layer_id')">
+                                    <span class="chip-title">🏷️ Mã ID Tag</span>
+                                    <span class="chip-status" id="expStatusId">ON</span>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- 3. Frame Scope Selection -->
+                        <div style="margin-top:8px">
+                            <label style="font-size:0.7rem; font-weight:700; color:var(--text-sub); display:block; margin-bottom:5px">
+                                ⏱️ 3. PHẠM VI KHUNG HÌNH:
+                            </label>
+                            <div class="btn-group">
+                                <button class="btn-opt active" id="expFramesFull" onclick="setExportFrames(0)">Toàn Bộ Video</button>
+                                <button class="btn-opt" id="expFrames300" onclick="setExportFrames(300)">300 Frames</button>
+                                <button class="btn-opt" id="expFrames600" onclick="setExportFrames(600)">600 Frames</button>
+                            </div>
+                        </div>
+                        
+                        <!-- 4. Export Action Buttons -->
+                        <div class="export-actions" style="margin-top:10px">
+                            <button class="btn-export-secondary" id="btnFullExport" onclick="triggerServerExport()" style="padding:12px; font-weight:800; font-size:0.85rem">
+                                📥 BẮT ĐẦU XUẤT VIDEO AI (.MP4)
+                            </button>
+                            <div style="display:grid; grid-template-columns:1fr 1fr; gap:6px">
+                                <button class="btn-export-main" id="sidebarBtnRecord" onclick="toggleLiveRecording()">
+                                    🎥 Ghi Hình Trực Tiếp
+                                </button>
+                                <button class="btn-export-raw" onclick="downloadRawVideo()">
+                                    📹 Tải Video Gốc
+                                </button>
+                            </div>
+                        </div>
+
+                        <!-- Export Progress Box -->
+                        <div class="export-progress-box" id="exportProgressBox" style="display:none">
+                            <div class="progress-info">
+                                <span id="exportStatusLabel">Đang kết xuất video AI...</span>
+                                <span id="exportPctLabel" style="font-weight:700; color:var(--accent-cyan)">0%</span>
+                            </div>
+                            <div class="progress-track">
+                                <div class="progress-fill" id="exportProgressFill" style="width:0%"></div>
+                            </div>
+                            <div id="exportDownloadLinkContainer" style="margin-top:8px; display:none">
+                                <a href="#" id="exportDownloadBtn" class="btn-download-link" download>⬇️ BẤM VÀO ĐÂY ĐỂ TẢI VIDEO MP4 VỀ MÁY</a>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+            </div>
+
+            <!-- 4. BOTTOM STATUS NOTICE -->
+            <div class="status-notice" id="statusNotice">✅ Hệ thống sẵn sàng!</div>
+        </sidebar>
+    </main>
+
+    <!-- ========================================================================= -->
+    <!-- 8. INTERACTIVE KEYPOINT EDITOR (ANNOTATOR-STYLE FULL-SCREEN WORKSPACE)    -->
+    <!-- ========================================================================= -->
+    <div class="editor-modal-backdrop" id="editorModalBackdrop" style="display:none">
+        <div class="editor-app-container">
+
+            <!-- Editor Header (Compact Toolbar) -->
+            <div class="editor-app-header">
+                <div class="editor-brand">
+                    <span class="editor-brand-icon">🦴</span>
+                    <div>
+                        <h2>Chỉnh Sửa Keypoint Trực Tiếp</h2>
+                        <span class="editor-brand-sub">Frame Cải Tiến → <code>data/active/framcai_tien</code></span>
+                    </div>
+                </div>
+
+                <div class="editor-header-actions">
+                    <div class="editor-cow-selector">
+                        <label>🐄 Chọn bò:</label>
+                        <select id="editorCowSelect" onchange="onSelectCow(this.value)"></select>
+                    </div>
+                    <button class="editor-btn" onclick="swapCurrentCowLeftRight()" title="Đảo toàn bộ khớp chân Trái ↔ Phải">🔄 Đảo T/P</button>
+                    <button class="editor-btn editor-btn-ai" onclick="addNewCowBox()" title="Thêm bò mới">➕ Thêm Bò</button>
+                    <button class="editor-btn editor-btn-danger" onclick="deleteCurrentCow()" title="Xóa bò đang chọn">🗑️ Xóa Bò</button>
+                    <div class="editor-separator"></div>
+                    <button class="editor-btn editor-btn-save" onclick="saveImprovedFrame(false)">💾 Lưu & Tiếp Tục</button>
+                    <button class="editor-btn editor-btn-learn" onclick="saveImprovedFrame(true)" title="Lưu + AI tự học ngay">⚡ Lưu & Tự Học</button>
+                    <button class="editor-btn editor-btn-cancel" onclick="closeKeypointEditor(false)">✕ Hủy</button>
+                </div>
+            </div>
+
+            <!-- Editor Body: Canvas (Center) + Sidebar (Right) -->
+            <div class="editor-app-body">
+
+                <!-- Central Canvas Workspace -->
+                <section class="editor-workspace-center">
+                    <!-- Canvas Toolbar -->
+                    <div class="editor-canvas-toolbar">
+                        <div class="editor-tool-group">
+                            <button class="editor-btn-icon" onclick="editorPrevCow()" title="Bò trước (Z)">◀</button>
+                            <span id="editorCowLabel" class="editor-image-title">Bò #1</span>
+                            <button class="editor-btn-icon" onclick="editorNextCow()" title="Bò tiếp (X)">▶</button>
+                        </div>
+                        <div class="editor-tool-group">
+                            <button class="editor-btn-icon" onclick="zoomCanvas(1.2)" title="Phóng to (+)">🔍+</button>
+                            <button class="editor-btn-icon" onclick="zoomCanvas(0.8)" title="Thu nhỏ (-)">🔍-</button>
+                            <button class="editor-btn-icon" onclick="resetCanvasZoom()" title="Vừa khung hình (R)">100%</button>
+                            <span id="editorZoomLabel" style="font-size:11px; color:#38bdf8; font-weight:700; margin-left:4px">100%</span>
+                        </div>
+                        <div class="editor-tool-group">
+                            <label class="editor-toggle"><input type="checkbox" id="editorChkSkeleton" checked onchange="renderEditorCanvas()"><span class="editor-toggle-slider"></span><span>Khung xương</span></label>
+                            <label class="editor-toggle"><input type="checkbox" id="editorChkLabels" checked onchange="renderEditorCanvas()"><span class="editor-toggle-slider"></span><span>Tên điểm</span></label>
+                            <label class="editor-toggle"><input type="checkbox" id="editorChkBbox" checked onchange="renderEditorCanvas()"><span class="editor-toggle-slider"></span><span>BBox</span></label>
+                        </div>
+                    </div>
+
+                    <!-- Canvas Container -->
+                    <div class="editor-canvas-container" id="editorCanvasWrapper">
+                        <canvas id="editorCanvas"></canvas>
+                        <div class="editor-canvas-hint">
+                            💡 Click & Kéo điểm để sửa vị trí · Chuột phải / Space = đổi visibility · A/S = chuyển điểm · Z/X = chuyển bò
+                        </div>
+                    </div>
+                </section>
+
+                <!-- Right Sidebar: Keypoint Palette (Giống hệt Web Annotator) -->
+                <aside class="editor-sidebar-right">
+
+                    <!-- Panel 1: Cow Instance Management -->
+                    <div class="editor-panel">
+                        <div class="editor-panel-header">
+                            <h3>🐄 Danh sách Bò</h3>
+                            <span class="editor-badge" id="currentCowBadge">Bò #1</span>
+                        </div>
+                        <div class="editor-instance-list" id="editorInstanceList">
+                            <!-- Dynamic cow tabs rendered by JS -->
+                        </div>
+                    </div>
+
+                    <!-- Panel 2: 16 Keypoint Grid (2 Columns) -->
+                    <div class="editor-panel">
+                        <div class="editor-panel-header">
+                            <h3>🦴 Bảng Khớp (16 Điểm)</h3>
+                            <span class="editor-badge-placed"><strong id="editorKptPlacedCount">0</strong>/16</span>
+                        </div>
+                        <div class="editor-kpt-status">
+                            Đang chọn: <strong id="activeKptName" style="color:#38bdf8">0: head_top</strong>
+                        </div>
+                        <div class="editor-keypoint-grid" id="keypointsScrollList">
+                            <!-- Dynamic 16 keypoint buttons rendered by JS in 2 columns -->
+                        </div>
+                    </div>
+
+                    <!-- Panel 3: Visibility Controls -->
+                    <div class="editor-panel">
+                        <h3>👁️ Trạng thái hiển thị</h3>
+                        <div class="editor-vis-controls">
+                            <button class="editor-vis-btn vis-2 active" id="btnVis2" onclick="setActiveKptVisibility(2)">
+                                <span class="vis-dot"></span> Visible (2)
+                            </button>
+                            <button class="editor-vis-btn vis-1" id="btnVis1" onclick="setActiveKptVisibility(1)">
+                                <span class="vis-dot"></span> Occluded (1)
+                            </button>
+                            <button class="editor-vis-btn vis-0" id="btnVis0" onclick="setActiveKptVisibility(0)">
+                                <span class="vis-dot"></span> Absent (0)
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- Panel 4: Keyboard Shortcuts -->
+                    <div class="editor-panel">
+                        <details class="editor-shortcuts-accordion">
+                            <summary>⌨️ Phím Tắt Nhanh (bấm để xem)</summary>
+                            <ul class="editor-shortcut-list">
+                                <li><kbd>Z</kbd> / <kbd>X</kbd> : Bò trước / tiếp theo</li>
+                                <li><kbd>A</kbd> / <kbd>S</kbd> : Lùi / Tiến điểm Keypoint</li>
+                                <li><kbd>Click trái</kbd> : Kéo di chuyển điểm</li>
+                                <li><kbd>Click phải</kbd> : Đổi visibility</li>
+                                <li><kbd>Space</kbd> / <kbd>V</kbd> : Đổi 2→1→0</li>
+                                <li><kbd>R</kbd> : Reset zoom</li>
+                                <li><kbd>Esc</kbd> : Hủy & Đóng</li>
+                            </ul>
+                        </details>
+                    </div>
+
+                    <!-- Status Text -->
+                    <div class="editor-panel" style="margin-top:auto">
+                        <div class="editor-status-text" id="editorStatusText">
+                            Sẵn sàng chỉnh sửa keypoint.
+                        </div>
+                    </div>
+                </aside>
+            </div>
+        </div>
+    </div>
+
+    <script src="/static/js/app.js?v=20260817_depth_v3"></script>
+</body>
+</html>

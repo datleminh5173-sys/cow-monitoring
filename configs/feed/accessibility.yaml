@@ -1,0 +1,5 @@
+﻿# Feed accessibility thresholds
+cow_reach_m: 0.40
+push_threshold_ratio: 0.30
+refill_threshold_kg: 5.0
+cow_edge: top  # Which edge cows access from

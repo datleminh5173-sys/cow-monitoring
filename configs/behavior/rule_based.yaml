@@ -1,0 +1,21 @@
+﻿# Rule-based behavior classification thresholds
+standing:
+  max_velocity: 2.0
+  min_height_ratio: 0.7
+
+lying:
+  max_velocity: 1.0
+  max_height_ratio: 0.5
+
+walking:
+  min_velocity: 3.0
+
+feeding:
+  zone: feeding
+  min_head_down_angle: 30
+  min_duration: 5.0
+
+drinking:
+  zone: water
+  min_head_down_angle: 45
+  min_duration: 3.0

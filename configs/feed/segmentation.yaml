@@ -1,0 +1,8 @@
+﻿# Feed segmentation model config
+model: models/feed/feed_segmentation_best.pt
+task: segment
+classes:
+  0: trough
+  1: feed
+confidence: 0.5
+imgsz: 640

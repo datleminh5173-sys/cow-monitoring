@@ -1,0 +1,373 @@
+"""Visualizer: High-Performance Multi-Layer HUD & Inference Overlay Renderer."""
+
+from __future__ import annotations
+
+import cv2
+import numpy as np
+
+from src.live_stream.config import (
+    SKELETON_16,
+    BONE_COLORS,
+    JOINT_PALETTE,
+    COW_COLORS,
+    LiveConfig,
+)
+from src.live_stream.tracker import (
+    constrain_keypoints_to_body,
+    generate_cow_body_hull,
+    TrackSmoother,
+)
+
+class Visualizer:
+    """Renders 4 distinct, harmonious layers on live video frames with zero visual clutter."""
+
+    def __init__(self, smoother: TrackSmoother | None = None):
+        self.smoother = smoother or TrackSmoother(alpha=0.40)
+        self.all_tracked_ids: set[int] = set()
+
+    def reset_counter(self) -> None:
+        self.all_tracked_ids.clear()
+    def _render_ai_elements(
+        self,
+        canvas: np.ndarray,
+        config: LiveConfig,
+        boxes: np.ndarray,
+        confs: np.ndarray,
+        clses: np.ndarray | None,
+        track_ids: np.ndarray | None,
+        kpts: np.ndarray | None,
+        masks: list | None,
+        health_summaries: list[dict] | None = None,
+        on_black_bg: bool = False
+    ) -> np.ndarray:
+        """Draws segmentation masks, 16-keypoint skeleton, bounding box tags, and Health/Disease HUD badges."""
+        h, w = canvas.shape[:2]
+        current_count = len(boxes)
+        focus_id = getattr(config, "focused_cow_id", None)
+        is_health_mode = getattr(config, "layer_health", True)
+
+        # Build fast lookup for health summaries
+        health_by_tid = {}
+        if health_summaries:
+            for hs in health_summaries:
+                if "track_id" in hs:
+                    health_by_tid[int(hs["track_id"])] = hs
+
+        def get_cow_color_info(t_id: int, idx: int):
+            h_sum = health_by_tid.get(t_id)
+            if h_sum is None and health_summaries and idx < len(health_summaries):
+                h_sum = health_summaries[idx]
+
+            if is_health_mode and h_sum is not None:
+                h_status = h_sum.get("health_status", "HEALTHY")
+                if "ALERT" in h_status:
+                    # 🚨 BÒ BỆNH / QUÈ NẶNG: MÀU ĐỎ (NEON RED)
+                    return (40, 40, 255), (60, 60, 255), h_sum
+                elif "WARN" in h_status:
+                    # ⚠️ BÒ NGUY CƠ / LƯNG CONG NHẸ: MÀU VÀNG (VIBRANT GOLD/YELLOW)
+                    return (0, 215, 255), (0, 230, 255), h_sum
+                else:
+                    # 🟢 BÒ KHỎE MẠNH: MÀU XANH LÁ (NEON GREEN)
+                    return (50, 255, 120), (80, 255, 140), h_sum
+
+            # Default tracking identity color
+            c_col = COW_COLORS[(t_id - 1) % len(COW_COLORS)] if config.enable_tracking else (0, 242, 254)
+            return c_col, (255, 255, 255) if not on_black_bg else c_col, h_sum
+
+        # 1. LAYER 1: INSTANCE SEGMENTATION POLYGON MASKS
+        if config.layer_mask and current_count > 0:
+            mask_overlay = canvas.copy()
+            has_drawn_mask = False
+
+            for i, box in enumerate(boxes):
+                t_id = int(track_ids[i]) if track_ids is not None and i < len(track_ids) else (i + 1)
+                if focus_id is not None and t_id != focus_id:
+                    continue
+
+                cow_color, border_color, _ = get_cow_color_info(t_id, i)
+
+                if masks is not None and i < len(masks) and masks[i] is not None and len(masks[i]) > 2:
+                    poly_pts = np.int32([masks[i]])
+                    cv2.fillPoly(mask_overlay, poly_pts, cow_color)
+                    cv2.polylines(canvas, poly_pts, True, border_color, 2 if focus_id == t_id else 1, cv2.LINE_AA)
+                    has_drawn_mask = True
+                elif config.mode in ["all_in_one", "pose"]:
+                    cow_kpts = kpts[i] if kpts is not None and i < len(kpts) else None
+                    body_hull = generate_cow_body_hull(box, cow_kpts, conf_kpt=config.conf_kpt)
+                    cv2.fillPoly(mask_overlay, [body_hull], cow_color)
+                    cv2.polylines(canvas, [body_hull], True, border_color, 2 if focus_id == t_id else 1, cv2.LINE_AA)
+                    has_drawn_mask = True
+
+            if has_drawn_mask:
+                alpha = 0.55 if (focus_id is not None or on_black_bg) else (0.35 if is_health_mode else 0.28)
+                cv2.addWeighted(mask_overlay, alpha, canvas, 1.0 - alpha, 0, canvas)
+
+        # 2. LAYER 2: 16-KEYPOINT ANATOMICAL SKELETON
+        if config.layer_skeleton and (config.mode in ["pose", "all_in_one"]) and kpts is not None and len(kpts) > 0:
+            for cow_idx, raw_cow_kpts in enumerate(kpts):
+                if cow_idx >= len(boxes):
+                    continue
+
+                t_id = int(track_ids[cow_idx]) if track_ids is not None and cow_idx < len(track_ids) else (cow_idx + 1)
+                if focus_id is not None and t_id != focus_id:
+                    continue
+
+                cow_kpts = constrain_keypoints_to_body(raw_cow_kpts, boxes[cow_idx])
+                eff_kpt_thresh = min(config.conf_kpt, 0.12)
+
+                # Draw 15 Anatomical Bones
+                for b_idx, (p1, p2) in enumerate(SKELETON_16):
+                    if p1 < len(cow_kpts) and p2 < len(cow_kpts):
+                        pt1_x, pt1_y, c1 = cow_kpts[p1]
+                        pt2_x, pt2_y, c2 = cow_kpts[p2]
+                        if c1 >= eff_kpt_thresh and c2 >= eff_kpt_thresh:
+                            bone_col = BONE_COLORS[b_idx] if b_idx < len(BONE_COLORS) else (0, 255, 255)
+                            if not on_black_bg:
+                                cv2.line(canvas, (int(pt1_x), int(pt1_y)), (int(pt2_x), int(pt2_y)), (0, 0, 0), 5, cv2.LINE_AA)
+                            else:
+                                cv2.line(canvas, (int(pt1_x), int(pt1_y)), (int(pt2_x), int(pt2_y)), (bone_col[0]//3, bone_col[1]//3, bone_col[2]//3), 6, cv2.LINE_AA)
+                            cv2.line(canvas, (int(pt1_x), int(pt1_y)), (int(pt2_x), int(pt2_y)), bone_col, 3, cv2.LINE_AA)
+
+                # Draw 16 Joint Dots
+                for j_idx, (kx, ky, kc) in enumerate(cow_kpts):
+                    if kc >= eff_kpt_thresh:
+                        j_color = JOINT_PALETTE[j_idx % len(JOINT_PALETTE)]
+                        cv2.circle(canvas, (int(kx), int(ky)), 6, (0, 0, 0) if not on_black_bg else (40, 40, 40), -1, cv2.LINE_AA)
+                        cv2.circle(canvas, (int(kx), int(ky)), 4, j_color, -1, cv2.LINE_AA)
+                        cv2.circle(canvas, (int(kx), int(ky)), 5, (255, 255, 255), 1, cv2.LINE_AA)
+
+        # 3. LAYER 3: TECH CORNER BRACKETS, ID TAG, AND HEALTH DIAGNOSTICS HUD
+        if (config.layer_box or config.layer_id or is_health_mode) and current_count > 0:
+            for i, (box, b_conf) in enumerate(zip(boxes, confs)):
+                t_id = int(track_ids[i]) if track_ids is not None and i < len(track_ids) else (i + 1)
+                if focus_id is not None and t_id != focus_id:
+                    continue
+
+                if config.enable_tracking:
+                    smooth_box = self.smoother.update(t_id, box)
+                else:
+                    smooth_box = box
+
+                smooth_box = np.nan_to_num(smooth_box, nan=0.0, posinf=float(w), neginf=0.0)
+                x1, y1, x2, y2 = int(smooth_box[0]), int(smooth_box[1]), int(smooth_box[2]), int(smooth_box[3])
+                x1, y1 = max(0, x1), max(0, y1)
+                x2, y2 = min(w - 1, x2), min(h - 1, y2)
+
+                cow_color, border_color, h_sum = get_cow_color_info(t_id, i)
+
+                # Box Corners
+                if config.layer_box:
+                    if config.mode == "all_in_one" and focus_id is None:
+                        c_len = min(18, int((x2 - x1) * 0.25), int((y2 - y1) * 0.25))
+                        cv2.line(canvas, (x1, y1), (x1 + c_len, y1), cow_color, 2, cv2.LINE_AA)
+                        cv2.line(canvas, (x1, y1), (x1, y1 + c_len), cow_color, 2, cv2.LINE_AA)
+                        cv2.line(canvas, (x2, y1), (x2 - c_len, y1), cow_color, 2, cv2.LINE_AA)
+                        cv2.line(canvas, (x2, y1), (x2, y1 + c_len), cow_color, 2, cv2.LINE_AA)
+                        cv2.line(canvas, (x1, y2), (x1 + c_len, y2), cow_color, 2, cv2.LINE_AA)
+                        cv2.line(canvas, (x1, y2), (x1, y2 - c_len), cow_color, 2, cv2.LINE_AA)
+                        cv2.line(canvas, (x2, y2), (x2 - c_len, y2), cow_color, 2, cv2.LINE_AA)
+                        cv2.line(canvas, (x2, y2), (x2 - c_len, y2), cow_color, 2, cv2.LINE_AA)
+                    else:
+                        # Full glowing bounding box when focused or standalone
+                        border_thick = 3 if focus_id == t_id else 2
+                        if not on_black_bg:
+                            cv2.rectangle(canvas, (x1, y1), (x2, y2), (0, 0, 0), border_thick + 2)
+                        cv2.rectangle(canvas, (x1, y1), (x2, y2), (0, 242, 254) if focus_id == t_id else cow_color, border_thick)
+
+                # Focus Target Header Banner
+                if focus_id == t_id:
+                    focus_banner = f"🎯 [TARGET FOCUS: COW #{t_id}]"
+                    fb_y = max(18, y1 - 28)
+                    cv2.rectangle(canvas, (x1, fb_y - 16), (x1 + 220, fb_y + 4), (10, 20, 30), -1)
+                    cv2.rectangle(canvas, (x1, fb_y - 16), (x1 + 220, fb_y + 4), (0, 242, 254), 1)
+                    cv2.putText(canvas, focus_banner, (x1 + 6, fb_y - 3), cv2.FONT_HERSHEY_SIMPLEX, 0.44, (0, 242, 254), 1, cv2.LINE_AA)
+
+                # ID Tag
+                tag_y1 = max(0, y1 - 22) if focus_id != t_id else max(0, y1 - 4)
+                tag_y2 = tag_y1 + 20
+                if config.layer_id:
+                    tag_text = f"Cow #{t_id} ({b_conf:.2f})" if config.enable_tracking else f"Cow ({b_conf:.2f})"
+                    (tw, th), _ = cv2.getTextSize(tag_text, cv2.FONT_HERSHEY_SIMPLEX, 0.42, 1)
+                    tag_x2 = min(w - 1, x1 + tw + 10)
+
+                    cv2.rectangle(canvas, (x1, tag_y1), (tag_x2, tag_y2), (15, 20, 30), -1)
+                    cv2.rectangle(canvas, (x1, tag_y1), (tag_x2, tag_y2), cow_color, 1)
+                    cv2.putText(canvas, tag_text, (x1 + 5, tag_y1 + 14), cv2.FONT_HERSHEY_SIMPLEX, 0.40, (255, 255, 255), 1, cv2.LINE_AA)
+
+                # Realtime Health & Disease Diagnostic HUD Badge
+                if is_health_mode and h_sum is not None:
+                    h_score = h_sum.get("health_score", 95)
+                    h_status = h_sum.get("health_status", "HEALTHY")
+                    h_behavior = h_sum.get("behavior", "Standing").split("(")[0].strip()
+                    back_angle = h_sum.get("back_arch_angle", 170.0)
+
+                    if h_status == "ALERT_LAMENESS_SEVERE":
+                        badge_bg = (20, 20, 180)  # Red
+                        badge_txt = f"🚨 QUE NANG ({back_angle:.0f}') | {h_behavior} | {h_score:.0f}pts"
+                        badge_border = (50, 50, 255)
+                    elif h_status == "WARN_LAMENESS_MILD":
+                        badge_bg = (10, 100, 180)  # Orange/Gold
+                        badge_txt = f"⚠️ LUNG CONG ({back_angle:.0f}') | {h_behavior} | {h_score:.0f}pts"
+                        badge_border = (0, 215, 255)
+                    elif h_status == "ALERT_LETHARGY_LYING":
+                        badge_bg = (120, 40, 20)  # Dark Amber
+                        badge_txt = f"🚨 NAM BAT THUONG | {h_score:.0f}pts"
+                        badge_border = (0, 165, 255)
+                    else:
+                        badge_bg = (12, 50, 25)  # Dark Green
+                        badge_txt = f"KHOE MANH | {h_behavior} | {h_score:.0f}pts"
+                        badge_border = (50, 255, 120)
+
+                    (htw, hth), _ = cv2.getTextSize(badge_txt, cv2.FONT_HERSHEY_SIMPLEX, 0.38, 1)
+                    badge_y1 = min(h - 22, y2 + 4)
+                    badge_y2 = badge_y1 + 18
+                    badge_x2 = min(w - 1, x1 + htw + 12)
+
+                    cv2.rectangle(canvas, (x1, badge_y1), (badge_x2, badge_y2), badge_bg, -1)
+                    cv2.rectangle(canvas, (x1, badge_y1), (badge_x2, badge_y2), badge_border, 1)
+                    cv2.putText(canvas, badge_txt, (x1 + 6, badge_y1 + 13), cv2.FONT_HERSHEY_SIMPLEX, 0.38, (255, 255, 255), 1, cv2.LINE_AA)
+
+        return canvas
+
+    def render(
+        self,
+        frame: np.ndarray,
+        config: LiveConfig,
+        boxes: np.ndarray,
+        confs: np.ndarray,
+        clses: np.ndarray | None = None,
+        track_ids: np.ndarray | None = None,
+        kpts: np.ndarray | None = None,
+        masks: list | None = None,
+        health_summaries: list[dict] | None = None,
+    ) -> np.ndarray:
+        """Renders video in Overlay, Split-Screen (Video + Black Screen 1:1), or Pure Black Canvas mode with Health Diagnostics."""
+        h, w = frame.shape[:2]
+        current_count = len(boxes)
+        config.current_cow_count = current_count
+
+        if track_ids is not None:
+            for tid in track_ids:
+                if tid > 0:
+                    self.all_tracked_ids.add(int(tid))
+        config.total_unique_cows = len(self.all_tracked_ids)
+
+        view_mode = getattr(config, "view_mode", "overlay")
+
+        # =========================================================================
+        # OPTION 1: CHẾ ĐỘ 1 - VẼ TRỰC TIẾP LÊN VIDEO (OVERLAY)
+        # =========================================================================
+        if view_mode == "overlay":
+            annotated = frame.copy()
+            annotated = self._render_ai_elements(annotated, config, boxes, confs, clses, track_ids, kpts, masks, health_summaries=health_summaries, on_black_bg=False)
+            self._draw_hud_banners(annotated, config, current_count, w, health_summaries=health_summaries)
+            return annotated
+
+        # =========================================================================
+        # OPTION 2: CHẾ ĐỘ 2 - SONG SONG 1:1 (TRÁI: VIDEO GỐC | PHẢI: MÀN HÌNH ĐEN AI)
+        # =========================================================================
+        elif view_mode == "split_screen":
+            # Left: Clean Raw Camera Feed
+            left_view = frame.copy()
+            cv2.rectangle(left_view, (10, 10), (220, 42), (10, 15, 25), -1)
+            cv2.rectangle(left_view, (10, 10), (220, 42), (0, 242, 254), 1)
+            cv2.putText(left_view, "📹 CAMERA GOC (RAW)", (18, 32), cv2.FONT_HERSHEY_SIMPLEX, 0.52, (0, 242, 254), 1, cv2.LINE_AA)
+
+            # Right: Black Canvas 1:1
+            black_view = np.full_like(frame, (14, 10, 8), dtype=np.uint8)  # Sleek studio dark
+            black_view = self._render_ai_elements(black_view, config, boxes, confs, clses, track_ids, kpts, masks, health_summaries=health_summaries, on_black_bg=True)
+            
+            cv2.rectangle(black_view, (10, 10), (330, 42), (10, 15, 25), -1)
+            cv2.rectangle(black_view, (10, 10), (330, 42), (50, 255, 120), 1)
+            cv2.putText(black_view, "🦴 AI HEALTH & POSE (1:1)", (18, 32), cv2.FONT_HERSHEY_SIMPLEX, 0.52, (50, 255, 120), 1, cv2.LINE_AA)
+
+            # Combine Side-by-Side horizontally (1:1 exact ratio)
+            combined = np.hstack([left_view, black_view])
+            total_w = w * 2
+
+            # Tech Divider Line in center
+            cv2.line(combined, (w, 0), (w, h), (0, 242, 254), 2, cv2.LINE_AA)
+
+            # Top HUD & Cow Counter Card on combined frame
+            self._draw_hud_banners(combined, config, current_count, total_w, health_summaries=health_summaries)
+            return combined
+
+        # =========================================================================
+        # OPTION 3: TOÀN MÀN HÌNH ĐEN 1:1 (BLACK CANVAS ONLY)
+        # =========================================================================
+        else:
+            black_canvas = np.full_like(frame, (14, 10, 8), dtype=np.uint8)
+            black_canvas = self._render_ai_elements(black_canvas, config, boxes, confs, clses, track_ids, kpts, masks, health_summaries=health_summaries, on_black_bg=True)
+            self._draw_hud_banners(black_canvas, config, current_count, w, health_summaries=health_summaries)
+            return black_canvas
+
+    def render_depth(
+        self,
+        depth_frame: np.ndarray,
+        raw_frame: np.ndarray,
+        config: LiveConfig
+    ) -> np.ndarray:
+        """Renders the depth estimation output with full HUD overlay, supporting side-by-side or fullscreen."""
+        h, w = raw_frame.shape[:2]
+        if depth_frame.shape[:2] != (h, w):
+            depth_frame = cv2.resize(depth_frame, (w, h), interpolation=cv2.INTER_LINEAR)
+
+        view_mode = getattr(config, "view_mode", "overlay")
+        if view_mode == "split_screen":
+            left_view = raw_frame.copy()
+            cv2.rectangle(left_view, (10, 10), (220, 42), (10, 15, 25), -1)
+            cv2.rectangle(left_view, (10, 10), (220, 42), (0, 242, 254), 1)
+            cv2.putText(left_view, "📹 CAMERA GOC (RAW)", (18, 32), cv2.FONT_HERSHEY_SIMPLEX, 0.52, (0, 242, 254), 1, cv2.LINE_AA)
+
+            right_view = depth_frame.copy()
+            cv2.rectangle(right_view, (10, 10), (330, 42), (10, 15, 25), -1)
+            cv2.rectangle(right_view, (10, 10), (330, 42), (0, 242, 254), 1)
+            cv2.putText(right_view, "🌊 YOLO26 DEPTH MAP (3D)", (18, 32), cv2.FONT_HERSHEY_SIMPLEX, 0.52, (0, 242, 254), 1, cv2.LINE_AA)
+
+            combined = np.hstack([left_view, right_view])
+            cv2.line(combined, (w, 0), (w, h), (0, 242, 254), 2, cv2.LINE_AA)
+            self._draw_hud_banners(combined, config, 0, w * 2)
+            return combined
+        else:
+            annotated = depth_frame.copy()
+            self._draw_hud_banners(annotated, config, 0, w)
+            return annotated
+
+    def _draw_hud_banners(self, canvas: np.ndarray, config: LiveConfig, current_count: int, width: int, health_summaries: list[dict] | None = None):
+        """Renders the top info HUD, cow counter card, and farm health status summary."""
+        view_tag = "OVERLAY" if config.view_mode == "overlay" else ("SPLIT 1:1" if config.view_mode == "split_screen" else "BLACK CANVAS")
+        mode_tag = "[4-IN-1 HYBRID]" if config.mode == "all_in_one" else ("[POSE]" if config.mode == "pose" else ("[DETECT]" if config.mode == "detect" else ("[SEGMENT]" if config.mode == "seg" else "[DEPTH 3D]")))
+        m_name_clean = config.model_name.replace("🌟", "").replace("🦴", "").replace("🎯", "").replace("🔮", "").replace("🌊", "").replace("👑", "").split("(")[0].strip()
+        filter_status = "ON" if config.enable_anti_duplicate else "OFF"
+        
+        focus_id = getattr(config, "focused_cow_id", None)
+        focus_tag = f" | 🎯 FOCUS COW #{focus_id}" if focus_id is not None else ""
+        top_banner = f"VIEW: {view_tag} | {mode_tag} | {m_name_clean} | FPS: {config.current_fps:.1f} | NMS: {filter_status}{focus_tag}"
+        b_len = len(top_banner) * 9 + 18
+        
+        # Center or right aligned banner
+        b_x = max(240, (width - b_len) // 2)
+        cv2.rectangle(canvas, (b_x, 10), (b_x + b_len, 40), (10, 15, 25) if focus_id is None else (25, 20, 10), -1)
+        cv2.rectangle(canvas, (b_x, 10), (b_x + b_len, 40), (0, 242, 254) if focus_id is None else (0, 215, 255), 1 if focus_id is None else 2)
+        cv2.putText(canvas, top_banner, (b_x + 8, 30), cv2.FONT_HERSHEY_SIMPLEX, 0.44, (0, 255, 255) if focus_id is None else (0, 242, 254), 1, cv2.LINE_AA)
+
+        # Cow Counter Card (Top-Right)
+        c_card_w = 260
+        c_card_h = 88 if health_summaries else 72
+        c_card_x1 = max(10, width - c_card_w - 12)
+        c_card_y1 = 10
+
+        cv2.rectangle(canvas, (c_card_x1, c_card_y1), (c_card_x1 + c_card_w, c_card_y1 + c_card_h), (12, 18, 30), -1)
+        cv2.rectangle(canvas, (c_card_x1, c_card_y1), (c_card_x1 + c_card_w, c_card_y1 + c_card_h), (50, 255, 120), 2)
+
+        cv2.putText(canvas, "COW MONITORING AI", (c_card_x1 + 10, c_card_y1 + 20), cv2.FONT_HERSHEY_SIMPLEX, 0.44, (0, 242, 254), 1, cv2.LINE_AA)
+        cv2.putText(canvas, f"In Frame: {current_count} cows", (c_card_x1 + 10, c_card_y1 + 43), cv2.FONT_HERSHEY_SIMPLEX, 0.54, (50, 255, 120), 2, cv2.LINE_AA)
+        cv2.putText(canvas, f"Total Counted: {max(current_count, config.total_unique_cows)}", (c_card_x1 + 10, c_card_y1 + 62), cv2.FONT_HERSHEY_SIMPLEX, 0.44, (255, 220, 0), 1, cv2.LINE_AA)
+
+        if health_summaries:
+            healthy_c = sum(1 for h in health_summaries if h.get("health_status") == "HEALTHY")
+            warn_c = sum(1 for h in health_summaries if "WARN" in h.get("health_status", ""))
+            alert_c = sum(1 for h in health_summaries if "ALERT" in h.get("health_status", ""))
+            h_stat_str = f"Health: {healthy_c} Normal | {warn_c} Warn | {alert_c} Alert"
+            cv2.putText(canvas, h_stat_str, (c_card_x1 + 10, c_card_y1 + 80), cv2.FONT_HERSHEY_SIMPLEX, 0.38, (0, 242, 254) if alert_c == 0 else (50, 50, 255), 1, cv2.LINE_AA)
+

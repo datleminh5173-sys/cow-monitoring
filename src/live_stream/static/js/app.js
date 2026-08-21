@@ -1,0 +1,2336 @@
+/**
+ * Cow Monitoring AI - Reactive Frontend Controller & Stream Watchdog
+ */
+
+let state = {
+    mode: 'all_in_one',
+    conf: 0.15,
+    conf_kpt: 0.15,
+    iou_filter: 0.60,
+    imgsz: 640,
+    model_name: '',
+    model_path: '',
+    presets: {},
+    videos: [],
+    current_video: '',
+    layer_mask: true,
+    layer_skeleton: true,
+    layer_box: true,
+    layer_id: true,
+    layer_health: true,
+    anti_duplicate: true,
+    health_data: []
+};
+
+// 1. Live Stream Connection & Error Recovery
+let isReconnecting = false;
+
+function setupLiveFeedWatchdog() {
+    const liveFeedEl = document.getElementById('liveFeed');
+    if (!liveFeedEl) return;
+
+    liveFeedEl.onerror = () => {
+        if (isReconnecting) return;
+        isReconnecting = true;
+        console.warn('Live stream connection interrupted, reconnecting in 1s...');
+        setTimeout(() => {
+            liveFeedEl.src = '/video_feed?t=' + Date.now();
+            isReconnecting = false;
+        }, 1000);
+    };
+
+    liveFeedEl.onload = () => {
+        isReconnecting = false;
+    };
+}
+
+// 1.1 Sidebar Tab Controller
+function switchSidebarTab(tabName) {
+    const tabs = [
+        { id: 'controls', navId: 'tabNavControls', panelId: 'panelControls' },
+        { id: 'models', navId: 'tabNavModels', panelId: 'panelModels' },
+        { id: 'health', navId: 'tabNavHealth', panelId: 'panelHealth' },
+        { id: 'media', navId: 'tabNavMedia', panelId: 'panelMedia' },
+        { id: 'export', navId: 'tabNavExport', panelId: 'panelExport' }
+    ];
+
+    tabs.forEach(t => {
+        const navEl = document.getElementById(t.navId);
+        const panelEl = document.getElementById(t.panelId);
+        if (t.id === tabName) {
+            if (navEl) navEl.classList.add('active');
+            if (panelEl) panelEl.classList.add('active');
+        } else {
+            if (navEl) navEl.classList.remove('active');
+            if (panelEl) panelEl.classList.remove('active');
+        }
+    });
+
+    try {
+        localStorage.setItem('active_sidebar_tab', tabName);
+    } catch (e) {}
+}
+
+function initSidebarTab() {
+    let saved = 'controls';
+    try {
+        saved = localStorage.getItem('active_sidebar_tab') || 'controls';
+    } catch (e) {}
+    switchSidebarTab(saved);
+}
+
+if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', () => {
+        setupLiveFeedWatchdog();
+        initSidebarTab();
+    });
+} else {
+    setupLiveFeedWatchdog();
+    initSidebarTab();
+}
+
+// 2. State Synchronization
+async function fetchState() {
+    try {
+        const res = await fetch('/api/state');
+        const data = await res.json();
+        
+        state = { ...state, ...data };
+        updateUI();
+    } catch (err) {
+        console.error('Failed to sync state:', err);
+    }
+}
+
+function updateUI() {
+    // Stats
+    document.getElementById('statCurrCows').innerText = `${state.current_cow_count || 0} con`;
+    document.getElementById('statTotalCows').innerText = `${state.total_unique_cows || 0} con`;
+    document.getElementById('fpsBadge').innerText = `${(state.current_fps || 0).toFixed(1)} FPS`;
+    
+    // Sliders
+    document.getElementById('sliderConf').value = state.conf;
+    document.getElementById('confVal').innerText = state.conf.toFixed(2);
+    document.getElementById('sliderConfKpt').value = state.conf_kpt;
+    document.getElementById('confKptVal').innerText = state.conf_kpt.toFixed(2);
+    document.getElementById('sliderIoU').value = state.iou_filter_thresh || state.iou_filter || 0.60;
+    document.getElementById('iouVal').innerText = (state.iou_filter_thresh || state.iou_filter || 0.60).toFixed(2);
+    
+    // Mode UI
+    updateModeTabs();
+    updateViewModeUI();
+    
+    // Imgsz buttons
+    document.querySelectorAll('.btn-opt:not(.btn-flt)').forEach(btn => btn.classList.remove('active'));
+    const activeImgBtn = document.getElementById(`btnImg${state.imgsz}`);
+    if (activeImgBtn) activeImgBtn.classList.add('active');
+
+    // Image Enhancement Filter buttons
+    document.querySelectorAll('.btn-flt').forEach(btn => btn.classList.remove('active'));
+    const currentFlt = state.image_filter || 'normal';
+    const activeFltBtn = document.getElementById(`btnFilter_${currentFlt}`);
+    if (activeFltBtn) activeFltBtn.classList.add('active');
+
+    // Sync FPS Selector
+    const fpsSel = document.getElementById('fpsSelect');
+    if (fpsSel && state.target_fps) {
+        fpsSel.value = String(state.target_fps);
+    }
+
+    // Layers
+    updateToggleChips();
+
+    // Health & Diagnostics Analytics
+    renderHealthAnalytics();
+
+    // Models & Videos list
+    renderModelList();
+    renderVideoList();
+    
+    // Update Export Panel Current Video Name
+    const expVidNameEl = document.getElementById('exportCurrentVideoName');
+    if (expVidNameEl && state.current_video_path) {
+        const vName = state.current_video_path.split(/[\\/]/).pop();
+        expVidNameEl.innerText = vName;
+    }
+
+    if (state.mode === 'all_in_one') {
+        const dName = state.detect_model_name || 'Detect';
+        const pName = state.pose_model_name || 'Pose';
+        const sName = state.seg_model_name || 'Seg';
+        const dpName = state.depth_model_name || 'Depth';
+        document.getElementById('activeModelLabel').innerText = `4-in-1: ${dName} + ${pName} + ${sName} + ${dpName}`;
+    } else if (state.model_name) {
+        document.getElementById('activeModelLabel').innerText = `Mô hình: ${state.model_name}`;
+    }
+}
+
+function updateViewModeUI() {
+    const vMode = state.view_mode || 'overlay';
+    
+    const btnOverlay = document.getElementById('btnViewOverlay');
+    const btnSplit = document.getElementById('btnViewSplit');
+    const btnBlack = document.getElementById('btnViewBlack');
+    const badge = document.getElementById('viewModeBadge');
+    const btnSplitNavText = document.getElementById('btnSplitViewText');
+
+    if (btnOverlay) btnOverlay.classList.remove('active', 'active-split');
+    if (btnSplit) btnSplit.classList.remove('active', 'active-split');
+    if (btnBlack) btnBlack.classList.remove('active', 'active-split');
+
+    if (vMode === 'overlay') {
+        if (btnOverlay) btnOverlay.classList.add('active');
+        if (badge) badge.innerText = '📺 Chế Độ 1 (Vẽ Trên Video)';
+        if (btnSplitNavText) btnSplitNavText.innerText = 'Chế Độ 2: Song Song 1:1';
+    } else if (vMode === 'split_screen') {
+        if (btnSplit) btnSplit.classList.add('active-split');
+        if (badge) badge.innerText = '✨ Chế Độ 2 (Song Song 1:1)';
+        if (btnSplitNavText) btnSplitNavText.innerText = 'Chế Độ 1: Vẽ Lên Video';
+    } else if (vMode === 'black_canvas') {
+        if (btnBlack) btnBlack.classList.add('active');
+        if (badge) badge.innerText = '🌌 Màn Hình Đen Studio';
+        if (btnSplitNavText) btnSplitNavText.innerText = 'Chế Độ 2: Song Song 1:1';
+    }
+}
+
+async function setViewMode(vMode) {
+    state.view_mode = vMode;
+    updateViewModeUI();
+    const notice = document.getElementById('viewModeNotice');
+    const modeNames = {
+        overlay: '📺 Chế độ 1: Vẽ trực tiếp lên Video',
+        split_screen: '✨ Chế độ 2: Song song 1:1 (Video Gốc & AI Studio)',
+        black_canvas: '🌌 Chế độ 3: Màn hình đen Studio (Chuyên sâu)'
+    };
+    try {
+        await fetch('/api/settings', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ view_mode: vMode })
+        });
+        if (notice) notice.innerText = `👁️ Đã chuyển sang: ${modeNames[vMode] || vMode}`;
+        await fetchState();
+    } catch (err) {
+        console.error('Failed to update view mode:', err);
+    }
+}
+
+function toggleSplitViewMode() {
+    const current = state.view_mode || 'overlay';
+    const nextMode = current === 'split_screen' ? 'overlay' : 'split_screen';
+    setViewMode(nextMode);
+}
+
+function updateModeTabs() {
+    document.querySelectorAll('.mode-tab').forEach(t => t.className = 'mode-tab');
+    const badge = document.getElementById('headerModeBadge');
+    
+    if (state.mode === 'all_in_one') {
+        document.getElementById('tabAll').className = 'mode-tab active-all';
+        badge.innerText = '🌟 4-IN-1 HYBRID FUSION (DETECT + POSE + SEG + DEPTH)';
+        badge.style.color = 'var(--accent-gold)';
+        badge.style.borderColor = 'rgba(245, 158, 11, 0.4)';
+    } else if (state.mode === 'pose') {
+        document.getElementById('tabPose').className = 'mode-tab active-pose';
+        badge.innerText = '🦴 POSE ZERO-LAG (16 KHỚP)';
+        badge.style.color = 'var(--accent-cyan)';
+        badge.style.borderColor = 'rgba(0, 242, 254, 0.4)';
+    } else if (state.mode === 'detect') {
+        document.getElementById('tabDetect').className = 'mode-tab active-detect';
+        badge.innerText = '🎯 DETECT HIGH RECALL (HỘP BÒ)';
+        badge.style.color = 'var(--accent-orange)';
+        badge.style.borderColor = 'rgba(249, 115, 22, 0.4)';
+    } else if (state.mode === 'seg') {
+        if (document.getElementById('tabSeg')) document.getElementById('tabSeg').className = 'mode-tab active-seg';
+        badge.innerText = '🔮 SEGMENTATION (MẶT NẠ THẬT)';
+        badge.style.color = 'var(--accent-purple)';
+        badge.style.borderColor = 'rgba(168, 85, 247, 0.4)';
+    } else if (state.mode === 'depth') {
+        if (document.getElementById('tabDepth')) document.getElementById('tabDepth').className = 'mode-tab active-depth';
+        badge.innerText = '🌊 DEPTH 3D RELIEF (ĐỘ SÂU)';
+        badge.style.color = 'var(--accent-blue)';
+        badge.style.borderColor = 'rgba(56, 189, 248, 0.4)';
+    }
+}
+
+function updateToggleChips() {
+    const setChip = (chipId, statusId, active) => {
+        const chipEl = document.getElementById(chipId);
+        const statusEl = document.getElementById(statusId);
+        if (!chipEl) return;
+        if (active) {
+            chipEl.classList.add('active');
+            if (statusEl) statusEl.innerText = 'ON';
+        } else {
+            chipEl.classList.remove('active');
+            if (statusEl) statusEl.innerText = 'OFF';
+        }
+    };
+    setChip('chipMask', 'statusMask', !!state.layer_mask);
+    setChip('chipSkeleton', 'statusSkeleton', !!state.layer_skeleton);
+    setChip('chipBox', 'statusBox', !!state.layer_box);
+    setChip('chipId', 'statusId', !!state.layer_id);
+    setChip('chipHealth', 'statusHealth', !!state.layer_health);
+    setChip('chipDepth', 'statusDepth', !!state.layer_depth);
+}
+
+async function toggleFocusCow(trackId) {
+    const targetId = Number(trackId);
+    if (state.focused_cow_id === targetId) {
+        state.focused_cow_id = null;
+    } else {
+        state.focused_cow_id = targetId;
+    }
+    
+    renderHealthAnalytics();
+    try {
+        await fetch('/api/settings', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+                focused_cow_id: state.focused_cow_id !== null ? state.focused_cow_id : 0,
+                clear_focus: state.focused_cow_id === null
+            })
+        });
+        await fetchState();
+    } catch (err) {
+        console.error('Failed to toggle cow focus:', err);
+    }
+}
+
+function clearCowFocus() {
+    if (state.focused_cow_id !== null) {
+        toggleFocusCow(state.focused_cow_id);
+    }
+}
+
+let healthCategoryFilter = 'all'; // 'all', 'healthy', 'warn', 'alert'
+
+function filterHealthCategory(category) {
+    if (healthCategoryFilter === category) {
+        healthCategoryFilter = 'all';
+    } else {
+        healthCategoryFilter = category;
+    }
+    renderHealthAnalytics();
+}
+
+function renderHealthAnalytics() {
+    const healthData = state.health_data || [];
+    const container = document.getElementById('cowHealthListContainer');
+    const healthyEl = document.getElementById('statHealthyCount');
+    const warnEl = document.getElementById('statWarnCount');
+    const alertEl = document.getElementById('statAlertCount');
+    const activeBadge = document.getElementById('activeCowsCountBadge');
+
+    const total = healthData.length;
+    let healthyCount = 0;
+    let warnCount = 0;
+    let alertCount = 0;
+
+    healthData.forEach(cow => {
+        if (cow.health_status === 'HEALTHY') healthyCount++;
+        else if (cow.health_status && cow.health_status.includes('WARN')) warnCount++;
+        else if (cow.health_status && cow.health_status.includes('ALERT')) alertCount++;
+        else healthyCount++;
+    });
+
+    if (healthyEl) healthyEl.innerText = healthyCount;
+    if (warnEl) warnEl.innerText = warnCount;
+    if (alertEl) alertEl.innerText = alertCount;
+
+    // Update active styling on filter buttons
+    const btnHealthy = document.getElementById('btnFilterHealthy');
+    const btnWarn = document.getElementById('btnFilterWarn');
+    const btnAlert = document.getElementById('btnFilterAlert');
+
+    if (btnHealthy) {
+        btnHealthy.classList.toggle('active', healthCategoryFilter === 'healthy');
+        const sub = btnHealthy.querySelector('.health-btn-sub');
+        if (sub) sub.innerText = healthCategoryFilter === 'healthy' ? '✓ ĐANG LỌC' : '🟢 Lọc xem';
+    }
+    if (btnWarn) {
+        btnWarn.classList.toggle('active', healthCategoryFilter === 'warn');
+        const sub = btnWarn.querySelector('.health-btn-sub');
+        if (sub) sub.innerText = healthCategoryFilter === 'warn' ? '✓ ĐANG LỌC' : '⚠️ Lọc xem';
+    }
+    if (btnAlert) {
+        btnAlert.classList.toggle('active', healthCategoryFilter === 'alert');
+        const sub = btnAlert.querySelector('.health-btn-sub');
+        if (sub) sub.innerText = healthCategoryFilter === 'alert' ? '✓ ĐANG LỌC' : '🚨 Lọc xem';
+    }
+
+    // Filter displayed cows
+    let displayedCows = healthData;
+    if (healthCategoryFilter === 'healthy') {
+        displayedCows = healthData.filter(c => c.health_status === 'HEALTHY' || (!c.health_status?.includes('WARN') && !c.health_status?.includes('ALERT')));
+    } else if (healthCategoryFilter === 'warn') {
+        displayedCows = healthData.filter(c => c.health_status && c.health_status.includes('WARN'));
+    } else if (healthCategoryFilter === 'alert') {
+        displayedCows = healthData.filter(c => c.health_status && c.health_status.includes('ALERT'));
+    }
+
+    if (activeBadge) {
+        if (healthCategoryFilter !== 'all') {
+            const catName = healthCategoryFilter === 'healthy' ? 'Khỏe mạnh' : (healthCategoryFilter === 'warn' ? 'Nguy cơ' : 'Bệnh / Què');
+            activeBadge.innerHTML = `Đang lọc: <strong style="color:#fff">${displayedCows.length}/${total}</strong> con (${catName}) <span onclick="filterHealthCategory('all')" style="cursor:pointer; text-decoration:underline; margin-left:4px; color:var(--accent-cyan)">[Xem hết]</span>`;
+        } else {
+            activeBadge.innerText = `${total} con trong khung hình`;
+        }
+    }
+
+    if (!container) return;
+
+    if (total === 0) {
+        container.innerHTML = `
+            <div style="text-align:center; color:var(--text-sub); font-size:0.8rem; padding:25px 0;">
+                ⏳ Chưa phát hiện bò trong khung hình hoặc đang nạp video...
+            </div>
+        `;
+        return;
+    }
+
+    if (displayedCows.length === 0) {
+        container.innerHTML = `
+            <div style="text-align:center; color:var(--text-sub); font-size:0.8rem; padding:25px 0;">
+                🔍 Không có con bò nào thuộc nhóm này trong khung hình hiện tại.
+                <div style="margin-top:6px">
+                    <button onclick="filterHealthCategory('all')" style="background:rgba(255,255,255,0.1); border:1px solid rgba(255,255,255,0.2); color:#fff; font-size:0.75rem; padding:4px 10px; border-radius:4px; cursor:pointer">
+                        Hiện Tất Cả Bò
+                    </button>
+                </div>
+            </div>
+        `;
+        return;
+    }
+
+    const focusedId = state.focused_cow_id;
+
+    let focusHeaderHtml = '';
+    if (focusedId) {
+        focusHeaderHtml = `
+            <div style="display:flex; justify-content:space-between; align-items:center; background:rgba(0,242,254,0.12); border:1px solid var(--accent-cyan); border-radius:6px; padding:6px 10px; margin-bottom:8px;">
+                <span style="font-size:0.75rem; font-weight:700; color:var(--accent-cyan); display:flex; align-items:center; gap:6px">
+                    🎯 Đang soi riêng: <strong>Bò #${focusedId}</strong>
+                </span>
+                <button onclick="clearCowFocus()" style="background:rgba(255,255,255,0.15); border:none; color:#fff; font-size:0.7rem; font-weight:700; padding:3px 8px; border-radius:4px; cursor:pointer">
+                    ✖ Hiện Tất Cả
+                </button>
+            </div>
+        `;
+    }
+
+    const cardsHtml = displayedCows.map(cow => {
+        const isFocused = focusedId === cow.track_id;
+        const isOtherDimmed = focusedId !== null && !isFocused;
+
+        const isAlert = cow.health_status && cow.health_status.includes('ALERT');
+        const isWarn = cow.health_status && cow.health_status.includes('WARN');
+        let cardBorder = isAlert ? '#ff4466' : (isWarn ? '#ffd000' : 'rgba(50, 255, 120, 0.3)');
+        let cardBg = isAlert ? 'rgba(255, 68, 102, 0.09)' : (isWarn ? 'rgba(255, 208, 0, 0.08)' : 'rgba(15, 25, 35, 0.55)');
+        const scoreColor = isAlert ? '#ff4466' : (isWarn ? '#ffd000' : 'var(--accent-green)');
+
+        if (isFocused) {
+            cardBorder = 'var(--accent-cyan)';
+            cardBg = 'rgba(0, 242, 254, 0.18)';
+        }
+
+        const opacityStyle = isOtherDimmed ? 'opacity: 0.40; filter: grayscale(35%);' : 'opacity: 1;';
+        const transformStyle = isFocused ? 'box-shadow: 0 0 16px rgba(0,242,254,0.45); transform: scale(1.02);' : '';
+
+        return `
+            <div class="cow-health-card ${isFocused ? 'focused-cow-card' : ''}" 
+                 onclick="toggleFocusCow(${cow.track_id})"
+                 title="${isFocused ? 'Nhấn để hủy soi - Hiện lại tất cả bò' : 'Nhấn để soi riêng con bò này (ẩn các con khác)'}"
+                 style="border:1.5px solid ${cardBorder}; background:${cardBg}; border-radius:8px; padding:10px; transition:all 0.2s ease; cursor:pointer; margin-bottom:8px; ${opacityStyle} ${transformStyle}">
+                
+                <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px">
+                    <div style="font-weight:700; font-size:0.85rem; color:#fff; display:flex; align-items:center; gap:6px">
+                        <span>🐄 Bò #${cow.track_id}</span>
+                        <span style="font-size:0.7rem; font-weight:600; padding:2px 6px; border-radius:4px; background:rgba(0,242,254,0.15); color:var(--accent-cyan)">
+                            ${cow.behavior || 'Đứng'}
+                        </span>
+                        ${isFocused ? '<span style="font-size:0.65rem; background:var(--accent-cyan); color:#000; font-weight:800; padding:1px 5px; border-radius:3px">🎯 ĐANG SOI</span>' : ''}
+                    </div>
+                    <div style="font-size:0.95rem; font-weight:800; color:${scoreColor}">
+                        ${cow.health_score || 95}<span style="font-size:0.65rem; color:var(--text-sub)">/100</span>
+                    </div>
+                </div>
+
+                <div style="font-size:0.75rem; margin-bottom:4px; font-weight:600; color:${scoreColor}">
+                    ${cow.health_label || '🟢 Khỏe mạnh'}
+                </div>
+
+                <div style="display:grid; grid-template-columns:1fr 1fr; gap:4px; font-size:0.68rem; color:var(--text-sub); margin-bottom:6px; background:rgba(0,0,0,0.25); padding:6px; border-radius:4px">
+                    <div>📐 Sống lưng: <strong style="color:#fff">${cow.back_arch_angle || 172}°</strong></div>
+                    <div>⚖️ Lệch bước: <strong style="color:#fff">${cow.step_asymmetry || 0.05}</strong></div>
+                </div>
+
+                <div style="font-size:0.68rem; color:var(--text-muted); line-height:1.3">
+                    💡 Khuyến nghị: <span style="color:#fff">${cow.recommendation || 'Bình thường'}</span>
+                </div>
+            </div>
+        `;
+    }).join('');
+
+    container.innerHTML = focusHeaderHtml + cardsHtml;
+}
+
+let modelFilterCategory = 'all';
+let modelSearchQuery = '';
+
+function setModelCategoryFilter(category) {
+    modelFilterCategory = category;
+    renderModelList();
+}
+
+function filterModelSearch(query) {
+    modelSearchQuery = query.toLowerCase().trim();
+    renderModelList();
+}
+
+// 3. Model & Video Rendering
+function renderModelList() {
+    const container = document.getElementById('modelListContainer');
+    if (!container || !state.presets) return;
+
+    const poseList = (state.presets['pose'] || []).filter(m => !modelSearchQuery || m.name.toLowerCase().includes(modelSearchQuery));
+    const detectList = (state.presets['detect'] || []).filter(m => !modelSearchQuery || m.name.toLowerCase().includes(modelSearchQuery));
+    const segList = (state.presets['seg'] || []).filter(m => !modelSearchQuery || m.name.toLowerCase().includes(modelSearchQuery));
+    const depthList = (state.presets['depth'] || []).filter(m => !modelSearchQuery || m.name.toLowerCase().includes(modelSearchQuery));
+
+    const showAll = modelFilterCategory === 'all';
+    const showPose = showAll || modelFilterCategory === 'pose';
+    const showDetect = showAll || modelFilterCategory === 'detect';
+    const showSeg = showAll || modelFilterCategory === 'seg';
+    const showDepth = showAll || modelFilterCategory === 'depth';
+
+    container.innerHTML = `
+        <!-- BỘ LỌC DANH MỤC & TÌM KIẾM NHANH -->
+        <div style="margin-bottom:12px; position:sticky; top:0; background:#0e1726; z-index:10; padding:4px 0 10px; border-bottom:1px solid rgba(255,255,255,0.08)">
+            <input type="text" placeholder="🔍 Tìm kiếm model (nhập depth, seg, pose, v8.5...)" 
+                   value="${modelSearchQuery}" oninput="filterModelSearch(this.value)"
+                   style="width:100%; padding:7px 10px; font-size:0.75rem; background:rgba(0,0,0,0.4); border:1px solid rgba(255,255,255,0.15); border-radius:6px; color:#fff; margin-bottom:8px; outline:none;">
+            
+            <div style="display:flex; gap:4px; flex-wrap:wrap">
+                <button class="btn-opt ${modelFilterCategory === 'all' ? 'active' : ''}" style="padding:4px 8px; font-size:0.68rem" onclick="setModelCategoryFilter('all')">🌐 Tất Cả</button>
+                <button class="btn-opt ${modelFilterCategory === 'depth' ? 'active' : ''}" style="padding:4px 8px; font-size:0.68rem; ${modelFilterCategory === 'depth' ? 'background:rgba(56,189,248,0.25); color:#38bdf8; border-color:#38bdf8' : ''}" onclick="setModelCategoryFilter('depth')">🌊 Depth 3D (${(state.presets['depth']||[]).length})</button>
+                <button class="btn-opt ${modelFilterCategory === 'seg' ? 'active' : ''}" style="padding:4px 8px; font-size:0.68rem; ${modelFilterCategory === 'seg' ? 'background:rgba(168,85,247,0.25); color:#c084fc; border-color:#a855f7' : ''}" onclick="setModelCategoryFilter('seg')">🔮 Seg (${(state.presets['seg']||[]).length})</button>
+                <button class="btn-opt ${modelFilterCategory === 'pose' ? 'active' : ''}" style="padding:4px 8px; font-size:0.68rem; ${modelFilterCategory === 'pose' ? 'background:rgba(0,242,254,0.25); color:#00f2fe; border-color:#00f2fe' : ''}" onclick="setModelCategoryFilter('pose')">🦴 Pose</button>
+                <button class="btn-opt ${modelFilterCategory === 'detect' ? 'active' : ''}" style="padding:4px 8px; font-size:0.68rem; ${modelFilterCategory === 'detect' ? 'background:rgba(249,115,22,0.25); color:#fb923c; border-color:#f97316' : ''}" onclick="setModelCategoryFilter('detect')">🎯 Detect</button>
+            </div>
+        </div>
+
+        ${showDepth ? `
+        <!-- 4. MÔ HÌNH DEPTH ESTIMATION (ĐỘ SÂU 3D) -->
+        <div style="margin-bottom:18px; padding-bottom:14px; border-bottom:1px solid rgba(255,255,255,0.08)">
+            <div style="font-size:0.78rem; font-weight:800; color:#38bdf8; margin-bottom:8px; display:flex; justify-content:space-between; align-items:center">
+                <span>🌊 MÔ HÌNH DEPTH ESTIMATION (BẢN ĐỒ ĐỘ SÂU 3D)</span>
+                <span style="font-size:0.65rem; color:#38bdf8; background:rgba(56,189,248,0.1); padding:2px 6px; border-radius:4px">YOLO26-Depth</span>
+            </div>
+            ${depthList.length === 0 ? '<div style="color:var(--text-muted); font-size:0.68rem; padding:4px">Không tìm thấy model phù hợp</div>' : ''}
+            ${depthList.map(m => {
+                const isActive = (state.depth_model_path && state.depth_model_path.includes(m.path)) || (state.depth_model_name && state.depth_model_name.includes(m.name));
+                return `
+                    <div class="card-item ${isActive ? 'active' : ''}" style="${isActive ? 'border-color:#38bdf8; background:rgba(56, 189, 248, 0.15); box-shadow:0 0 12px rgba(56,189,248,0.25)' : ''}" onclick="selectModel('${m.id}', '${m.path.replace(/\\/g, '\\\\')}', ${m.default_imgsz || 640}, 'depth')">
+                        <div>
+                            <div style="font-weight:700; color:${isActive ? '#38bdf8' : '#fff'}">${m.name}</div>
+                            <div style="color:var(--text-muted); font-size:0.65rem">${m.exists ? `✅ Sẵn sàng (${m.size_mb} MB)` : '⚡ Sẵn sàng'}</div>
+                        </div>
+                        <span class="tag" style="${isActive ? 'background:#38bdf8; color:#000; font-weight:800' : ''}">${m.tag}</span>
+                    </div>
+                `;
+            }).join('')}
+        </div>
+        ` : ''}
+
+        ${showSeg ? `
+        <!-- 3. MÔ HÌNH SEGMENTATION (MẶT NẠ) -->
+        <div style="margin-bottom:18px; padding-bottom:14px; border-bottom:1px solid rgba(255,255,255,0.08)">
+            <div style="font-size:0.78rem; font-weight:800; color:var(--accent-purple); margin-bottom:8px; display:flex; justify-content:space-between; align-items:center">
+                <span>🔮 MÔ HÌNH SEGMENTATION (MẶT NẠ BÒ)</span>
+                <span style="font-size:0.65rem; color:#c084fc; background:rgba(168,85,247,0.1); padding:2px 6px; border-radius:4px">Polygon Mask</span>
+            </div>
+            ${segList.length === 0 ? '<div style="color:var(--text-muted); font-size:0.68rem; padding:4px">Không tìm thấy model phù hợp</div>' : ''}
+            ${segList.map(m => {
+                const isActive = (state.seg_model_path && state.seg_model_path.includes(m.path)) || (state.seg_model_name && state.seg_model_name.includes(m.name));
+                return `
+                    <div class="card-item ${isActive ? 'active' : ''}" style="${isActive ? 'border-color:var(--accent-purple); background:rgba(168, 85, 247, 0.15); box-shadow:0 0 12px rgba(168,85,247,0.25)' : ''}" onclick="selectModel('${m.id}', '${m.path.replace(/\\/g, '\\\\')}', ${m.default_imgsz || 640}, 'seg')">
+                        <div>
+                            <div style="font-weight:700; color:${isActive ? '#c084fc' : '#fff'}">${m.name}</div>
+                            <div style="color:var(--text-muted); font-size:0.65rem">${m.exists ? `✅ Sẵn sàng (${m.size_mb} MB)` : '⚡ Sẵn sàng'}</div>
+                        </div>
+                        <span class="tag" style="${isActive ? 'background:var(--accent-purple); color:#000; font-weight:800' : ''}">${m.tag}</span>
+                    </div>
+                `;
+            }).join('')}
+        </div>
+        ` : ''}
+
+        ${showPose ? `
+        <!-- 1. BẢNG CHỌN MODEL POSE (Ở TRÊN) -->
+        <div style="margin-bottom:18px; padding-bottom:14px; border-bottom:1px solid rgba(255,255,255,0.08)">
+            <div style="font-size:0.78rem; font-weight:800; color:var(--accent-cyan); margin-bottom:8px; display:flex; justify-content:space-between; align-items:center">
+                <span>🦴 MÔ HÌNH POSE (VẼ 16 KHỚP XƯƠNG)</span>
+                <span style="font-size:0.65rem; color:#38bdf8; background:rgba(56,189,248,0.1); padding:2px 6px; border-radius:4px">16 Khớp Giải Phẫu</span>
+            </div>
+            ${poseList.length === 0 ? '<div style="color:var(--text-muted); font-size:0.68rem; padding:4px">Không tìm thấy model phù hợp</div>' : ''}
+            ${poseList.map(m => {
+                const isActive = (state.pose_model_path && state.pose_model_path.includes(m.path)) || (state.pose_model_name && state.pose_model_name.includes(m.name));
+                return `
+                    <div class="card-item ${isActive ? 'active' : ''}" style="${isActive ? 'border-color:var(--accent-cyan); background:rgba(0, 242, 254, 0.12); box-shadow:0 0 12px rgba(0,242,254,0.2)' : ''}" onclick="selectModel('${m.id}', '${m.path.replace(/\\/g, '\\\\')}', ${m.default_imgsz || 640}, 'pose')">
+                        <div>
+                            <div style="font-weight:700; color:${isActive ? '#00f2fe' : '#fff'}">${m.name}</div>
+                            <div style="color:var(--text-muted); font-size:0.65rem">${m.exists ? `✅ Sẵn sàng (${m.size_mb} MB)` : '❌ Chưa có file'}</div>
+                        </div>
+                        <span class="tag" style="${isActive ? 'background:var(--accent-cyan); color:#000; font-weight:800' : ''}">${m.tag}</span>
+                    </div>
+                `;
+            }).join('')}
+        </div>
+        ` : ''}
+
+        ${showDetect ? `
+        <!-- 2. BẢNG CHỌN MODEL DETECT (Ở DƯỚI) -->
+        <div style="margin-bottom:14px">
+            <div style="font-size:0.78rem; font-weight:800; color:var(--accent-orange); margin-bottom:8px; display:flex; justify-content:space-between; align-items:center">
+                <span>🎯 MÔ HÌNH DETECT (TÌM & ĐỊNH DANH BÒ)</span>
+                <span style="font-size:0.65rem; color:#f97316; background:rgba(249,115,22,0.1); padding:2px 6px; border-radius:4px">High-Recall Tìm Bò</span>
+            </div>
+            ${detectList.length === 0 ? '<div style="color:var(--text-muted); font-size:0.68rem; padding:4px">Không tìm thấy model phù hợp</div>' : ''}
+            ${detectList.map(m => {
+                const isActive = (state.detect_model_path && state.detect_model_path.includes(m.path)) || (state.detect_model_name && state.detect_model_name.includes(m.name));
+                return `
+                    <div class="card-item ${isActive ? 'active' : ''}" style="${isActive ? 'border-color:var(--accent-orange); background:rgba(249, 115, 22, 0.12); box-shadow:0 0 12px rgba(249,115,22,0.2)' : ''}" onclick="selectModel('${m.id}', '${m.path.replace(/\\/g, '\\\\')}', ${m.default_imgsz || 640}, 'detect')">
+                        <div>
+                            <div style="font-weight:700; color:${isActive ? '#fb923c' : '#fff'}">${m.name}</div>
+                            <div style="color:var(--text-muted); font-size:0.65rem">${m.exists ? `✅ Sẵn sàng (${m.size_mb} MB)` : '❌ Chưa có file'}</div>
+                        </div>
+                        <span class="tag" style="${isActive ? 'background:var(--accent-orange); color:#000; font-weight:800' : ''}">${m.tag}</span>
+                    </div>
+                `;
+            }).join('')}
+        </div>
+        ` : ''}
+    `;
+}
+
+function renderVideoList() {
+    const container = document.getElementById('videoListContainer');
+    if (!container || !state.videos) return;
+
+    container.innerHTML = state.videos.map(v => {
+        const isActive = state.current_video_path && state.current_video_path.includes(v.name);
+        return `
+            <div class="card-item ${isActive ? 'active' : ''}" onclick="selectVideo('${v.path.replace(/\\/g, '\\\\')}')">
+                <div>
+                    <div style="font-weight:700">${v.name}</div>
+                    <div style="color:var(--text-muted); font-size:0.65rem">${v.folder} • ${v.size_mb} MB</div>
+                </div>
+                <span class="tag" style="background:rgba(0, 242, 254, 0.15); color:var(--accent-cyan)">▶ PHÁT</span>
+            </div>
+        `;
+    }).join('');
+}
+
+// 4. API Calls & 2-Way Sync
+async function setMode(mode) {
+    state.mode = mode;
+
+    if (mode === 'all_in_one') {
+        state.layer_mask = state.layer_mask !== undefined ? state.layer_mask : false;
+        state.layer_skeleton = true;
+        state.layer_box = true;
+        state.layer_id = true;
+    } else if (mode === 'pose') {
+        state.layer_mask = false;
+        state.layer_skeleton = true;
+        state.layer_box = true;
+        state.layer_id = true;
+    } else if (mode === 'detect') {
+        state.layer_mask = false;
+        state.layer_skeleton = false;
+        state.layer_box = true;
+        state.layer_id = true;
+    } else if (mode === 'seg') {
+        state.layer_mask = true;
+        state.layer_skeleton = false;
+        state.layer_box = true;
+        state.layer_id = true;
+    } else if (mode === 'depth') {
+        state.layer_mask = false;
+        state.layer_skeleton = false;
+        state.layer_box = false;
+        state.layer_id = false;
+    }
+
+    updateModeTabs();
+    updateToggleChips();
+    renderModelList();
+
+    try {
+        await fetch('/api/settings', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+                mode: state.mode,
+                layer_mask: state.layer_mask,
+                layer_skeleton: state.layer_skeleton,
+                layer_box: state.layer_box,
+                layer_id: state.layer_id
+            })
+        });
+    } catch (err) {
+        console.error('Lỗi cập nhật chế độ:', err);
+    }
+    fetchState();
+}
+
+async function toggleLayer(layerName) {
+    const newVal = !state[layerName];
+    state[layerName] = newVal;
+
+    updateToggleChips();
+
+    try {
+        await fetch('/api/settings', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+                [layerName]: newVal,
+                layer_mask: state.layer_mask,
+                layer_skeleton: state.layer_skeleton,
+                layer_box: state.layer_box,
+                layer_id: state.layer_id,
+                layer_depth: state.layer_depth
+            })
+        });
+        const layerLabels = {
+            'layer_mask': '🔮 Mặt Nạ (Segment)',
+            'layer_skeleton': '🦴 Khung Xương (Pose)',
+            'layer_box': '🎯 Hộp Thân Bò (Box)',
+            'layer_id': '🏷️ Mã ID Tracking',
+            'layer_depth': '🌊 Lớp Phủ Độ Sâu 3D'
+        };
+        const notice = document.getElementById('statusNotice');
+        if (notice) notice.innerText = `⚡ ${layerLabels[layerName] || layerName}: ${newVal ? 'BẬT (ON)' : 'TẮT (OFF)'}`;
+    } catch (err) {
+        console.error('Lỗi cập nhật lớp hiển thị:', err);
+    }
+}
+
+async function selectModel(id, path, defaultImgsz, modelType = null) {
+    const notice = document.getElementById('statusNotice');
+    notice.innerText = '⏳ Đang nạp mô hình...';
+    try {
+        const res = await fetch('/api/select_model', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+                model_id: id,
+                path: path,
+                mode: state.mode,
+                model_type: modelType,
+                imgsz: defaultImgsz
+            })
+        });
+        const data = await res.json();
+        notice.innerText = `✅ Đã kích hoạt: ${data.model_name || 'Mô hình'}`;
+        fetchState();
+    } catch (err) {
+        notice.innerText = `❌ Lỗi: ${err.message}`;
+    }
+}
+
+function resetExportUI() {
+    const progressBox = document.getElementById('exportProgressBox');
+    const linkContainer = document.getElementById('exportDownloadLinkContainer');
+    const btnFullExport = document.getElementById('btnFullExport');
+    if (progressBox) progressBox.style.display = 'none';
+    if (linkContainer) linkContainer.style.display = 'none';
+    if (btnFullExport) btnFullExport.innerHTML = `<span>📥 BẮT ĐẦU XUẤT VIDEO AI (.MP4)</span>`;
+}
+
+async function selectVideo(path) {
+    const notice = document.getElementById('statusNotice');
+    notice.innerText = '🎬 Đang nạp video...';
+    try {
+        await fetch('/api/select_video', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ path: path })
+        });
+        resetExportUI();
+        notice.innerText = '✅ Đang Live Video!';
+        fetchState();
+    } catch (err) {
+        notice.innerText = `❌ Lỗi: ${err.message}`;
+    }
+}
+
+async function applyPreset(presetType) {
+    document.querySelectorAll('.btn-preset').forEach(b => b.classList.remove('active'));
+    let conf = 0.22, conf_kpt = 0.18, iou = 0.60;
+
+    if (presetType === 'max_recall') {
+        document.getElementById('presetMaxRecall').classList.add('active');
+        conf = 0.15; conf_kpt = 0.15; iou = 0.60;
+    } else if (presetType === 'balanced') {
+        document.getElementById('presetBalanced').classList.add('active');
+        conf = 0.25; conf_kpt = 0.20; iou = 0.55;
+    } else if (presetType === 'clean') {
+        document.getElementById('presetClean').classList.add('active');
+        conf = 0.35; conf_kpt = 0.25; iou = 0.45;
+    }
+
+    await fetch('/api/settings', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ conf: conf, conf_kpt: conf_kpt, iou_filter_thresh: iou })
+    });
+    fetchState();
+}
+
+async function setConf(val) {
+    document.getElementById('confVal').innerText = parseFloat(val).toFixed(2);
+    await fetch('/api/settings', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ conf: parseFloat(val) })
+    });
+}
+
+async function setConfKpt(val) {
+    document.getElementById('confKptVal').innerText = parseFloat(val).toFixed(2);
+    await fetch('/api/settings', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ conf_kpt: parseFloat(val) })
+    });
+}
+
+async function setIoU(val) {
+    document.getElementById('iouVal').innerText = parseFloat(val).toFixed(2);
+    await fetch('/api/settings', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ iou_filter_thresh: parseFloat(val) })
+    });
+}
+
+async function setImgsz(val) {
+    document.querySelectorAll('.btn-opt:not(.btn-flt)').forEach(btn => btn.classList.remove('active'));
+    document.getElementById(`btnImg${val}`)?.classList.add('active');
+    await fetch('/api/settings', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ imgsz: parseInt(val) })
+    });
+}
+
+async function setImageFilter(mode) {
+    document.querySelectorAll('.btn-flt').forEach(btn => btn.classList.remove('active'));
+    document.getElementById(`btnFilter_${mode}`)?.classList.add('active');
+    state.image_filter = mode;
+    await fetch('/api/settings', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ image_filter: mode })
+    });
+    fetchState();
+}
+
+async function resetCowCounter() {
+    await fetch('/api/reset_counter', { method: 'POST' });
+    fetchState();
+}
+
+async function uploadAndLive(file) {
+    if (!file) return;
+    const notice = document.getElementById('statusNotice');
+    const sizeMb = (file.size / (1024 * 1024)).toFixed(1);
+    notice.innerText = `⏳ Đang tải lên: ${file.name} (${sizeMb} MB)...`;
+
+    const formData = new FormData();
+    formData.append('file', file);
+
+    try {
+        const res = await fetch('/api/upload_video', { method: 'POST', body: formData });
+        const data = await res.json();
+        if (res.ok && data.status === 'success') {
+            resetExportUI();
+            notice.innerText = `✅ Đang phát: ${file.name}`;
+            await fetchState();
+            const liveFeedEl = document.getElementById('liveFeed');
+            liveFeedEl.src = '/video_feed?t=' + Date.now();
+        } else {
+            notice.innerText = `❌ Lỗi: ${data.message || 'Không thể nạp video'}`;
+        }
+    } catch (err) {
+        notice.innerText = `❌ Lỗi kết nối: ${err.message}`;
+    }
+}
+
+// ============================================================================
+// 7. VIDEO RECORDING, SNAPSHOT & SERVER EXPORT CONTROLLERS
+// ============================================================================
+
+let isRecording = false;
+let mediaRecorder = null;
+let recordedChunks = [];
+let recordTimerInterval = null;
+let recordSeconds = 0;
+let drawCanvasInterval = null;
+
+function toggleLiveRecording() {
+    if (!isRecording) {
+        startLiveRecording();
+    } else {
+        stopLiveRecording();
+    }
+}
+
+function startLiveRecording() {
+    const liveImg = document.getElementById('liveFeed');
+    const canvas = document.getElementById('recorderCanvas');
+    if (!liveImg || !canvas) return;
+
+    try {
+        const width = liveImg.naturalWidth || liveImg.clientWidth || 1280;
+        const height = liveImg.naturalHeight || liveImg.clientHeight || 720;
+        canvas.width = width;
+        canvas.height = height;
+        const ctx = canvas.getContext('2d');
+
+        // Draw loop at 25 FPS
+        drawCanvasInterval = setInterval(() => {
+            if (liveImg.complete && liveImg.naturalWidth > 0) {
+                ctx.drawImage(liveImg, 0, 0, canvas.width, canvas.height);
+            }
+        }, 40);
+
+        const stream = canvas.captureStream(25);
+        let mimeType = 'video/webm;codecs=vp9';
+        if (!MediaRecorder.isTypeSupported(mimeType)) {
+            mimeType = 'video/webm';
+        }
+
+        mediaRecorder = new MediaRecorder(stream, { mimeType: mimeType, videoBitsPerSecond: 4000000 });
+        recordedChunks = [];
+
+        mediaRecorder.ondataavailable = (e) => {
+            if (e.data && e.data.size > 0) {
+                recordedChunks.push(e.data);
+            }
+        };
+
+        mediaRecorder.onstop = () => {
+            clearInterval(drawCanvasInterval);
+            const blob = new Blob(recordedChunks, { type: 'video/webm' });
+            const url = URL.createObjectURL(blob);
+            
+            const timestamp = new Date().toISOString().replace(/[-:T]/g, '_').slice(0, 15);
+            const a = document.createElement('a');
+            a.style.display = 'none';
+            a.href = url;
+            a.download = `Cow_Monitoring_AI_${state.mode}_${timestamp}.webm`;
+            document.body.appendChild(a);
+            a.click();
+            
+            setTimeout(() => {
+                document.body.removeChild(a);
+                URL.revokeObjectURL(url);
+            }, 1000);
+
+            document.getElementById('statusNotice').innerText = `✅ Đã lưu video: ${a.download}`;
+        };
+
+        mediaRecorder.start(200);
+        isRecording = true;
+        recordSeconds = 0;
+
+        // Update UI to Recording State
+        const btnOverlay = document.getElementById('btnRecordLive');
+        const btnSidebar = document.getElementById('sidebarBtnRecord');
+        const btnText = document.getElementById('btnRecordText');
+
+        if (btnOverlay) btnOverlay.classList.add('recording-active');
+        if (btnSidebar) btnSidebar.innerText = '⏹️ Dừng & Tải Đoạn Clip (00:00)';
+
+        recordTimerInterval = setInterval(() => {
+            recordSeconds++;
+            const mins = String(Math.floor(recordSeconds / 60)).padStart(2, '0');
+            const secs = String(recordSeconds % 60).padStart(2, '0');
+            const timeStr = `${mins}:${secs}`;
+            if (btnText) btnText.innerText = `⏹️ Dừng & Tải (${timeStr})`;
+            if (btnSidebar) btnSidebar.innerText = `⏹️ Dừng & Tải Đoạn Clip (${timeStr})`;
+        }, 1000);
+
+        document.getElementById('statusNotice').innerText = '🔴 Đang ghi hình trực tiếp video kèm AI...';
+
+    } catch (err) {
+        console.error('Recording error:', err);
+        alert('Trình duyệt không hỗ trợ ghi hình canvas: ' + err.message);
+    }
+}
+
+function stopLiveRecording() {
+    if (!isRecording) return;
+    isRecording = false;
+
+    if (mediaRecorder && mediaRecorder.state !== 'inactive') {
+        mediaRecorder.stop();
+    }
+    clearInterval(recordTimerInterval);
+
+    const btnOverlay = document.getElementById('btnRecordLive');
+    const btnSidebar = document.getElementById('sidebarBtnRecord');
+    const btnText = document.getElementById('btnRecordText');
+
+    if (btnOverlay) btnOverlay.classList.remove('recording-active');
+    if (btnText) btnText.innerText = '🔴 Ghi & Tải Đoạn Này (.MP4)';
+    if (btnSidebar) btnSidebar.innerText = '🎥 Ghi Hình Live & Tải Về (.MP4)';
+}
+
+function takeSnapshot() {
+    const liveImg = document.getElementById('liveFeed');
+    const canvas = document.createElement('canvas');
+    const width = liveImg.naturalWidth || liveImg.clientWidth || 1280;
+    const height = liveImg.naturalHeight || liveImg.clientHeight || 720;
+    canvas.width = width;
+    canvas.height = height;
+    const ctx = canvas.getContext('2d');
+    ctx.drawImage(liveImg, 0, 0, width, height);
+
+    const timestamp = new Date().toISOString().replace(/[-:T]/g, '_').slice(0, 15);
+    const link = document.createElement('a');
+    link.download = `Cow_AI_Snapshot_${timestamp}.png`;
+    link.href = canvas.toDataURL('image/png');
+    link.click();
+    document.getElementById('statusNotice').innerText = `📸 Đã tải ảnh chụp HD!`;
+}
+
+let exportSettings = {
+    view_mode: 'overlay',
+    layer_skeleton: true,
+    layer_mask: false,
+    layer_box: true,
+    layer_id: true,
+    max_frames: 0 // 0 means full video
+};
+
+function openExportStudio() {
+    switchSidebarTab('export');
+    const panel = document.getElementById('panelExport');
+    if (panel) {
+        panel.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        panel.classList.add('panel-highlight-glow');
+        setTimeout(() => panel.classList.remove('panel-highlight-glow'), 1800);
+    }
+}
+
+function setExportViewMode(vMode) {
+    exportSettings.view_mode = vMode;
+    ['expViewOverlay', 'expViewSplit', 'expViewBlack'].forEach(id => {
+        const btn = document.getElementById(id);
+        if (btn) btn.classList.remove('active');
+    });
+    if (vMode === 'overlay') document.getElementById('expViewOverlay')?.classList.add('active');
+    else if (vMode === 'split_screen') document.getElementById('expViewSplit')?.classList.add('active');
+    else if (vMode === 'black_canvas') document.getElementById('expViewBlack')?.classList.add('active');
+}
+
+function toggleExportLayer(layerName) {
+    exportSettings[layerName] = !exportSettings[layerName];
+    const val = exportSettings[layerName];
+    const chipMap = {
+        'layer_skeleton': { chip: 'expChipSkeleton', status: 'expStatusSkeleton' },
+        'layer_mask': { chip: 'expChipMask', status: 'expStatusMask' },
+        'layer_box': { chip: 'expChipBox', status: 'expStatusBox' },
+        'layer_id': { chip: 'expChipId', status: 'expStatusId' }
+    };
+    const item = chipMap[layerName];
+    if (item) {
+        const chipEl = document.getElementById(item.chip);
+        const statusEl = document.getElementById(item.status);
+        if (val) {
+            chipEl?.classList.add('active');
+            if (statusEl) statusEl.innerText = 'ON';
+        } else {
+            chipEl?.classList.remove('active');
+            if (statusEl) statusEl.innerText = 'OFF';
+        }
+    }
+}
+
+function setExportFrames(numFrames) {
+    exportSettings.max_frames = numFrames;
+    ['expFramesFull', 'expFrames300', 'expFrames600'].forEach(id => {
+        document.getElementById(id)?.classList.remove('active');
+    });
+    if (numFrames === 0) document.getElementById('expFramesFull')?.classList.add('active');
+    else if (numFrames === 300) document.getElementById('expFrames300')?.classList.add('active');
+    else if (numFrames === 600) document.getElementById('expFrames600')?.classList.add('active');
+}
+
+let exportPollInterval = null;
+
+async function triggerServerExport() {
+    const progressBox = document.getElementById('exportProgressBox');
+    const statusLabel = document.getElementById('exportStatusLabel');
+    const pctLabel = document.getElementById('exportPctLabel');
+    const fill = document.getElementById('exportProgressFill');
+    const linkContainer = document.getElementById('exportDownloadLinkContainer');
+    const downloadBtn = document.getElementById('exportDownloadBtn');
+    const btnFullExport = document.getElementById('btnFullExport');
+
+    if (progressBox) progressBox.style.display = 'flex';
+    if (linkContainer) linkContainer.style.display = 'none';
+    if (statusLabel) statusLabel.innerText = 'Đang gửi yêu cầu xuất video AI tới Server...';
+    if (pctLabel) pctLabel.innerText = '0%';
+    if (fill) fill.style.width = '0%';
+    if (btnFullExport) btnFullExport.innerHTML = `<span>⏳ Đang xuất AI (0%)...</span>`;
+
+    if (progressBox) progressBox.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+    document.getElementById('statusNotice').innerText = '⏳ Đang kết xuất video AI trên GPU...';
+
+    try {
+        const payload = {
+            view_mode: exportSettings.view_mode,
+            mode: state.mode || 'all_in_one',
+            layer_skeleton: exportSettings.layer_skeleton,
+            layer_mask: exportSettings.layer_mask,
+            layer_box: exportSettings.layer_box,
+            layer_id: exportSettings.layer_id,
+            max_frames: exportSettings.max_frames > 0 ? exportSettings.max_frames : null,
+            conf: state.conf,
+            conf_kpt: state.conf_kpt
+        };
+
+        const res = await fetch('/api/start_export', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(payload)
+        });
+        const data = await res.json();
+        
+        if (!res.ok && data.status !== 'busy') {
+            if (statusLabel) statusLabel.innerText = `❌ Lỗi: ${data.message || 'Không thể bắt đầu'}`;
+            if (btnFullExport) btnFullExport.innerHTML = `<span>📥 BẮT ĐẦU XUẤT VIDEO AI (.MP4)</span>`;
+            return;
+        }
+
+        if (exportPollInterval) clearInterval(exportPollInterval);
+
+        exportPollInterval = setInterval(async () => {
+            try {
+                const statusRes = await fetch('/api/export_status');
+                const exp = await statusRes.json();
+
+                if (statusLabel) statusLabel.innerText = exp.status_text || 'Đang xuất video...';
+                if (pctLabel) pctLabel.innerText = `${exp.progress}%`;
+                if (fill) fill.style.width = `${exp.progress}%`;
+                if (btnFullExport) btnFullExport.innerHTML = `<span>⏳ Đang xuất AI (${exp.progress}%)...</span>`;
+
+                if (!exp.active && exp.progress === 100 && exp.download_url) {
+                    clearInterval(exportPollInterval);
+                    if (linkContainer) linkContainer.style.display = 'block';
+                    if (downloadBtn) {
+                        downloadBtn.href = exp.download_url;
+                        downloadBtn.innerText = `⬇️ BẤM VÀO ĐÂY ĐỂ TẢI: ${exp.filename}`;
+                    }
+                    if (btnFullExport) btnFullExport.innerHTML = `<span>✅ Đã Xuất Xong! Bấm Để Xuất Lại</span>`;
+                    
+                    // Auto trigger download to browser
+                    const autoA = document.createElement('a');
+                    autoA.href = exp.download_url;
+                    autoA.download = exp.filename;
+                    document.body.appendChild(autoA);
+                    autoA.click();
+                    setTimeout(() => {
+                        if (document.body.contains(autoA)) document.body.removeChild(autoA);
+                    }, 1500);
+                    
+                    document.getElementById('statusNotice').innerText = `🎉 Đã xuất & tải video thành công: ${exp.filename}`;
+                } else if (!exp.active && exp.error) {
+                    clearInterval(exportPollInterval);
+                    if (statusLabel) statusLabel.innerText = `❌ Lỗi: ${exp.error}`;
+                    if (btnFullExport) btnFullExport.innerHTML = `<span>📥 BẮT ĐẦU XUẤT VIDEO AI (.MP4)</span>`;
+                }
+            } catch (pErr) {
+                console.warn('Poll error:', pErr);
+            }
+        }, 800);
+
+    } catch (err) {
+        if (statusLabel) statusLabel.innerText = `❌ Lỗi kết nối: ${err.message}`;
+        if (btnFullExport) btnFullExport.innerHTML = `<span>📥 BẮT ĐẦU XUẤT VIDEO AI (.MP4)</span>`;
+    }
+}
+
+function downloadRawVideo() {
+    window.open('/api/download_raw_video', '_blank');
+}
+
+// =============================================================================
+// 9. INTERACTIVE KEYPOINT EDITOR & CONTINUAL ACTIVE LEARNING MODULE
+//    (IDENTICAL EXPERIENCE & CAPABILITIES TO WEB ANNOTATOR TOOL)
+// =============================================================================
+const KEYPOINT_NAMES_VIETNAMESE = [
+    "Đỉnh Đầu",                 // 0
+    "Cổ",                       // 1
+    "Vai / Lưng",               // 2
+    "Chân trước Phải (Gốc)",     // 3
+    "Chân trước Phải (Gối)",    // 4
+    "Chân trước Phải (Móng)",   // 5
+    "Chân trước Trái (Gốc)",    // 6
+    "Chân trước Trái (Gối)",   // 7
+    "Chân trước Trái (Móng)",  // 8
+    "Mông / Xương cụt",         // 9
+    "Chân sau Phải (Gốc)",      // 10
+    "Chân sau Phải (Gối)",     // 11
+    "Chân sau Phải (Móng)",    // 12
+    "Chân sau Trái (Gốc)",       // 13
+    "Chân sau Trái (Gối)",      // 14
+    "Chân sau Trái (Móng)"      // 15
+];
+
+const KEYPOINT_COLORS = [
+    "#ef4444", "#f97316", "#eab308", "#22c55e",
+    "#10b981", "#14b8a6", "#3b82f6", "#2563eb",
+    "#8b5cf6", "#f59e0b", "#06b6d4", "#ea580c",
+    "#dc2626", "#a855f7", "#475569", "#ec4899"
+];
+
+const SKELETON_CONNECTIONS = [
+    [0, 1], [1, 2], [2, 9],       // Trunk: Head (0) -> Neck (1) -> Spine (2) -> Coccyx (9)
+    [2, 3], [3, 4], [4, 5],       // Front Right Leg: Spine (2) -> Root (3) -> Knee (4) -> Hoof (5)
+    [2, 6], [6, 7], [7, 8],       // Front Left Leg: Spine (2) -> Root (6) -> Knee (7) -> Hoof (8)
+    [9, 10], [10, 11], [11, 12],  // Hind Right Leg: Coccyx (9) -> Root (10) -> Knee (11) -> Hoof (12)
+    [9, 13], [13, 14], [14, 15]   // Hind Left Leg: Coccyx (9) -> Root (13) -> Knee (14) -> Hoof (15)
+];
+
+const LOGICAL_KEYPOINT_CYCLE_ORDER = [
+    0,  // 0: head_top (Đầu)
+    1,  // 1: neck (Cổ)
+    2,  // 2: spine (Vai / Sống lưng)
+    9,  // 9: coccyx (Mông / Xương cụt)
+    3,  // 3: right_front_root
+    4,  // 4: right_front_knee
+    5,  // 5: right_front_hoof
+    6,  // 6: left_front_root
+    7,  // 7: left_front_knee
+    8,  // 8: left_front_hoof
+    10, // 10: right_hind_root
+    11, // 11: right_hind_knee
+    12, // 12: right_hind_hoof
+    13, // 13: left_hind_root
+    14, // 14: left_hind_knee
+    15  // 15: left_hind_hoof
+];
+
+let editor = {
+    isOpen: false,
+    image: new Image(),
+    rawBase64: '',
+    imgWidth: 1280,
+    imgHeight: 720,
+    objects: [],
+    selectedCowIdx: 0,
+    selectedKptId: 0,
+    zoom: 1.0,
+    panX: 0,
+    panY: 0,
+    isDraggingKpt: false,
+    isPanning: false,
+    draggedKpt: null,
+    lastMouseX: 0,
+    lastMouseY: 0,
+    canvas: null,
+    ctx: null,
+    historyStack: []
+};
+
+function getActiveEditorCow() {
+    if (!editor.objects || editor.objects.length === 0) {
+        editor.objects = [{
+            id: 1,
+            box: [editor.imgWidth * 0.2, editor.imgHeight * 0.2, editor.imgWidth * 0.8, editor.imgHeight * 0.8],
+            keypoints: Array.from({ length: 16 }, (_, i) => ({ id: i, name: `kpt_${i}`, x: 0, y: 0, v: 0 }))
+        }];
+        editor.selectedCowIdx = 0;
+    }
+    if (editor.selectedCowIdx >= editor.objects.length) {
+        editor.selectedCowIdx = Math.max(0, editor.objects.length - 1);
+    }
+    return editor.objects[editor.selectedCowIdx];
+}
+
+async function openKeypointEditor() {
+    const notice = document.getElementById('statusNotice');
+    if (notice) notice.innerText = '⏸️ Đang tạm dừng video & trích xuất frame HD...';
+
+    try {
+        const res = await fetch('/api/pause_frame');
+        const data = await res.json();
+
+        if (data.status !== 'success' || !data.image_base64) {
+            alert('Không thể chụp khung hình hiện tại: ' + (data.message || 'Lỗi'));
+            return;
+        }
+
+        editor.rawBase64 = data.image_base64;
+        editor.imgWidth = data.width || 1280;
+        editor.imgHeight = data.height || 720;
+        editor.objects = data.objects || [];
+        editor.selectedCowIdx = 0;
+        editor.selectedKptId = 0;
+        editor.historyStack = [];
+
+        // Ensure keypoint list format conforms to 16 keypoints
+        editor.objects.forEach((obj, idx) => {
+            if (!obj.keypoints || obj.keypoints.length === 0) {
+                obj.keypoints = Array.from({ length: 16 }, (_, i) => ({ id: i, name: `kpt_${i}`, x: 0, y: 0, v: 0 }));
+            }
+        });
+
+        // Show Modal
+        const backdrop = document.getElementById('editorModalBackdrop');
+        if (backdrop) backdrop.style.display = 'flex';
+        editor.isOpen = true;
+
+        // Initialize Canvas
+        editor.canvas = document.getElementById('editorCanvas');
+        editor.ctx = editor.canvas.getContext('2d');
+
+        // Load image
+        editor.image.onload = () => {
+            initCanvasEvents();
+            resetCanvasZoom();
+            renderInstanceTabs();
+            renderKeypointList();
+            drawEditor();
+        };
+        editor.image.src = editor.rawBase64;
+
+        if (notice) notice.innerText = '🛠️ Đã vào chế độ chỉnh sửa Keypoint giống Web Annotator!';
+    } catch (err) {
+        console.error('Failed to open editor:', err);
+        alert('Lỗi nạp frame editor: ' + err.message);
+    }
+}
+
+function closeKeypointEditor(resumeStream = true) {
+    const backdrop = document.getElementById('editorModalBackdrop');
+    if (backdrop) backdrop.style.display = 'none';
+    editor.isOpen = false;
+
+    if (resumeStream) {
+        fetch('/api/resume_stream', { method: 'POST' }).catch(() => {});
+        const notice = document.getElementById('statusNotice');
+        if (notice) notice.innerText = '▶️ Đã tiếp tục phát video!';
+    }
+}
+
+function renderInstanceTabs() {
+    const listEl = document.getElementById('editorInstanceList');
+    const selectEl = document.getElementById('editorCowSelect');
+    const badgeEl = document.getElementById('currentCowBadge');
+    const labelEl = document.getElementById('editorCowLabel');
+
+    if (listEl) listEl.innerHTML = '';
+    if (selectEl) selectEl.innerHTML = '';
+
+    editor.objects.forEach((cow, idx) => {
+        const count = cow.keypoints ? cow.keypoints.filter(k => k.v > 0).length : 0;
+        const isActive = idx === editor.selectedCowIdx;
+
+        // Render tab button in sidebar
+        if (listEl) {
+            const tab = document.createElement('div');
+            tab.className = `editor-instance-tab ${isActive ? 'active' : ''}`;
+            tab.onclick = () => selectCowInstance(idx);
+            tab.innerHTML = `🐄 Con bò #${idx + 1} (${count}/16)`;
+            listEl.appendChild(tab);
+        }
+
+        // Render option in header dropdown
+        if (selectEl) {
+            const opt = document.createElement('option');
+            opt.value = idx;
+            opt.innerText = `Bò #${idx + 1} (${count}/16 khớp)`;
+            if (isActive) opt.selected = true;
+            selectEl.appendChild(opt);
+        }
+    });
+
+    if (badgeEl) badgeEl.innerText = `Bò #${editor.selectedCowIdx + 1}`;
+    if (labelEl) labelEl.innerText = `Bò #${editor.selectedCowIdx + 1}`;
+}
+
+function selectCowInstance(idx) {
+    if (idx < 0 || idx >= editor.objects.length) return;
+    editor.selectedCowIdx = idx;
+    editor.selectedKptId = 0; // Reset active keypoint to 0 (Đỉnh đầu)
+
+    zoomToCow(idx);
+    renderInstanceTabs();
+    renderKeypointList();
+    drawEditor();
+}
+
+function zoomToCow(idx) {
+    if (!editor.canvas || !editor.objects[idx]) return;
+    const cow = editor.objects[idx];
+
+    let bx1, by1, bx2, by2;
+    if (cow.box && cow.box.length === 4) {
+        [bx1, by1, bx2, by2] = cow.box;
+    } else {
+        const placed = (cow.keypoints || []).filter(k => k.v > 0);
+        if (placed.length > 0) {
+            bx1 = Math.min(...placed.map(k => k.x));
+            by1 = Math.min(...placed.map(k => k.y));
+            bx2 = Math.max(...placed.map(k => k.x));
+            by2 = Math.max(...placed.map(k => k.y));
+        } else {
+            bx1 = editor.imgWidth * 0.25;
+            by1 = editor.imgHeight * 0.25;
+            bx2 = editor.imgWidth * 0.75;
+            by2 = editor.imgHeight * 0.75;
+        }
+    }
+
+    const bw = Math.max(bx2 - bx1, 60);
+    const bh = Math.max(by2 - by1, 60);
+    const cx = (bx1 + bx2) / 2;
+    const cy = (by1 + by2) / 2;
+
+    const wrapper = document.getElementById('editorCanvasWrapper');
+    const cw = wrapper ? wrapper.clientWidth || 900 : 900;
+    const ch = wrapper ? wrapper.clientHeight || 600 : 600;
+
+    editor.canvas.width = cw;
+    editor.canvas.height = ch;
+
+    const cropW = bw * 1.5;
+    const cropH = bh * 1.5;
+    const targetScale = Math.min(cw / cropW, ch / cropH);
+    editor.zoom = Math.max(0.3, Math.min(targetScale, 4.0));
+
+    editor.panX = cw / 2 - cx * editor.zoom;
+    editor.panY = ch / 2 - cy * editor.zoom;
+
+    const zoomLabel = document.getElementById('editorZoomLabel');
+    if (zoomLabel) zoomLabel.innerText = `${Math.round(editor.zoom * 100)}%`;
+}
+
+function onSelectCow(val) {
+    selectCowInstance(parseInt(val, 10) || 0);
+}
+
+function editorPrevCow() {
+    if (editor.objects.length === 0) return;
+    const nextIdx = (editor.selectedCowIdx - 1 + editor.objects.length) % editor.objects.length;
+    selectCowInstance(nextIdx);
+}
+
+function editorNextCow() {
+    if (editor.objects.length === 0) return;
+    const nextIdx = (editor.selectedCowIdx + 1) % editor.objects.length;
+    selectCowInstance(nextIdx);
+}
+
+function swapCurrentCowLeftRight() {
+    const cow = getActiveEditorCow();
+    if (!cow || !cow.keypoints) return;
+
+    // Swap pairs: RF (3,4,5) <-> LF (6,7,8), RH (10,11,12) <-> LH (13,14,15)
+    const swapPairs = [[3, 6], [4, 7], [5, 8], [10, 13], [11, 14], [12, 15]];
+    const kMap = {};
+    cow.keypoints.forEach(k => kMap[k.id] = { ...k });
+
+    swapPairs.forEach(([p1, p2]) => {
+        if (kMap[p1] && kMap[p2]) {
+            const k1 = cow.keypoints.find(k => k.id === p1);
+            const k2 = cow.keypoints.find(k => k.id === p2);
+            if (k1 && k2) {
+                const tempX = k1.x, tempY = k1.y, tempV = k1.v;
+                k1.x = k2.x; k1.y = k2.y; k1.v = k2.v;
+                k2.x = tempX; k2.y = tempY; k2.v = tempV;
+            }
+        }
+    });
+
+    renderKeypointList();
+    drawEditor();
+    const notice = document.getElementById('editorStatusText');
+    if (notice) notice.innerText = `🔄 Đã đảo vị trí các khớp Trái ↔ Phải cho Bò #${editor.selectedCowIdx + 1}`;
+}
+
+function addNewCowBox() {
+    const w = editor.imgWidth;
+    const h = editor.imgHeight;
+    const newId = editor.objects.length + 1;
+    const cx = w * 0.5;
+    const cy = h * 0.5;
+    const bw = w * 0.35;
+    const bh = h * 0.35;
+
+    const newKpts = [];
+    for (let i = 0; i < 16; i++) {
+        newKpts.push({
+            id: i,
+            name: `kpt_${i}`,
+            x: cx + (Math.random() - 0.5) * bw * 0.5,
+            y: cy + (Math.random() - 0.5) * bh * 0.5,
+            v: 2
+        });
+    }
+
+    editor.objects.push({
+        id: newId,
+        box: [cx - bw/2, cy - bh/2, cx + bw/2, cy + bh/2],
+        keypoints: newKpts
+    });
+
+    editor.selectedCowIdx = editor.objects.length - 1;
+    selectCowInstance(editor.selectedCowIdx);
+}
+
+function deleteCurrentCow() {
+    if (editor.objects.length <= 1) {
+        alert('Cần giữ lại ít nhất 1 con bò trong khung hình!');
+        return;
+    }
+    editor.objects.splice(editor.selectedCowIdx, 1);
+    editor.selectedCowIdx = Math.max(0, editor.selectedCowIdx - 1);
+    selectCowInstance(editor.selectedCowIdx);
+}
+
+function selectKeypoint(idx) {
+    editor.selectedKptId = idx;
+    updateActiveKptBox();
+    renderKeypointList();
+    drawEditor();
+}
+
+function cycleKeypoint(dir = 1) {
+    const curSeq = LOGICAL_KEYPOINT_CYCLE_ORDER.indexOf(editor.selectedKptId);
+    let nextSeq = (curSeq + dir + LOGICAL_KEYPOINT_CYCLE_ORDER.length) % LOGICAL_KEYPOINT_CYCLE_ORDER.length;
+    selectKeypoint(LOGICAL_KEYPOINT_CYCLE_ORDER[nextSeq]);
+}
+
+function toggleActiveKptVisibility() {
+    const cow = getActiveEditorCow();
+    if (!cow || !cow.keypoints) return;
+    const kpt = cow.keypoints.find(k => k.id === editor.selectedKptId);
+    if (kpt) {
+        const nextV = kpt.v === 2 ? 1 : (kpt.v === 1 ? 0 : 2);
+        setActiveKptVisibility(nextV);
+    }
+}
+
+// Render 16 Keypoint Grid (2 Columns like Web Annotator)
+function renderKeypointList() {
+    const listEl = document.getElementById('keypointsScrollList');
+    if (!listEl) return;
+    listEl.innerHTML = '';
+
+    const cow = getActiveEditorCow();
+    if (!cow || !cow.keypoints) return;
+
+    let placedCount = 0;
+    const kMap = {};
+    cow.keypoints.forEach(k => {
+        kMap[k.id] = k;
+        if (k.v > 0) placedCount++;
+    });
+
+    LOGICAL_KEYPOINT_CYCLE_ORDER.forEach((idx, orderSeq) => {
+        const kpt = kMap[idx] || { id: idx, x: 0, y: 0, v: 0 };
+        const isSelected = idx === editor.selectedKptId;
+
+        const item = document.createElement('div');
+        item.className = `editor-kpt-item ${isSelected ? 'selected' : ''}`;
+        item.onclick = () => selectKeypoint(idx);
+
+        const visText = kpt.v === 2 ? 'Vis' : (kpt.v === 1 ? 'Occ' : 'Abs');
+        const visClass = `v${kpt.v}`;
+
+        item.innerHTML = `
+            <div class="editor-kpt-left">
+                <span class="editor-kpt-badge" style="background-color: ${KEYPOINT_COLORS[idx]}">${idx}</span>
+                <span>#${orderSeq + 1}: ${KEYPOINT_NAMES_VIETNAMESE[idx] || `Khớp ${idx}`}</span>
+            </div>
+            <span class="editor-kpt-vis ${visClass}">${visText}</span>
+        `;
+        listEl.appendChild(item);
+    });
+
+    const countEl = document.getElementById('editorKptPlacedCount');
+    if (countEl) countEl.innerText = placedCount;
+
+    updateActiveKptBox();
+}
+
+function updateActiveKptBox() {
+    const nameEl = document.getElementById('activeKptName');
+    if (nameEl) {
+        const seq = LOGICAL_KEYPOINT_CYCLE_ORDER.indexOf(editor.selectedKptId) + 1;
+        nameEl.innerText = `[#${seq}] ${editor.selectedKptId}: ${KEYPOINT_NAMES_VIETNAMESE[editor.selectedKptId] || `Khớp ${editor.selectedKptId}`}`;
+    }
+
+    const cow = getActiveEditorCow();
+    if (!cow || !cow.keypoints) return;
+    const kpt = cow.keypoints.find(k => k.id === editor.selectedKptId);
+    const v = kpt ? kpt.v : 2;
+
+    [0, 1, 2].forEach(val => {
+        const btn = document.getElementById(`btnVis${val}`);
+        if (btn) {
+            if (val === v) btn.classList.add('active');
+            else btn.classList.remove('active');
+        }
+    });
+}
+
+function setActiveKptVisibility(v) {
+    const cow = getActiveEditorCow();
+    if (!cow || !cow.keypoints) return;
+    const kpt = cow.keypoints.find(k => k.id === editor.selectedKptId);
+    if (kpt) {
+        kpt.v = v;
+        updateActiveKptBox();
+        renderKeypointList();
+        renderInstanceTabs();
+        drawEditor();
+    }
+}
+
+// Canvas Event Handlers
+function initCanvasEvents() {
+    const canvas = editor.canvas;
+    if (!canvas) return;
+
+    canvas.onmousedown = (e) => {
+        const rect = canvas.getBoundingClientRect();
+        const mouseX = e.clientX - rect.left;
+        const mouseY = e.clientY - rect.top;
+        const imgPos = canvasToImageCoords(mouseX, mouseY);
+
+        if (e.button === 2) {
+            // Right Click: Toggle visibility of nearest keypoint
+            e.preventDefault();
+            const hit = findNearestKeypoint(imgPos.x, imgPos.y, 25 / editor.zoom);
+            if (hit) {
+                hit.kpt.v = hit.kpt.v === 2 ? 1 : (hit.kpt.v === 1 ? 0 : 2);
+                editor.selectedCowIdx = hit.cowIdx;
+                editor.selectedKptId = hit.kpt.id;
+                renderInstanceTabs();
+                renderKeypointList();
+                drawEditor();
+            }
+            return;
+        }
+
+        if (e.button === 0) {
+            // Left Click: Hit test keypoints
+            const hit = findNearestKeypoint(imgPos.x, imgPos.y, 20 / editor.zoom);
+            if (hit) {
+                editor.selectedCowIdx = hit.cowIdx;
+                editor.selectedKptId = hit.kpt.id;
+                editor.isDraggingKpt = true;
+                editor.draggedKpt = hit.kpt;
+                renderInstanceTabs();
+                renderKeypointList();
+                drawEditor();
+            } else {
+                // Background click -> Pan canvas
+                editor.isPanning = true;
+                editor.lastMouseX = e.clientX;
+                editor.lastMouseY = e.clientY;
+            }
+        }
+    };
+
+    window.onmousemove = (e) => {
+        if (!editor.isOpen) return;
+
+        if (editor.isDraggingKpt && editor.draggedKpt) {
+            const rect = canvas.getBoundingClientRect();
+            const mouseX = e.clientX - rect.left;
+            const mouseY = e.clientY - rect.top;
+            const imgPos = canvasToImageCoords(mouseX, mouseY);
+
+            editor.draggedKpt.x = Math.max(0, Math.min(editor.imgWidth, imgPos.x));
+            editor.draggedKpt.y = Math.max(0, Math.min(editor.imgHeight, imgPos.y));
+            if (editor.draggedKpt.v === 0) editor.draggedKpt.v = 2; // Auto-activate if dragged
+
+            // Auto update bounding box bounds
+            const cow = getActiveEditorCow();
+            if (cow && cow.box) {
+                cow.box[0] = Math.min(cow.box[0], editor.draggedKpt.x - 10);
+                cow.box[1] = Math.min(cow.box[1], editor.draggedKpt.y - 10);
+                cow.box[2] = Math.max(cow.box[2], editor.draggedKpt.x + 10);
+                cow.box[3] = Math.max(cow.box[3], editor.draggedKpt.y + 10);
+            }
+
+            drawEditor();
+        } else if (editor.isPanning) {
+            const dx = e.clientX - editor.lastMouseX;
+            const dy = e.clientY - editor.lastMouseY;
+            editor.panX += dx;
+            editor.panY += dy;
+            editor.lastMouseX = e.clientX;
+            editor.lastMouseY = e.clientY;
+            drawEditor();
+        }
+    };
+
+    window.onmouseup = () => {
+        if (editor.isDraggingKpt) {
+            editor.isDraggingKpt = false;
+            editor.draggedKpt = null;
+            renderKeypointList();
+            renderInstanceTabs();
+        }
+        editor.isPanning = false;
+    };
+
+    canvas.oncontextmenu = (e) => e.preventDefault();
+
+    canvas.onwheel = (e) => {
+        e.preventDefault();
+        const delta = e.deltaY < 0 ? 1.15 : 0.85;
+        zoomCanvas(delta, e.clientX, e.clientY);
+    };
+}
+
+function findNearestKeypoint(x, y, radiusThreshold) {
+    let best = null;
+    let minDist = radiusThreshold;
+
+    editor.objects.forEach((cow, cowIdx) => {
+        if (!cow.keypoints) return;
+        cow.keypoints.forEach(kpt => {
+            const d = Math.hypot(kpt.x - x, kpt.y - y);
+            if (d < minDist) {
+                minDist = d;
+                best = { cowIdx, kpt, dist: d };
+            }
+        });
+    });
+
+    return best;
+}
+
+function canvasToImageCoords(cx, cy) {
+    return {
+        x: (cx - editor.panX) / editor.zoom,
+        y: (cy - editor.panY) / editor.zoom
+    };
+}
+
+function zoomCanvas(factor, clientX = null, clientY = null) {
+    const oldZoom = editor.zoom;
+    editor.zoom = Math.max(0.2, Math.min(6.0, editor.zoom * factor));
+
+    if (clientX !== null && clientY !== null && editor.canvas) {
+        const rect = editor.canvas.getBoundingClientRect();
+        const mouseX = clientX - rect.left;
+        const mouseY = clientY - rect.top;
+        editor.panX = mouseX - (mouseX - editor.panX) * (editor.zoom / oldZoom);
+        editor.panY = mouseY - (mouseY - editor.panY) * (editor.zoom / oldZoom);
+    }
+
+    const zoomLabel = document.getElementById('editorZoomLabel');
+    if (zoomLabel) zoomLabel.innerText = `${Math.round(editor.zoom * 100)}%`;
+    drawEditor();
+}
+
+function resetCanvasZoom() {
+    const wrapper = document.getElementById('editorCanvasWrapper');
+    if (!wrapper || !editor.canvas) return;
+
+    const wW = wrapper.clientWidth || 900;
+    const wH = wrapper.clientHeight || 600;
+
+    editor.canvas.width = wW;
+    editor.canvas.height = wH;
+
+    const scaleX = wW / editor.imgWidth;
+    const scaleY = wH / editor.imgHeight;
+    editor.zoom = Math.min(scaleX, scaleY) * 0.95;
+
+    editor.panX = (wW - editor.imgWidth * editor.zoom) / 2;
+    editor.panY = (wH - editor.imgHeight * editor.zoom) / 2;
+
+    const zoomLabel = document.getElementById('editorZoomLabel');
+    if (zoomLabel) zoomLabel.innerText = `${Math.round(editor.zoom * 100)}%`;
+    drawEditor();
+}
+
+function renderEditorCanvas() {
+    drawEditor();
+}
+
+// Main Render Loop for Keypoint Editor (Exactly like Web Annotator)
+function drawEditor() {
+    const ctx = editor.ctx;
+    const canvas = editor.canvas;
+    if (!ctx || !canvas) return;
+
+    const showSkeleton = document.getElementById('editorChkSkeleton') ? document.getElementById('editorChkSkeleton').checked : true;
+    const showLabels = document.getElementById('editorChkLabels') ? document.getElementById('editorChkLabels').checked : true;
+    const showBbox = document.getElementById('editorChkBbox') ? document.getElementById('editorChkBbox').checked : true;
+
+    // Clear background
+    ctx.fillStyle = '#020617';
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+    ctx.save();
+    ctx.translate(editor.panX, editor.panY);
+    ctx.scale(editor.zoom, editor.zoom);
+
+    // 1. Draw Raw Pristine Frame Image
+    if (editor.image && editor.image.complete) {
+        ctx.drawImage(editor.image, 0, 0, editor.imgWidth, editor.imgHeight);
+    }
+
+    // 2. Draw Each Cow Object
+    editor.objects.forEach((cow, cowIdx) => {
+        const isSelectedCow = cowIdx === editor.selectedCowIdx;
+        const alpha = isSelectedCow ? 1.0 : 0.35;
+        ctx.globalAlpha = alpha;
+
+        // Draw Bounding Box
+        if (showBbox && cow.box && cow.box.length === 4) {
+            const [bx1, by1, bx2, by2] = cow.box;
+            ctx.strokeStyle = isSelectedCow ? '#38bdf8' : '#94a3b8';
+            ctx.lineWidth = (isSelectedCow ? 2.5 : 1.5) / editor.zoom;
+            ctx.setLineDash(isSelectedCow ? [6 / editor.zoom, 4 / editor.zoom] : [3 / editor.zoom, 3 / editor.zoom]);
+            ctx.strokeRect(bx1, by1, bx2 - bx1, by2 - by1);
+            ctx.setLineDash([]);
+
+            // Cow ID Badge
+            ctx.fillStyle = isSelectedCow ? '#38bdf8' : '#94a3b8';
+            ctx.font = `bold ${Math.max(10, 12 / editor.zoom)}px Inter, sans-serif`;
+            ctx.fillText(`Cow #${cowIdx + 1}`, bx1 + 4 / editor.zoom, by1 - 4 > 12 ? by1 - 4 : by1 + 14 / editor.zoom);
+        }
+
+        if (!cow.keypoints) return;
+        const kMap = {};
+        cow.keypoints.forEach(k => kMap[k.id] = k);
+
+        // 3. Draw Skeleton Connections
+        if (showSkeleton) {
+            SKELETON_CONNECTIONS.forEach(([i1, i2]) => {
+                const p1 = kMap[i1];
+                const p2 = kMap[i2];
+                if (p1 && p2 && p1.v > 0 && p2.v > 0) {
+                    ctx.beginPath();
+                    ctx.moveTo(p1.x, p1.y);
+                    ctx.lineTo(p2.x, p2.y);
+                    ctx.strokeStyle = KEYPOINT_COLORS[i1];
+                    ctx.lineWidth = (isSelectedCow ? 3 : 1.5) / editor.zoom;
+                    if (p1.v === 1 || p2.v === 1) {
+                        ctx.setLineDash([5 / editor.zoom, 3 / editor.zoom]);
+                    } else {
+                        ctx.setLineDash([]);
+                    }
+                    ctx.stroke();
+                    ctx.setLineDash([]);
+                }
+            });
+        }
+
+        // 4. Draw Keypoint Dots
+        cow.keypoints.forEach(kpt => {
+            if (kpt.v === 0 && !isSelectedCow) return;
+
+            const isSelectedKpt = isSelectedCow && kpt.id === editor.selectedKptId;
+            const radius = (isSelectedCow ? 6 : 4) / editor.zoom;
+
+            // Outer glow if selected
+            if (isSelectedKpt) {
+                ctx.beginPath();
+                ctx.arc(kpt.x, kpt.y, radius * 2.2, 0, Math.PI * 2);
+                ctx.fillStyle = 'rgba(56, 189, 248, 0.4)';
+                ctx.fill();
+            }
+
+            // Dot circle
+            ctx.beginPath();
+            ctx.arc(kpt.x, kpt.y, radius, 0, Math.PI * 2);
+            ctx.fillStyle = KEYPOINT_COLORS[kpt.id] || '#38bdf8';
+            ctx.fill();
+            ctx.strokeStyle = kpt.v === 2 ? '#ffffff' : (kpt.v === 1 ? '#f59e0b' : '#ef4444');
+            ctx.lineWidth = (isSelectedKpt ? 2.5 : 1.5) / editor.zoom;
+            ctx.stroke();
+
+            // Label keypoint number
+            if (showLabels && isSelectedCow && kpt.v > 0) {
+                ctx.fillStyle = '#ffffff';
+                ctx.font = `bold ${Math.max(9, 11 / editor.zoom)}px Inter, sans-serif`;
+                ctx.shadowColor = 'rgba(0,0,0,0.8)';
+                ctx.shadowBlur = 4;
+                ctx.fillText(`${kpt.id}`, kpt.x + radius + 4 / editor.zoom, kpt.y + 4 / editor.zoom);
+                ctx.shadowBlur = 0;
+            }
+        });
+
+        ctx.globalAlpha = 1.0;
+    });
+
+    ctx.restore();
+}
+
+async function saveImprovedFrame(autoLearn = false) {
+    const statusText = document.getElementById('editorStatusText');
+    if (statusText) statusText.innerText = autoLearn ? '⚡ Đang lưu & Model đang tự học...' : '💾 Đang lưu dữ liệu vào data/active/framcai_tien...';
+
+    try {
+        const payload = {
+            image_base64: editor.rawBase64,
+            objects: editor.objects,
+            auto_learn: autoLearn
+        };
+
+        const res = await fetch('/api/save_improved_frame', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(payload)
+        });
+
+        const data = await res.json();
+        if (data.status === 'success') {
+            closeKeypointEditor(true);
+            const notice = document.getElementById('statusNotice');
+            if (notice) {
+                notice.innerText = `🎉 ${data.message} ${autoLearn ? '(Model đã tự học 1 batch)' : ''}`;
+            }
+            fetchImprovedStats();
+        } else {
+            alert('Lỗi lưu frame: ' + (data.message || 'Lỗi server'));
+        }
+    } catch (err) {
+        console.error('Failed to save improved frame:', err);
+        alert('Lỗi kết nối khi lưu: ' + err.message);
+    }
+}
+
+async function fetchImprovedStats() {
+    try {
+        const res = await fetch('/api/improved_stats');
+        const data = await res.json();
+
+        const badge = document.getElementById('improvedCountBadge');
+        if (badge) badge.innerText = `${data.total_count || 0} Frames`;
+
+        const list = document.getElementById('recentImprovedList');
+        if (list && data.recent_samples) {
+            if (data.recent_samples.length === 0) {
+                list.innerHTML = '<em>Chưa có frame cải tiến nào được lưu.</em>';
+            } else {
+                list.innerHTML = data.recent_samples.slice(-4).reverse().map(s => `
+                    <div style="padding:2px 0; border-bottom:1px solid rgba(255,255,255,0.05)">
+                        ✅ <strong>${s.sample_id}</strong> (${s.cows_count} bò) - ${s.timestamp}
+                    </div>
+                `).join('');
+            }
+        }
+    } catch (err) {
+        console.warn('Failed to fetch improved stats:', err);
+    }
+}
+
+// =============================================================================
+// 10. YOUTUBE-STYLE VIDEO PLAYER CONTROLLER MODULE (LIVE DRAGGING & SCRUBBING)
+// =============================================================================
+let player = {
+    current_frame: 0,
+    total_frames: 0,
+    current_time_str: "00:00",
+    total_time_str: "00:00",
+    progress_percent: 0.0,
+    is_paused: false,
+    loop: true,
+    playback_speed: 1.0,
+    fps: 30.0
+};
+
+let isScrubbing = false;
+let scrubThrottleTimeout = null;
+
+async function fetchPlayerState() {
+    if (isScrubbing) return; // Don't overwrite UI while user is dragging scrubber!
+
+    try {
+        const res = await fetch('/api/player_state');
+        const data = await res.json();
+
+        player = { ...player, ...data };
+
+        // Update Timeline
+        const progressEl = document.getElementById('timelineProgress');
+        const scrubberEl = document.getElementById('timelineScrubber');
+        const pct = Math.max(0, Math.min(100, player.progress_percent || 0));
+
+        if (progressEl) progressEl.style.width = `${pct}%`;
+        if (scrubberEl) scrubberEl.style.left = `${pct}%`;
+
+        // Update Time & Frame Labels
+        const curTimeEl = document.getElementById('timeCurrent');
+        const totTimeEl = document.getElementById('timeTotal');
+        const frameTagEl = document.getElementById('frameCurrentTag');
+
+        if (curTimeEl) curTimeEl.innerText = player.current_time_str || "00:00";
+        if (totTimeEl) totTimeEl.innerText = player.total_time_str || "00:00";
+        if (frameTagEl) frameTagEl.innerText = `(Frame ${player.current_frame || 0}/${player.total_frames || 0})`;
+
+        // Update Play/Pause Icon
+        const playIcon = document.getElementById('playIcon');
+        if (playIcon) playIcon.innerText = player.is_paused ? '▶️' : '⏸️';
+
+        // Update Loop Status
+        const loopText = document.getElementById('loopStatusText');
+        const btnLoop = document.getElementById('btnLoop');
+        if (loopText) {
+            loopText.innerText = player.loop ? 'BẬT' : 'TẮT';
+            loopText.style.color = player.loop ? 'var(--accent-green)' : 'var(--text-muted)';
+        }
+        if (btnLoop) {
+            if (player.loop) btnLoop.classList.add('active');
+            else btnLoop.classList.remove('active');
+        }
+
+        // Update Speed Select
+        const speedSel = document.getElementById('speedSelect');
+        if (speedSel && document.activeElement !== speedSel) {
+            speedSel.value = String(player.playback_speed);
+        }
+
+    } catch (err) {
+        console.warn('Player poll error:', err);
+    }
+}
+
+async function playerTogglePlay() {
+    try {
+        const res = await fetch('/api/player_toggle', { method: 'POST' });
+        const data = await res.json();
+        player.is_paused = data.is_paused;
+        const playIcon = document.getElementById('playIcon');
+        if (playIcon) playIcon.innerText = player.is_paused ? '▶️' : '⏸️';
+        const notice = document.getElementById('statusNotice');
+        if (notice) notice.innerText = player.is_paused ? '⏸️ Video đã tạm dừng' : '▶️ Video đang phát';
+    } catch (err) {
+        console.error('Play toggle error:', err);
+    }
+}
+
+async function playerReplay() {
+    try {
+        await fetch('/api/player_replay', { method: 'POST' });
+        fetchPlayerState();
+        const notice = document.getElementById('statusNotice');
+        if (notice) notice.innerText = '🔄 Đã phát lại video từ đầu';
+    } catch (err) {
+        console.error('Replay error:', err);
+    }
+}
+
+async function playerStep(delta) {
+    try {
+        await fetch('/api/player_step', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ delta })
+        });
+        fetchPlayerState();
+        const notice = document.getElementById('statusNotice');
+        if (notice) notice.innerText = `⏭️ Đã chuyển ${delta > 0 ? '+' : ''}${delta} frame`;
+    } catch (err) {
+        console.error('Step error:', err);
+    }
+}
+
+async function playerJump(deltaSeconds) {
+    const deltaFrames = Math.round(deltaSeconds * (player.fps || 30.0));
+    await playerStep(deltaFrames);
+}
+
+async function playerSetSpeed(speedVal) {
+    const spd = parseFloat(speedVal) || 1.0;
+    try {
+        await fetch('/api/player_speed', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ speed: spd })
+        });
+        player.playback_speed = spd;
+        const notice = document.getElementById('statusNotice');
+        if (notice) notice.innerText = `⚡ Tốc độ phát: ${spd}x`;
+    } catch (err) {
+        console.error('Speed error:', err);
+    }
+}
+
+async function setTargetFps(fpsVal) {
+    const fps = parseInt(fpsVal) || 30;
+    state.target_fps = fps;
+    const fpsSel = document.getElementById('fpsSelect');
+    if (fpsSel) fpsSel.value = String(fps);
+
+    try {
+        await fetch('/api/player_fps', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ fps: fps })
+        });
+        const notice = document.getElementById('statusNotice');
+        const fpsLabel = fps >= 500 ? '♾️ MAX (Uncapped)' : `${fps} FPS`;
+        if (notice) notice.innerText = `🎯 Đã đổi tốc độ khung hình: ${fpsLabel}`;
+    } catch (err) {
+        console.error('FPS error:', err);
+    }
+}
+
+async function playerToggleLoop() {
+    const nextLoop = !player.loop;
+    try {
+        await fetch('/api/player_loop', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ loop: nextLoop })
+        });
+        player.loop = nextLoop;
+        fetchPlayerState();
+        const notice = document.getElementById('statusNotice');
+        if (notice) notice.innerText = `🔁 Lặp lại video: ${nextLoop ? 'BẬT' : 'TẮT'}`;
+    } catch (err) {
+        console.error('Loop error:', err);
+    }
+}
+
+// -----------------------------------------------------------------------------
+// Interactive Scrubbing Engine (Mouse Drag & Touch on Timeline)
+// -----------------------------------------------------------------------------
+function initTimelineScrubber() {
+    const container = document.getElementById('timelineContainer');
+    const hoverLine = document.getElementById('timelineHoverLine');
+    const tooltip = document.getElementById('timelineTooltip');
+    if (!container) return;
+
+    function calculatePercentFromEvent(e) {
+        const rect = container.getBoundingClientRect();
+        const clientX = (e.touches && e.touches.length > 0) ? e.touches[0].clientX : e.clientX;
+        const offsetX = Math.max(0, Math.min(rect.width, clientX - rect.left));
+        return Math.max(0, Math.min(100, (offsetX / rect.width) * 100));
+    }
+
+    function updateScrubberUI(pct) {
+        const progressEl = document.getElementById('timelineProgress');
+        const scrubberEl = document.getElementById('timelineScrubber');
+        if (progressEl) progressEl.style.width = `${pct}%`;
+        if (scrubberEl) scrubberEl.style.left = `${pct}%`;
+
+        // Estimate time label while dragging
+        const totSec = (player.total_frames / (player.fps || 25.0)) || 0;
+        const estCurSec = (pct / 100) * totSec;
+        const mins = String(Math.floor(estCurSec / 60)).padStart(2, '0');
+        const secs = String(Math.floor(estCurSec % 60)).padStart(2, '0');
+        const estFrame = Math.round((pct / 100) * (player.total_frames || 1));
+
+        const curTimeEl = document.getElementById('timeCurrent');
+        const frameTagEl = document.getElementById('frameCurrentTag');
+        if (curTimeEl) curTimeEl.innerText = `${mins}:${secs}`;
+        if (frameTagEl) frameTagEl.innerText = `(Frame ${estFrame}/${player.total_frames || 0})`;
+    }
+
+    function sendSeek(pct) {
+        fetch('/api/player_seek', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ percent: pct })
+        }).catch(console.warn);
+    }
+
+    // Hover Effect & Tooltip
+    container.addEventListener('mousemove', (e) => {
+        if (isScrubbing) return;
+        const pct = calculatePercentFromEvent(e);
+        if (hoverLine) hoverLine.style.width = `${pct}%`;
+        
+        if (tooltip && player.total_frames > 0) {
+            tooltip.style.display = 'block';
+            tooltip.style.left = `${pct}%`;
+            const totSec = (player.total_frames / (player.fps || 25.0)) || 0;
+            const estCurSec = (pct / 100) * totSec;
+            const mins = String(Math.floor(estCurSec / 60)).padStart(2, '0');
+            const secs = String(Math.floor(estCurSec % 60)).padStart(2, '0');
+            const estFrame = Math.round((pct / 100) * player.total_frames);
+            tooltip.innerText = `${mins}:${secs} (Frame ${estFrame})`;
+        }
+    });
+
+    container.addEventListener('mouseleave', () => {
+        if (!isScrubbing) {
+            if (hoverLine) hoverLine.style.width = '0%';
+            if (tooltip) tooltip.style.display = 'none';
+        }
+    });
+
+    // Start Dragging
+    function onScrubStart(e) {
+        e.preventDefault();
+        isScrubbing = true;
+        container.classList.add('dragging');
+        
+        const pct = calculatePercentFromEvent(e);
+        updateScrubberUI(pct);
+        sendSeek(pct);
+    }
+
+    container.addEventListener('mousedown', onScrubStart);
+    container.addEventListener('touchstart', onScrubStart, { passive: false });
+
+    // Drag in Progress
+    function onScrubMove(e) {
+        if (!isScrubbing) return;
+        e.preventDefault();
+        const pct = calculatePercentFromEvent(e);
+        updateScrubberUI(pct);
+
+        // Throttle backend calls during drag (every 60ms)
+        if (!scrubThrottleTimeout) {
+            scrubThrottleTimeout = setTimeout(() => {
+                sendSeek(pct);
+                scrubThrottleTimeout = null;
+            }, 60);
+        }
+    }
+
+    window.addEventListener('mousemove', onScrubMove);
+    window.addEventListener('touchmove', onScrubMove, { passive: false });
+
+    // End Dragging
+    function onScrubEnd(e) {
+        if (!isScrubbing) return;
+        isScrubbing = false;
+        container.classList.remove('dragging');
+        if (tooltip) tooltip.style.display = 'none';
+        if (hoverLine) hoverLine.style.width = '0%';
+
+        const pct = calculatePercentFromEvent(e);
+        sendSeek(pct);
+        setTimeout(fetchPlayerState, 150);
+    }
+
+    window.addEventListener('mouseup', onScrubEnd);
+    window.addEventListener('touchend', onScrubEnd);
+}
+
+// Global Keyboard Shortcuts (Like YouTube & Web Annotator)
+window.addEventListener('keydown', (e) => {
+    if (e.target.tagName === 'INPUT' || e.target.tagName === 'SELECT' || e.target.tagName === 'TEXTAREA') {
+        return;
+    }
+
+    // -------------------------------------------------------------------------
+    // A. Editor Keyboard Shortcuts (Active when Keypoint Editor is Open)
+    // -------------------------------------------------------------------------
+    if (editor && editor.isOpen) {
+        if (e.ctrlKey && (e.key === 's' || e.key === 'S')) {
+            e.preventDefault();
+            saveImprovedFrame(false);
+            return;
+        }
+
+        const key = e.key.toLowerCase();
+        if (e.key === 'Escape') {
+            e.preventDefault();
+            closeKeypointEditor(true);
+        } else if (key === 'z') {
+            e.preventDefault();
+            editorPrevCow();
+        } else if (key === 'x') {
+            e.preventDefault();
+            editorNextCow();
+        } else if (key === 'a') {
+            e.preventDefault();
+            cycleKeypoint(-1);
+        } else if (key === 's' && !e.ctrlKey) {
+            e.preventDefault();
+            cycleKeypoint(1);
+        } else if (e.code === 'Space' || key === 'v') {
+            e.preventDefault();
+            toggleActiveKptVisibility();
+        } else if (key === 'c') {
+            e.preventDefault();
+            deleteCurrentCow();
+        } else if (key === 'd') {
+            e.preventDefault();
+            addNewCowBox();
+        } else if (key === 'r') {
+            e.preventDefault();
+            resetCanvasZoom();
+        } else if (e.key >= '1' && e.key <= '9') {
+            const num = parseInt(e.key, 10);
+            if (num >= 1 && num <= 9) selectKeypoint(num - 1);
+        } else if (e.key === '0') {
+            selectKeypoint(9);
+        } else {
+            const extraKeys = { 'q': 10, 'w': 11, 'e': 12, 't': 13, 'y': 14, 'u': 15 };
+            if (extraKeys[key] !== undefined) {
+                selectKeypoint(extraKeys[key]);
+            }
+        }
+        return;
+    }
+
+    // -------------------------------------------------------------------------
+    // B. Player Global Keyboard Shortcuts (Active during Live Video Playback)
+    // -------------------------------------------------------------------------
+    if (e.code === 'Space' || e.key === 'k') {
+        e.preventDefault();
+        playerTogglePlay();
+    } else if (e.code === 'ArrowLeft') {
+        e.preventDefault();
+        if (e.shiftKey) playerJump(-5);
+        else playerStep(-1);
+    } else if (e.code === 'ArrowRight') {
+        e.preventDefault();
+        if (e.shiftKey) playerJump(5);
+        else playerStep(1);
+    } else if (e.key === 'j') {
+        playerJump(-5);
+    } else if (e.key === 'l') {
+        playerJump(5);
+    } else if (e.code === 'Home') {
+        e.preventDefault();
+        playerReplay();
+    }
+});
+
+// Initialize Scrubber listeners on DOM ready
+if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', initTimelineScrubber);
+} else {
+    initTimelineScrubber();
+}
+
+// Sync player state continuously
+fetchPlayerState();
+setInterval(fetchPlayerState, 300);
+
+// Sync stats on load
+fetchImprovedStats();
+setInterval(fetchImprovedStats, 5000);
+
+// Initial Sync
+fetchState();
+setInterval(fetchState, 1500);
+
+

@@ -1,0 +1,13 @@
+﻿# Detection training hyperparameters
+epochs: 150
+batch: 16
+imgsz: 640
+device: "0"
+workers: 4
+patience: 50
+amp: true
+cache: false
+mosaic: 1.0
+mixup: 0.0
+degrees: 0.0
+scale: 0.5

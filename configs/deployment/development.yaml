@@ -1,0 +1,7 @@
+﻿# Development environment settings
+debug: true
+api_host: "127.0.0.1"
+api_port: 8000
+database_url: "sqlite:///./cow_monitoring_dev.db"
+log_level: DEBUG
+hot_reload: true

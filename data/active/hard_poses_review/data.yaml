@@ -1,0 +1,6 @@
+path: D:\cow-monitoring\data\active\hard_poses_review
+train: images
+val: images
+names:
+  0: cow
+kpt_shape: [16, 3]

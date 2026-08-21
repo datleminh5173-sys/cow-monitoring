@@ -1,0 +1,8 @@
+path: D:/cow-monitoring/data/active/stage3_v7_pose
+train: images/train
+val: images/val
+names:
+  0: cow
+kpt_shape:
+- 16
+- 3

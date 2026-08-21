@@ -1,0 +1,10 @@
+path: D:/cow-monitoring/data/active/zenodo_5min_frames
+train: images/train
+val: images/train
+test: images/train
+
+nc: 1
+names:
+  0: cow
+
+# Images are unannotated source frames; use the web annotator before training.

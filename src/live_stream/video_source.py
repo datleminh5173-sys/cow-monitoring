@@ -1,0 +1,282 @@
+"""Video Source: High-Performance, Non-Blocking Video Capture & Seamless 0ms Looping."""
+
+from __future__ import annotations
+
+from pathlib import Path
+import threading
+import time
+import cv2
+import numpy as np
+from src.live_stream.config import WORKSPACE_ROOT
+
+class VideoSource:
+    """Thread-safe, non-blocking video frame provider with instant 0ms rewind on loop."""
+
+    def __init__(self, workspace_root: Path = WORKSPACE_ROOT):
+        self.workspace = workspace_root
+        self.cap: cv2.VideoCapture | None = None
+        self.current_video_path: str | None = None
+        
+        self.lock = threading.Lock()
+        self.latest_frame: np.ndarray | None = None
+        self.is_running: bool = False
+        self.is_paused: bool = False
+        self.worker_thread: threading.Thread | None = None
+        
+        self.fps: float = 30.0
+        self.target_fps: float = 30.0
+        self.frame_count: int = 0
+        self.current_frame_idx: int = 0
+        self.loop: bool = True
+        self.playback_speed: float = 1.0
+
+    def start(self, initial_video_path: str | None = None) -> None:
+        """Starts the background frame capture thread."""
+        if initial_video_path:
+            self.set_video_path(initial_video_path)
+        elif not self.current_video_path:
+            vids = self.get_discovered_videos()
+            if vids:
+                self.set_video_path(vids[0]["path"])
+
+        self.is_running = True
+        self.worker_thread = threading.Thread(target=self._capture_loop, daemon=True)
+        self.worker_thread.start()
+        print("🎬 [VideoSource] Capture worker thread started.")
+
+    def stop(self) -> None:
+        """Stops the capture worker thread."""
+        self.is_running = False
+        if self.worker_thread and self.worker_thread.is_alive():
+            self.worker_thread.join(timeout=1.0)
+        if self.cap:
+            self.cap.release()
+            self.cap = None
+
+    def play(self) -> None:
+        """Resumes video playback."""
+        self.is_paused = False
+        print("▶️ [VideoSource] Video playing.")
+
+    def pause(self) -> None:
+        """Pauses video on the current frame."""
+        self.is_paused = True
+        print("⏸️ [VideoSource] Video paused.")
+
+    def resume(self) -> None:
+        self.play()
+
+    def toggle_pause(self) -> bool:
+        """Toggles video pause state, returns new is_paused state."""
+        self.is_paused = not self.is_paused
+        return self.is_paused
+
+    def replay(self) -> None:
+        """Rewinds video back to frame 0 and starts playback."""
+        self.seek_frame(0)
+        self.is_paused = False
+
+    def seek_frame(self, frame_idx: int) -> bool:
+        """Seeks directly to an exact frame index."""
+        with self.lock:
+            if self.cap is None or not self.cap.isOpened():
+                return False
+            target_idx = max(0, min(self.frame_count - 1, int(frame_idx)))
+            self.cap.set(cv2.CAP_PROP_POS_FRAMES, target_idx)
+            ret, frame = self.cap.read()
+            if ret and frame is not None and frame.size > 0:
+                self.latest_frame = frame
+                self.current_frame_idx = target_idx
+                return True
+            return False
+
+    def seek_percent(self, pct: float) -> bool:
+        """Seeks by progress percentage (0.0 to 100.0)."""
+        if self.frame_count <= 0:
+            return False
+        target_frame = int((max(0.0, min(100.0, pct)) / 100.0) * (self.frame_count - 1))
+        return self.seek_frame(target_frame)
+
+    def step_frame(self, delta: int = 1) -> bool:
+        """Steps forward (+) or backward (-) by delta frames."""
+        target_frame = self.current_frame_idx + delta
+        success = self.seek_frame(target_frame)
+        self.is_paused = True  # Pause on target step for precise review
+        return success
+
+    def set_target_fps(self, fps: float) -> None:
+        """Sets target FPS limit (e.g. 30, 60, 120, or 999 for uncapped max speed)."""
+        self.target_fps = max(1.0, float(fps))
+
+    def set_playback_speed(self, speed: float) -> None:
+        """Sets playback speed multiplier (e.g. 0.25, 0.5, 1.0, 1.5, 2.0)."""
+        self.playback_speed = max(0.1, min(4.0, float(speed)))
+
+    def set_loop(self, enabled: bool) -> None:
+        """Toggles automatic loop rewind on EOF."""
+        self.loop = bool(enabled)
+
+    def get_player_state(self) -> dict:
+        """Returns full YouTube-like player metadata."""
+        cur_sec = (self.current_frame_idx / self.fps) if self.fps > 0 else 0.0
+        tot_sec = (self.frame_count / self.fps) if self.fps > 0 else 0.0
+        pct = (self.current_frame_idx / max(1, self.frame_count - 1)) * 100.0
+        return {
+            "current_frame": self.current_frame_idx,
+            "total_frames": self.frame_count,
+            "current_time_sec": round(cur_sec, 2),
+            "total_time_sec": round(tot_sec, 2),
+            "current_time_str": self._format_timestamp(cur_sec),
+            "total_time_str": self._format_timestamp(tot_sec),
+            "progress_percent": round(pct, 2),
+            "is_paused": self.is_paused,
+            "loop": self.loop,
+            "playback_speed": self.playback_speed,
+            "target_fps": int(self.target_fps),
+            "fps": round(self.fps, 1),
+            "video_name": Path(self.current_video_path).name if self.current_video_path else ""
+        }
+
+    @staticmethod
+    def _format_timestamp(seconds: float) -> str:
+        s = int(seconds)
+        mins = s // 60
+        secs = s % 60
+        return f"{mins:02d}:{secs:02d}"
+
+    def get_current_raw_frame(self) -> tuple[bool, np.ndarray | None]:
+        """Returns a pristine copy of the current raw unannotated frame."""
+        with self.lock:
+            if self.latest_frame is not None and self.latest_frame.size > 0:
+                return True, self.latest_frame.copy()
+            return False, None
+
+    def set_video_path(self, path: str) -> bool:
+        """Switches the active video file."""
+        target_path = Path(path)
+        if not target_path.exists():
+            target_path = self.workspace / path
+
+        if not target_path.exists():
+            print(f"❌ [VideoSource] Video path does not exist: {path}")
+            return False
+
+        with self.lock:
+            if self.cap is not None:
+                self.cap.release()
+            self.current_video_path = str(target_path.resolve())
+            self.cap = cv2.VideoCapture(self.current_video_path)
+            if self.cap.isOpened():
+                self.fps = max(10.0, self.cap.get(cv2.CAP_PROP_FPS) or 30.0)
+                self.frame_count = int(self.cap.get(cv2.CAP_PROP_FRAME_COUNT) or 0)
+                self.current_frame_idx = 0
+                ret, frame = self.cap.read()
+                if ret and frame is not None:
+                    self.latest_frame = frame
+                print(f"🎬 [VideoSource] Loaded video: {target_path.name} ({self.fps:.1f} FPS, {self.frame_count} frames)")
+                return True
+            else:
+                print(f"❌ [VideoSource] Failed to open video file: {target_path}")
+                self.cap = None
+                return False
+
+    def read(self) -> tuple[bool, np.ndarray | None]:
+        """Returns the latest available frame (thread-safe, non-blocking, NEVER black)."""
+        with self.lock:
+            if self.latest_frame is not None:
+                return True, self.latest_frame.copy()
+            return False, None
+
+    def _capture_loop(self) -> None:
+        """Continuous background thread for zero-lag frame reading and seamless 0ms loop rewind."""
+        reopen_cooldown = 0.0
+        while self.is_running:
+            try:
+                # If paused, hold current frame in memory and sleep
+                if self.is_paused:
+                    time.sleep(0.02)
+                    continue
+
+                need_reopen = False
+                with self.lock:
+                    if self.cap is None or not self.cap.isOpened():
+                        if self.current_video_path and time.time() > reopen_cooldown:
+                            need_reopen = True
+
+                if need_reopen:
+                    self.set_video_path(self.current_video_path)
+                    reopen_cooldown = time.time() + 0.5
+                    time.sleep(0.02)
+                    continue
+
+                with self.lock:
+                    if self.cap is None or not self.cap.isOpened():
+                        time.sleep(0.02)
+                        continue
+
+                    ret, frame = self.cap.read()
+
+                    # Handle End of File (EOF)
+                    if not ret or frame is None or frame.size == 0:
+                        if self.loop and self.current_video_path:
+                            # Seamlessly re-open VideoCapture to avoid codec flush issues on Windows
+                            self.cap.release()
+                            self.cap = cv2.VideoCapture(self.current_video_path)
+                            if self.cap.isOpened():
+                                ret, frame = self.cap.read()
+                                if ret and frame is not None and frame.size > 0:
+                                    self.latest_frame = frame
+                                    self.current_frame_idx = 0
+                            time.sleep(0.005)
+                            continue
+                        else:
+                            # Non-loop: Freeze on last frame gracefully without going black
+                            self.is_paused = True
+                            time.sleep(0.03)
+                            continue
+
+                    # Frame read successfully
+                    self.latest_frame = frame
+                    pos = self.cap.get(cv2.CAP_PROP_POS_FRAMES)
+                    if pos > 0:
+                        self.current_frame_idx = int(pos)
+                    else:
+                        self.current_frame_idx = (self.current_frame_idx + 1) % max(1, self.frame_count)
+
+                # Regulate frame capture timing based on target FPS and playback speed
+                if self.target_fps >= 500:
+                    time.sleep(0.0005)  # Max uncapped speed
+                else:
+                    eff_fps = self.target_fps * self.playback_speed
+                    target_interval = 1.0 / max(5.0, eff_fps)
+                    time.sleep(max(0.0005, target_interval * 0.75))
+
+            except Exception as e:
+                print(f"⚠️ [VideoSource] Capture glitch: {e}")
+                time.sleep(0.02)
+
+    def get_discovered_videos(self) -> list[dict]:
+        """Scans the workspace for demonstration video files."""
+        search_dirs = [
+            self.workspace / "runs" / "detect_demo_test",
+            self.workspace / "data" / "videos",
+            self.workspace / "runs",
+            self.workspace,
+        ]
+
+        found_map: dict[str, dict] = {}
+        for s_dir in search_dirs:
+            if not s_dir.exists():
+                continue
+            for ext in ("*.mp4", "*.avi", "*.mov", "*.mkv"):
+                for p in s_dir.glob(ext):
+                    if p.name not in found_map and p.is_file() and p.stat().st_size > 1024 * 100:
+                        size_mb = p.stat().st_size / (1024 * 1024)
+                        found_map[p.name] = {
+                            "name": p.name,
+                            "path": str(p.resolve()),
+                            "size_mb": round(size_mb, 1),
+                            "folder": p.parent.name
+                        }
+
+        return list(found_map.values())

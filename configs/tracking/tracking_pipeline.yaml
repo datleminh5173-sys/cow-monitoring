@@ -1,0 +1,7 @@
+﻿# Tracking pipeline settings
+default_tracker: botsort
+confidence: 0.25
+iou: 0.7
+track_buffer: 30
+max_age: 30
+min_hits: 3

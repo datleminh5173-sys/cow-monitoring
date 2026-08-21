@@ -1,0 +1,14 @@
+{
+  "name": "NWAFU-Cattle",
+  "source_url": "https://drive.google.com/uc?export=download&id=1bLQFHd9rqllmEaYvbcAqEBJtlyfuKPdP",
+  "reference_url": "https://doi.org/10.1016/j.compag.2019.104885",
+  "downloaded_archive": "NWAFU_CattleDataset.zip",
+  "sha256": "4EDA86310A0C9847290EDE001A39DAEA3D5624C4D08AC10E6FBEE17A1611362E",
+  "image_count": 2134,
+  "annotation_count": 2134,
+  "keypoint_count": 16,
+  "annotation_format": "NWAFU legacy text: 18 lines per image; converted source must preserve the 16-joint order and visibility flags",
+  "license": "Not specified by the download page; retain source attribution and verify terms before redistribution",
+  "status": "downloaded_and_verified",
+  "notes": "Images contain varied dairy/beef cattle poses captured in natural field conditions. The archive is kept intact under raw/ for reproducibility."
+}

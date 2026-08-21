@@ -1,0 +1,57 @@
+stages:
+  1:
+    name: cow_detection_stage1_full_v1
+    type: yolo_detection
+    build_script: scripts/build_stage1_full.py
+    build_args:
+      - --video-source
+      - data/sources/stage1_video_full_autolabel_v1
+      - --out
+      - data/active/stage1_full
+      - --exclude-hashes
+      - data/reports/stage1_full_excluded_hashes.json
+    data: data/active/stage1_full/data.yaml
+    root: data/active/stage1_full
+    model: models/pretrained/yolo26m.pt
+    train_module: src.detection.train_detector
+    output_name: train-stage1-full-v1
+  2:
+    name: cow_tracking
+    type: yolo_tracking
+    model_candidates:
+      - runs/detect/runs/detect/train-stage1-full-v1/weights/best.pt
+    source: data/sources/raw/videos
+    tracker: botsort.yaml
+    output: runs/track
+    run_module: src.tracking.track_cows
+  3:
+    name: pose_estimation_cow16_v7
+    type: yolo_pose
+    prebuilt: true
+    source_root: data/active/stage3_v7_pose
+    data: data/active/stage3_v7_pose/data.yaml
+    root: data/active/stage3_v7_pose
+    model: models/pretrained/yolo26s-pose.pt
+    pose_kpts: 16
+    train_module: src.pose.train_pose
+    additional_pose_datasets:
+      - name: livestock18_cattle
+        root: data/active/stage3/cow18_livestock
+        data: data/active/stage3/cow18_livestock/data.yaml
+        pose_kpts: 18
+        license: CC-BY-4.0
+  4:
+    name: weight_estimation_and_lameness
+    type: weight_and_behavior
+    root: data/active/stage4/lameness_reference
+    labels: data/active/stage4/lameness_reference/labels.csv
+    keypoints: data/active/stage4/lameness_reference/keypoints
+    weight_root: data/active/stage4/weight
+    weight_labels: data/active/stage4/weight/weight_labels.csv
+    task: binary
+    output: models/stage4/lameness_binary_reference17.json
+    train_module: src.behavior.train_lameness
+    behavior_root: data/active/stage4/cvb11_actions
+    behavior_data: data/active/stage4/cvb11_actions/data.yaml
+    behavior_license: CC-BY-NC-SA-4.0
+    behavior_note: Separate visible-behavior dataset; do not mix with lameness labels.

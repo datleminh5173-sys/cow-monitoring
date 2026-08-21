@@ -1,0 +1,30 @@
+{
+  "dataset_name": "Stage 3 Expanded Cow Pose Dataset (16-Keypoints Mapped)",
+  "total_unique_images": 4296,
+  "total_instances": 5115,
+  "keypoint_schema": [
+    "head_top",
+    "neck",
+    "spine",
+    "right_front_leg_root",
+    "right_front_knee",
+    "right_front_hoof",
+    "left_front_leg_root",
+    "left_front_knee",
+    "left_front_hoof",
+    "coccyx",
+    "right_hind_leg_root",
+    "right_hind_knee",
+    "right_hind_hoof",
+    "left_hind_leg_root",
+    "left_hind_knee",
+    "left_hind_hoof"
+  ],
+  "kpt_count": 16,
+  "splits": {
+    "train": 3222,
+    "val": 644,
+    "test": 430
+  },
+  "data_yaml_path": "D:/cow-monitoring/data/active/stage3_expanded/data.yaml"
+}

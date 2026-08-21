@@ -1,0 +1,29 @@
+schema: cow_pose_18_unmapped_v1
+purpose: Runtime Stage 2 + Stage 3 tracks awaiting farm locomotion labels.
+keypoints:
+  - pose_00
+  - pose_01
+  - pose_02
+  - pose_03
+  - pose_04
+  - pose_05
+  - pose_06
+  - pose_07
+  - pose_08
+  - pose_09
+  - pose_10
+  - pose_11
+  - pose_12
+  - pose_13
+  - pose_14
+  - pose_15
+  - pose_16
+  - pose_17
+score_scale:
+  1: normal
+  2: imperfect_or_mild
+  3: impaired
+  4: severely_impaired
+recommended_task: binary
+warning: Anatomical identities are not documented by the current Stage 3 source dataset.
+

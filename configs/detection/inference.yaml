@@ -1,0 +1,7 @@
+﻿# Detection inference settings
+confidence: 0.25
+iou: 0.7
+max_det: 100
+classes: [0]  # cow only
+half: false
+agnostic_nms: false

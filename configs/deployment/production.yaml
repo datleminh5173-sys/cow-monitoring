@@ -1,0 +1,9 @@
+﻿# Production deployment settings
+debug: false
+api_host: "0.0.0.0"
+api_port: 8000
+database_url: "postgresql://<DB_USER>:<DB_PASSWORD>@<DB_HOST>:5432/cow_monitoring"
+log_level: WARNING
+inference_device: "0"
+max_concurrent_streams: 8
+ssl_enabled: true

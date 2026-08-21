@@ -1,0 +1,10 @@
+﻿# Barn camera configuration
+cameras:
+  - camera_id: barn_cam_01
+    url: "rtsp://<CAMERA_USER>:<CAMERA_PASSWORD>@<CAMERA_HOST>:554/stream1"
+    location: "Chuong 1 - Goc trai"
+    type: rgb
+    resolution: [1920, 1080]
+    fps: 25
+    zones: [feeding, resting]
+    enabled: true

@@ -1,0 +1,7 @@
+﻿# Robot controller configuration
+enabled: false
+communication: mqtt  # mqtt, modbus
+host: "127.0.0.1"
+port: 1883
+max_speed: 0.5
+task_timeout_seconds: 300
