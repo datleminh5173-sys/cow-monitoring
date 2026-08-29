@@ -227,30 +227,41 @@ class InferencePipeline:
                         use_crop_zoom = getattr(config, "crop_zoom_pose", False)
                         
                         if use_crop_zoom:
-                            # 2-STAGE CROP-ZOOM POSE: Cắt từng con bò và phóng to lên crop_imgsz để nhận diện khớp siêu nét
+                            # SMART MOTION CROP POSE: Cắt phóng to siêu nét cho toàn bộ bò chuyển động & làm mới định kỳ
                             crop_size = getattr(config, "crop_imgsz", 640)
                             crops_batch = []
                             metas = []
-                            for trk in active_tracks:
-                                c_img, meta = letterbox_crop(frame, trk.box, target_size=crop_size, pad_ratio=0.18)
-                                crops_batch.append(c_img)
-                                metas.append(meta)
-                                
-                            pose_batch_res = pose_m(crops_batch, imgsz=crop_size, conf=max(0.08, config.conf - 0.12), device=config.device, verbose=False)
+                            target_trks = []
                             
-                            for trk_idx, (trk, p_res, meta) in enumerate(zip(active_tracks, pose_batch_res, metas)):
-                                if p_res.keypoints is not None and len(p_res.keypoints) > 0:
-                                    k_crop = p_res.keypoints.data[0].cpu().numpy()
-                                    raw_kpt = unproject_keypoints(k_crop, meta)
-                                    if config.enable_tracking:
-                                        real_kpts = self.kpt_smoother.update(trk.track_id, raw_kpt)
+                            for trk in active_tracks:
+                                needs_pose = (
+                                    trk.kpts is None or
+                                    trk.velocity > 0.8 or
+                                    (trk.age % 8 == 0)
+                                )
+                                if needs_pose:
+                                    c_img, meta = letterbox_crop(frame, trk.box, target_size=crop_size, pad_ratio=0.18)
+                                    crops_batch.append(c_img)
+                                    metas.append(meta)
+                                    target_trks.append(trk)
+                                    
+                            if len(crops_batch) > 0:
+                                pose_batch_res = pose_m(crops_batch, imgsz=crop_size, conf=max(0.08, config.conf - 0.12), device=config.device, verbose=False)
+                                for trk, p_res, meta in zip(target_trks, pose_batch_res, metas):
+                                    if p_res.keypoints is not None and len(p_res.keypoints) > 0:
+                                        k_crop = p_res.keypoints.data[0].cpu().numpy()
+                                        raw_kpt = unproject_keypoints(k_crop, meta)
+                                        if config.enable_tracking:
+                                            real_kpts = self.kpt_smoother.update(trk.track_id, raw_kpt)
+                                        else:
+                                            real_kpts = raw_kpt
+                                        trk.update_pose(real_kpts)
+                                    elif trk.kpts is not None:
+                                        pass
                                     else:
-                                        real_kpts = raw_kpt
-                                    trk.update_pose(real_kpts)
-                                elif trk.kpts is not None:
-                                    pass  # Keep previous smoothed skeleton for continuity
-                                else:
-                                    trk.update_pose(np.zeros((16, 3), dtype=np.float32))
+                                        trk.update_pose(np.zeros((16, 3), dtype=np.float32))
+
+                            for trk in active_tracks:
                                 kpts_mapped.append(trk.kpts if trk.kpts is not None else np.zeros((16, 3), dtype=np.float32))
                         else:
                             # Fast single pass on full frame (scales to 30+ cows in 35ms)

@@ -2469,12 +2469,87 @@ setInterval(fetchImprovedStats, 5000);
 fetchState();
 setInterval(fetchState, 1500);
 
+let currentEngine = 'pytorch';
 let ttaEnabled = false;
 
+async function switchEngine(type) {
+    currentEngine = type;
+    document.querySelectorAll('.btn-eng').forEach(btn => btn.classList.remove('active'));
+    document.getElementById(`btnEngine_${type}`)?.classList.add('active');
+    
+    const badge = document.getElementById('engineBadge');
+    const statusMsg = document.getElementById('engineStatusMsg');
+    
+    if (type === 'pytorch') {
+        if (badge) {
+            badge.style.color = '#10b981';
+            badge.style.borderColor = '#10b981';
+            badge.innerHTML = '🟢 PyTorch CUDA (ON)';
+        }
+        if (statusMsg) statusMsg.innerHTML = '<span style="color:var(--emerald-400)">🔥 Đang chạy PyTorch CUDA gốc (GPU RTX)</span>';
+        await fetch('/api/select_model', {
+            method: 'POST',
+            headers: {'Content-Type': 'application/json'},
+            body: JSON.stringify({model_type: 'pose', path: state.pose_model_path || 'runs/pose/runs/pose/train-stage3-v8.8-yolo26x-pose-master-s1-640/weights/best.pt', mode: state.mode})
+        });
+    } else if (type === 'tensorrt') {
+        if (badge) {
+            badge.style.color = 'var(--cyan-400)';
+            badge.style.borderColor = 'var(--cyan-400)';
+            badge.innerHTML = '⚡ TensorRT GPU (ON)';
+        }
+        if (statusMsg) statusMsg.innerHTML = '<span style="color:var(--cyan-400)">⚡ Đang nạp động cơ TensorRT FP16 siêu tốc...</span>';
+        const resp = await fetch('/api/select_model', {
+            method: 'POST',
+            headers: {'Content-Type': 'application/json'},
+            body: JSON.stringify({model_type: 'pose', path: 'yolo26l-pose.engine', mode: state.mode})
+        });
+        const data = await resp.json();
+        if (data.status !== 'success') {
+            if (statusMsg) statusMsg.innerHTML = '<span style="color:var(--amber-400)">⚠️ Chưa có file .engine! Bấm [⚙️ Biên Dịch .engine] bên dưới để tạo!</span>';
+        }
+    } else if (type === 'openvino') {
+        if (badge) {
+            badge.style.color = 'var(--emerald-400)';
+            badge.style.borderColor = 'var(--emerald-400)';
+            badge.innerHTML = '💎 OpenVINO CPU (ON)';
+        }
+        if (statusMsg) statusMsg.innerHTML = '<span style="color:var(--emerald-400)">💎 Đang nạp động cơ OpenVINO CPU...</span>';
+        const resp = await fetch('/api/select_model', {
+            method: 'POST',
+            headers: {'Content-Type': 'application/json'},
+            body: JSON.stringify({model_type: 'pose', path: 'yolo26l-pose_openvino_model', mode: state.mode})
+        });
+        const data = await resp.json();
+        if (data.status !== 'success') {
+            if (statusMsg) statusMsg.innerHTML = '<span style="color:var(--amber-400)">⚠️ Chưa có OpenVINO! Bấm [⚙️ Biên Dịch .xml] bên dưới để tạo!</span>';
+        }
+    }
+    fetchState();
+}
+
+function toggleTTA() {
+    ttaEnabled = !ttaEnabled;
+    const btn = document.getElementById('btnToggleTTA');
+    if (btn) {
+        if (ttaEnabled) {
+            btn.style.background = 'linear-gradient(135deg, rgba(245, 158, 11, 0.25), rgba(217, 119, 6, 0.25))';
+            btn.style.borderColor = 'var(--amber-400)';
+            btn.style.color = '#fff';
+            btn.innerText = '🔍 TTA Bắt Nét (Test-Time Augment): BẬT (ON)';
+        } else {
+            btn.style.background = 'rgba(255,255,255,0.05)';
+            btn.style.borderColor = 'var(--border-subtle)';
+            btn.style.color = 'var(--text-secondary)';
+            btn.innerText = '🔍 TTA Bắt Nét (Test-Time Augment): TẮT (OFF)';
+        }
+    }
+}
+
 async function triggerTensorRTExport() {
-    const statusMsg = document.getElementById('tensorrtStatusMsg');
+    const statusMsg = document.getElementById('engineStatusMsg');
     const btn = document.getElementById('btnExportTensorRT');
-    if (statusMsg) statusMsg.innerHTML = '⏳ Đang tối ưu và xuất TensorRT Engine (.engine)... (Vui lòng đợi 1-2 phút)';
+    if (statusMsg) statusMsg.innerHTML = '⏳ Đang tối ưu và biên dịch TensorRT Engine (.engine)... (Mất khoảng 1–2 phút)';
     if (btn) btn.disabled = true;
     try {
         const resp = await fetch('/api/export_tensorrt', {
@@ -2484,7 +2559,7 @@ async function triggerTensorRTExport() {
         });
         const data = await resp.json();
         if (data.status === 'success') {
-            if (statusMsg) statusMsg.innerHTML = '<span style="color:var(--emerald-400)">✅ Xuất TensorRT thành công: ' + data.engine_path + '</span>';
+            if (statusMsg) statusMsg.innerHTML = '<span style="color:var(--emerald-400)">✅ Đã biên dịch xong TensorRT! Bấm [⚡ TensorRT] ở trên để chạy ngay.</span>';
             fetchState();
         } else {
             if (statusMsg) statusMsg.innerHTML = '<span style="color:var(--rose-400)">❌ Lỗi: ' + (data.message || 'Không xác định') + '</span>';
@@ -2497,7 +2572,7 @@ async function triggerTensorRTExport() {
 }
 
 async function triggerOpenVINOExport() {
-    const statusMsg = document.getElementById('engineStatusMsg') || document.getElementById('tensorrtStatusMsg');
+    const statusMsg = document.getElementById('engineStatusMsg');
     const btn = document.getElementById('btnExportOpenVINO');
     if (statusMsg) statusMsg.innerHTML = '⏳ Đang chuyển đổi sang OpenVINO IR (.xml/.bin)... (Mất khoảng 5–10 giây)';
     if (btn) btn.disabled = true;
@@ -2509,7 +2584,7 @@ async function triggerOpenVINOExport() {
         });
         const data = await resp.json();
         if (data.status === 'success') {
-            if (statusMsg) statusMsg.innerHTML = '<span style="color:var(--emerald-400)">💎 Xuất OpenVINO thành công: ' + data.openvino_path + '</span>';
+            if (statusMsg) statusMsg.innerHTML = '<span style="color:var(--emerald-400)">💎 Đã xuất xong OpenVINO! Bấm [💎 OpenVINO] ở trên để chạy ngay.</span>';
             fetchState();
         } else {
             if (statusMsg) statusMsg.innerHTML = '<span style="color:var(--rose-400)">❌ Lỗi: ' + (data.message || 'Không xác định') + '</span>';
@@ -2518,24 +2593,6 @@ async function triggerOpenVINOExport() {
         if (statusMsg) statusMsg.innerHTML = '<span style="color:var(--rose-400)">❌ Lỗi kết nối: ' + e + '</span>';
     } finally {
         if (btn) btn.disabled = false;
-    }
-}
-
-async function loadActiveOpenVINO() {
-    const statusMsg = document.getElementById('engineStatusMsg') || document.getElementById('tensorrtStatusMsg');
-    try {
-        const resp = await fetch('/api/select_model', {
-            method: 'POST',
-            headers: {'Content-Type': 'application/json'},
-            body: JSON.stringify({model_type: 'pose', path: 'yolo26l-pose_openvino_model', mode: state.mode})
-        });
-        const data = await resp.json();
-        if (data.status === 'success') {
-            if (statusMsg) statusMsg.innerHTML = '<span style="color:var(--emerald-400)">🚀 Đã nạp động cơ OpenVINO IR siêu tốc!</span>';
-            fetchState();
-        }
-    } catch (e) {
-        if (statusMsg) statusMsg.innerHTML = '<span style="color:var(--rose-400)">❌ Lỗi nạp OpenVINO: ' + e + '</span>';
     }
 }
 

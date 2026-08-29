@@ -346,26 +346,34 @@
                     <!-- E. 🚀 YOLO26 SUPERCHARGED ENGINES (TensorRT & OpenVINO) -->
                     <div class="panel-card" style="border: 1px solid rgba(0, 242, 254, 0.3); background: rgba(0, 242, 254, 0.03);">
                         <div class="panel-card-title">
-                            <span style="color: var(--cyan-400); font-weight: 700;">⚡ Động Cơ Siêu Cấp v2</span>
-                            <span class="sync-badge" style="color: var(--cyan-400); border-color: var(--cyan-400);">OpenVINO / TensorRT</span>
+                            <span style="color: var(--cyan-400); font-weight: 700;">⚡ ĐỘNG CƠ SUY LUẬN AI</span>
+                            <span id="engineBadge" class="sync-badge" style="color: #10b981; border-color: #10b981; font-weight:700;">🟢 PyTorch CUDA</span>
                         </div>
-                        <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin-top: 6px;">
-                            <button class="btn-ctrl" id="btnExportTensorRT" onclick="triggerTensorRTExport()" style="background: linear-gradient(135deg, rgba(0,242,254,0.2), rgba(79,172,254,0.2)); border-color: var(--cyan-400); color: #fff; font-weight: 700; font-size: 0.70rem; padding: 7px 4px;">
-                                ⚡ Xuất TensorRT (GPU)
+                        
+                        <!-- 1. Chọn Động Cơ Đang Chạy -->
+                        <div style="font-size:0.65rem; color:var(--text-tertiary); margin: 6px 0 3px 0;">CHỌN ĐỘNG CƠ ĐANG CHẠY (BẤM ĐỂ BẬT/TẮT):</div>
+                        <div class="btn-group" style="margin-bottom:6px">
+                            <button class="btn-opt btn-eng active" id="btnEngine_pytorch" onclick="switchEngine('pytorch')">🔥 PyTorch (GPU)</button>
+                            <button class="btn-opt btn-eng" id="btnEngine_tensorrt" onclick="switchEngine('tensorrt')">⚡ TensorRT (GPU)</button>
+                            <button class="btn-opt btn-eng" id="btnEngine_openvino" onclick="switchEngine('openvino')">💎 OpenVINO (CPU)</button>
+                        </div>
+
+                        <!-- 2. Nút Biên dịch mô hình mới -->
+                        <div style="font-size:0.65rem; color:var(--text-tertiary); margin: 6px 0 3px 0;">CÔNG CỤ BIÊN DỊCH MÔ HÌNH:</div>
+                        <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 6px;">
+                            <button class="btn-ctrl" id="btnExportTensorRT" onclick="triggerTensorRTExport()" style="background: rgba(0,242,254,0.1); border-color: var(--cyan-400); color: var(--cyan-400); font-size: 0.68rem; padding: 6px 4px; font-weight: 600;">
+                                ⚙️ Biên Dịch .engine
                             </button>
-                            <button class="btn-ctrl" id="btnExportOpenVINO" onclick="triggerOpenVINOExport()" style="background: linear-gradient(135deg, rgba(16,185,129,0.2), rgba(5,150,105,0.2)); border-color: var(--emerald-400); color: #fff; font-weight: 700; font-size: 0.70rem; padding: 7px 4px;">
-                                💎 Xuất OpenVINO (CPU)
+                            <button class="btn-ctrl" id="btnExportOpenVINO" onclick="triggerOpenVINOExport()" style="background: rgba(16,185,129,0.1); border-color: var(--emerald-400); color: var(--emerald-400); font-size: 0.68rem; padding: 6px 4px; font-weight: 600;">
+                                ⚙️ Biên Dịch .xml
                             </button>
                         </div>
-                        <div style="display: flex; gap: 6px; margin-top: 6px;">
-                            <button class="btn-ctrl" id="btnToggleTTA" onclick="toggleTTA()" style="flex: 1; background: rgba(255,255,255,0.05); border-color: var(--border-subtle); color: var(--text-secondary); font-size: 0.70rem; padding: 6px 4px;">
-                                🔍 TTA Bắt Nét (Off)
-                            </button>
-                            <button class="btn-ctrl" id="btnLoadOpenVINO" onclick="loadActiveOpenVINO()" style="flex: 1; background: rgba(16,185,129,0.1); border-color: var(--emerald-400); color: var(--emerald-400); font-size: 0.70rem; padding: 6px 4px;">
-                                🚀 Chạy OpenVINO
+                        <div style="margin-top:6px;">
+                            <button class="btn-ctrl" id="btnToggleTTA" onclick="toggleTTA()" style="width:100%; background: rgba(255,255,255,0.05); border-color: var(--border-subtle); color: var(--text-secondary); font-size: 0.70rem; padding: 6px 4px; font-weight:600; transition:all 0.2s ease;">
+                                🔍 TTA Bắt Nét (Test-Time Augment): TẮT (OFF)
                             </button>
                         </div>
-                        <div id="engineStatusMsg" style="font-size: 0.65rem; color: var(--text-tertiary); margin-top: 4px; text-align: center;"></div>
+                        <div id="engineStatusMsg" style="font-size: 0.68rem; color: var(--text-tertiary); margin-top: 6px; text-align: center; min-height: 18px;"></div>
                     </div>
                 </div>
 
