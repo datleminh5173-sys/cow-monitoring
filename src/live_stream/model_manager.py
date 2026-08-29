@@ -82,6 +82,7 @@ class ModelManager:
         with self._lock:
             if self._models["pose"] is None:
                 candidates = [
+                    self.workspace / "runs/pose/runs/pose/train-stage3-v8.8-yolo26x-pose-master-s1-640/weights/best.pt",
                     self.workspace / "runs/pose/runs/pose/train-stage3-v8.7-yolo26x-pose-master/weights/best.pt",
                     self.workspace / "runs/pose/runs/pose/train-stage3-v8.6-yolo26l-pose-master/weights/best.pt",
                     self.workspace / "runs/pose/runs/pose/train-stage3-v8.5-yolo26l-pose-master/weights/best.pt",

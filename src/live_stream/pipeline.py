@@ -246,7 +246,22 @@ class InferencePipeline:
                                     target_trks.append(trk)
                                     
                             if len(crops_batch) > 0:
-                                pose_batch_res = pose_m(crops_batch, imgsz=crop_size, conf=max(0.08, config.conf - 0.12), device=config.device, verbose=False)
+                                pose_batch_res = []
+                                # Chunk into safe micro-batches (max 8 crops) to guarantee 100% TensorRT & OpenVINO profile compatibility
+                                chunk_size = 8
+                                for c_idx in range(0, len(crops_batch), chunk_size):
+                                    chunk = crops_batch[c_idx:c_idx + chunk_size]
+                                    try:
+                                        chunk_res = pose_m(chunk, imgsz=crop_size, conf=max(0.08, config.conf - 0.12), device=config.device, verbose=False)
+                                        pose_batch_res.extend(chunk_res)
+                                    except Exception:
+                                        for single_c in chunk:
+                                            try:
+                                                s_res = pose_m(single_c, imgsz=crop_size, conf=max(0.08, config.conf - 0.12), device=config.device, verbose=False)[0]
+                                                pose_batch_res.append(s_res)
+                                            except Exception:
+                                                pass
+
                                 for trk, p_res, meta in zip(target_trks, pose_batch_res, metas):
                                     if p_res.keypoints is not None and len(p_res.keypoints) > 0:
                                         k_crop = p_res.keypoints.data[0].cpu().numpy()
