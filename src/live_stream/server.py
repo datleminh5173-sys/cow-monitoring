@@ -1068,6 +1068,9 @@ def run_server(port: int = 8090, device: str = "0"):
             pm = model_manager.get_pose_model()
             sm = model_manager.get_seg_model()
             depm = model_manager.get_depth_model()
+            # Pre-cache the PyTorch model in engine cache so first switch is instant
+            if pm is not None and model_manager._engine_models["pytorch"] is None:
+                model_manager._engine_models["pytorch"] = pm
             config.model_name = "🌟 YOLO26L 3-in-1 Engine (Detect + Pose + Seg + Depth)"
 
             # Fast warmup on CUDA
