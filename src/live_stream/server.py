@@ -107,8 +107,10 @@ def inference_worker_loop():
                     err_count = 0
                 except Exception as pipe_err:
                     err_count += 1
-                    if err_count % 30 == 1:
+                    if err_count % 15 == 1:
+                        import traceback
                         print(f"⚠️ [Server] Pipeline error (recovering): {pipe_err}")
+                        traceback.print_exc()
                     annotated = frame
             else:
                 annotated = frame

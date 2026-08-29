@@ -68,8 +68,10 @@ class InferencePipeline:
         return self.kinematics_engine.get_summary()
 
     def is_ready(self) -> bool:
-        """Returns True if both detect and pose models are loaded in memory."""
-        return (self.model_manager._models.get("detect") is not None) and (self.model_manager._models.get("pose") is not None)
+        """Ensures both detect and pose models are loaded in memory."""
+        d = self.model_manager.get_detect_model()
+        p = self.model_manager.get_pose_model()
+        return (d is not None) and (p is not None)
 
     def reset(self) -> None:
         """Resets tracking history between video loads/seeks."""
