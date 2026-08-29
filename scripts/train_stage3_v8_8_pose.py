@@ -29,8 +29,9 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument("--data", type=Path, default=DEFAULT_DATA)
     parser.add_argument("--model", type=Path, default=DEFAULT_MODEL)
     parser.add_argument("--device", default="0")
-    parser.add_argument("--workers", type=int, default=4)
-    parser.add_argument("--cache", default="ram", choices=["ram", "disk", "none"], help="Data caching mode")
+    parser.add_argument("--batch", type=int, default=4, help="Batch size (default: 4)")
+    parser.add_argument("--workers", type=int, default=4, help="Worker threads (default: 4)")
+    parser.add_argument("--cache", default="none", choices=["ram", "disk", "none"], help="Data caching mode (default: none)")
     parser.add_argument("--name", default="train-stage3-v8.8-yolo26x-pose-master")
     parser.add_argument("--resume", action="store_true", default=True, help="Auto resume from latest last.pt if available")
     parser.add_argument("--smoke", action="store_true", help="Smoke test 1 epoch per stage")
@@ -87,7 +88,7 @@ def train_v8_8(args: argparse.Namespace) -> None:
             cache=cache_val,
             epochs=s1_epochs,
             imgsz=640,
-            batch=6,
+            batch=args.batch,
             
             optimizer="AdamW",
             lr0=0.004,
