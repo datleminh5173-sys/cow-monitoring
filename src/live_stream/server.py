@@ -165,6 +165,8 @@ class SettingsPayload(BaseModel):
     layer_depth: bool | None = None
     crop_zoom_pose: bool | None = None
     crop_imgsz: int | None = None
+    engine_type: str | None = None
+    enable_tta: bool | None = None
     focused_cow_id: int | None = None
     clear_focus: bool | None = None
     target_fps: int | None = None
@@ -255,6 +257,8 @@ def get_state():
         "layer_depth": getattr(config, "layer_depth", False),
         "crop_zoom_pose": getattr(config, "crop_zoom_pose", True),
         "crop_imgsz": getattr(config, "crop_imgsz", 640),
+        "engine_type": getattr(config, "engine_type", "pytorch"),
+        "enable_tta": getattr(config, "enable_tta", False),
         "focused_cow_id": getattr(config, "focused_cow_id", None),
         "target_fps": getattr(config, "target_fps", 30),
         "enable_anti_duplicate": config.enable_anti_duplicate,
@@ -317,6 +321,10 @@ def update_settings(payload: SettingsPayload):
     if payload.layer_depth is not None: config.layer_depth = payload.layer_depth
     if payload.crop_zoom_pose is not None: config.crop_zoom_pose = payload.crop_zoom_pose
     if payload.crop_imgsz is not None: config.crop_imgsz = payload.crop_imgsz
+    if payload.engine_type is not None:
+        config.engine_type = payload.engine_type
+        model_manager.set_engine(payload.engine_type)
+    if payload.enable_tta is not None: config.enable_tta = payload.enable_tta
     if payload.clear_focus:
         config.focused_cow_id = None
     elif payload.focused_cow_id is not None:

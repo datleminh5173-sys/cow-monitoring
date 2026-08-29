@@ -137,6 +137,8 @@ class LiveConfig:
     layer_depth: bool = False     # Layer 7: 3D Depth Relief Overlay
     crop_zoom_pose: bool = True   # 2-Stage High-Res Per-Cow Crop & Zoom Pose Mode
     crop_imgsz: int = 640         # Per-Cow Crop Pose Inference Size (320, 384, 480, 640, 800, 1024)
+    engine_type: str = "pytorch"  # "pytorch", "tensorrt", "openvino"
+    enable_tta: bool = False      # Test-Time Augmentation
     focused_cow_id: int | None = None # Target Cow Inspector Focus Mode (None = Show all)
 
     # Heat-stress monitoring.  None means no sensor/manual reading is available.

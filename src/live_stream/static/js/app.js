@@ -166,6 +166,44 @@ function updateUI() {
         }
     }
 
+    // Sync Engine buttons & badge
+    const eng = state.engine_type || 'pytorch';
+    document.querySelectorAll('.btn-eng').forEach(btn => btn.classList.remove('active'));
+    document.getElementById(`btnEngine_${eng}`)?.classList.add('active');
+    
+    const badge = document.getElementById('engineBadge');
+    if (badge) {
+        if (eng === 'tensorrt') {
+            badge.style.color = 'var(--cyan-400)';
+            badge.style.borderColor = 'var(--cyan-400)';
+            badge.innerHTML = '⚡ TensorRT GPU';
+        } else if (eng === 'openvino') {
+            badge.style.color = 'var(--emerald-400)';
+            badge.style.borderColor = 'var(--emerald-400)';
+            badge.innerHTML = '💎 OpenVINO CPU';
+        } else {
+            badge.style.color = '#10b981';
+            badge.style.borderColor = '#10b981';
+            badge.innerHTML = '🟢 PyTorch CUDA';
+        }
+    }
+
+    // Sync TTA button
+    const btnTta = document.getElementById('btnToggleTTA');
+    if (btnTta) {
+        if (state.enable_tta) {
+            btnTta.style.background = 'linear-gradient(135deg, rgba(245, 158, 11, 0.25), rgba(217, 119, 6, 0.25))';
+            btnTta.style.borderColor = 'var(--amber-400)';
+            btnTta.style.color = '#fff';
+            btnTta.innerText = '🔍 TTA Bắt Nét (Test-Time Augment): BẬT (ON)';
+        } else {
+            btnTta.style.background = 'rgba(255,255,255,0.05)';
+            btnTta.style.borderColor = 'var(--border-subtle)';
+            btnTta.style.color = 'var(--text-secondary)';
+            btnTta.innerText = '🔍 TTA Bắt Nét (Test-Time Augment): TẮT (OFF)';
+        }
+    }
+
     // Sync FPS Selector
     const fpsSel = document.getElementById('fpsSelect');
     if (fpsSel && state.target_fps) {
@@ -2473,77 +2511,40 @@ let currentEngine = 'pytorch';
 let ttaEnabled = false;
 
 async function switchEngine(type) {
-    currentEngine = type;
-    document.querySelectorAll('.btn-eng').forEach(btn => btn.classList.remove('active'));
-    document.getElementById(`btnEngine_${type}`)?.classList.add('active');
-    
-    const badge = document.getElementById('engineBadge');
+    state.engine_type = type;
     const statusMsg = document.getElementById('engineStatusMsg');
     
-    if (type === 'pytorch') {
-        if (badge) {
-            badge.style.color = '#10b981';
-            badge.style.borderColor = '#10b981';
-            badge.innerHTML = '🟢 PyTorch CUDA (ON)';
-        }
-        if (statusMsg) statusMsg.innerHTML = '<span style="color:var(--emerald-400)">🔥 Đang chạy PyTorch CUDA gốc (GPU RTX)</span>';
-        await fetch('/api/select_model', {
+    if (statusMsg) statusMsg.innerHTML = `⏳ Đang chuyển sang động cơ ${type.toUpperCase()}...`;
+    
+    try {
+        const resp = await fetch('/api/settings', {
             method: 'POST',
             headers: {'Content-Type': 'application/json'},
-            body: JSON.stringify({model_type: 'pose', path: state.pose_model_path || 'runs/pose/runs/pose/train-stage3-v8.8-yolo26x-pose-master-s1-640/weights/best.pt', mode: state.mode})
+            body: JSON.stringify({ engine_type: type })
         });
-    } else if (type === 'tensorrt') {
-        if (badge) {
-            badge.style.color = 'var(--cyan-400)';
-            badge.style.borderColor = 'var(--cyan-400)';
-            badge.innerHTML = '⚡ TensorRT GPU (ON)';
+        const res = await resp.json();
+        
+        if (type === 'pytorch') {
+            if (statusMsg) statusMsg.innerHTML = '<span style="color:var(--emerald-400)">🔥 Đang chạy PyTorch CUDA gốc (GPU RTX)</span>';
+        } else if (type === 'tensorrt') {
+            if (statusMsg) statusMsg.innerHTML = '<span style="color:var(--cyan-400)">⚡ Đã bật TensorRT GPU FP16 siêu tốc!</span>';
+        } else if (type === 'openvino') {
+            if (statusMsg) statusMsg.innerHTML = '<span style="color:var(--emerald-400)">💎 Đã bật OpenVINO CPU!</span>';
         }
-        if (statusMsg) statusMsg.innerHTML = '<span style="color:var(--cyan-400)">⚡ Đang nạp động cơ TensorRT FP16 siêu tốc...</span>';
-        const resp = await fetch('/api/select_model', {
-            method: 'POST',
-            headers: {'Content-Type': 'application/json'},
-            body: JSON.stringify({model_type: 'pose', path: 'yolo26l-pose.engine', mode: state.mode})
-        });
-        const data = await resp.json();
-        if (data.status !== 'success') {
-            if (statusMsg) statusMsg.innerHTML = '<span style="color:var(--amber-400)">⚠️ Chưa có file .engine! Bấm [⚙️ Biên Dịch .engine] bên dưới để tạo!</span>';
-        }
-    } else if (type === 'openvino') {
-        if (badge) {
-            badge.style.color = 'var(--emerald-400)';
-            badge.style.borderColor = 'var(--emerald-400)';
-            badge.innerHTML = '💎 OpenVINO CPU (ON)';
-        }
-        if (statusMsg) statusMsg.innerHTML = '<span style="color:var(--emerald-400)">💎 Đang nạp động cơ OpenVINO CPU...</span>';
-        const resp = await fetch('/api/select_model', {
-            method: 'POST',
-            headers: {'Content-Type': 'application/json'},
-            body: JSON.stringify({model_type: 'pose', path: 'yolo26l-pose_openvino_model', mode: state.mode})
-        });
-        const data = await resp.json();
-        if (data.status !== 'success') {
-            if (statusMsg) statusMsg.innerHTML = '<span style="color:var(--amber-400)">⚠️ Chưa có OpenVINO! Bấm [⚙️ Biên Dịch .xml] bên dưới để tạo!</span>';
-        }
+    } catch (e) {
+        if (statusMsg) statusMsg.innerHTML = `<span style="color:var(--rose-400)">❌ Lỗi chuyển động cơ: ${e}</span>`;
     }
     fetchState();
 }
 
-function toggleTTA() {
-    ttaEnabled = !ttaEnabled;
-    const btn = document.getElementById('btnToggleTTA');
-    if (btn) {
-        if (ttaEnabled) {
-            btn.style.background = 'linear-gradient(135deg, rgba(245, 158, 11, 0.25), rgba(217, 119, 6, 0.25))';
-            btn.style.borderColor = 'var(--amber-400)';
-            btn.style.color = '#fff';
-            btn.innerText = '🔍 TTA Bắt Nét (Test-Time Augment): BẬT (ON)';
-        } else {
-            btn.style.background = 'rgba(255,255,255,0.05)';
-            btn.style.borderColor = 'var(--border-subtle)';
-            btn.style.color = 'var(--text-secondary)';
-            btn.innerText = '🔍 TTA Bắt Nét (Test-Time Augment): TẮT (OFF)';
-        }
-    }
+async function toggleTTA() {
+    state.enable_tta = !state.enable_tta;
+    await fetch('/api/settings', {
+        method: 'POST',
+        headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify({ enable_tta: state.enable_tta })
+    });
+    fetchState();
 }
 
 async function triggerTensorRTExport() {

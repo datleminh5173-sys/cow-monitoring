@@ -521,4 +521,34 @@ class ModelManager:
         print(f"✨ [OpenVINO Export] Export complete: {export_path}")
         return {"status": "success", "openvino_path": str(export_path), "half": half, "imgsz": imgsz}
 
+    def set_engine(self, engine_type: str) -> dict:
+        """Switches runtime inference engine between PyTorch (.pt), TensorRT (.engine), and OpenVINO (_openvino_model)."""
+        with self._lock:
+            if engine_type == "openvino":
+                openvino_candidates = list((self.workspace / "runs/pose").glob("**/best_openvino_model")) + list(self.workspace.glob("*_openvino_model"))
+                if openvino_candidates:
+                    chosen = openvino_candidates[0]
+                    print(f"💎 [ModelManager] Switching Pose engine to OpenVINO: {chosen}")
+                    self._models["pose"] = YOLO(str(chosen.resolve()))
+                    self.active_pose_path = str(chosen.resolve())
+                    self.active_pose_name = f"💎 OpenVINO Pose"
+                    return {"status": "success", "engine": "openvino", "path": str(chosen)}
+                else:
+                    return {"status": "error", "message": "Chưa có mô hình OpenVINO! Hãy bấm nút [⚙️ Biên Dịch .xml] trước."}
+            elif engine_type == "tensorrt":
+                engine_candidates = list((self.workspace / "runs/pose").glob("**/*.engine")) + list(self.workspace.glob("*.engine"))
+                if engine_candidates:
+                    chosen = engine_candidates[0]
+                    print(f"⚡ [ModelManager] Switching Pose engine to TensorRT: {chosen}")
+                    self._models["pose"] = YOLO(str(chosen.resolve()))
+                    self.active_pose_path = str(chosen.resolve())
+                    self.active_pose_name = f"⚡ TensorRT Pose ({chosen.name})"
+                    return {"status": "success", "engine": "tensorrt", "path": str(chosen)}
+                else:
+                    return {"status": "error", "message": "Chưa có mô hình TensorRT! Hãy bấm nút [⚙️ Biên Dịch .engine] trước."}
+            else:
+                self._models["pose"] = None
+                self.get_pose_model()
+                return {"status": "success", "engine": "pytorch", "path": self.active_pose_path}
+
 
