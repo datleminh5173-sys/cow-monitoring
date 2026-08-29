@@ -40,6 +40,7 @@ class ModelManager:
         self.active_depth_name: str = ""
         self.active_depth_path: str = ""
         self._cached_presets: dict[str, list[dict]] = {}
+        self._engine_cache: dict[str, YOLO] = {}
         self._last_preset_scan_time: float = 0.0
         self._lock = threading.Lock()
 
@@ -551,16 +552,23 @@ class ModelManager:
         return {"status": "success", "openvino_path": str(export_path), "half": half, "imgsz": imgsz}
 
     def set_engine(self, engine_type: str) -> dict:
-        """Switches runtime inference engine between PyTorch (.pt), TensorRT (.engine), and OpenVINO (_openvino_model)."""
+        """Instantly switches runtime inference engine using memory caching (0ms lag)."""
         with self._lock:
+            if engine_type in self._engine_cache:
+                self._models["pose"] = self._engine_cache[engine_type]
+                print(f"⚡ [ModelManager] Instant switch to cached {engine_type} engine (0ms)")
+                return {"status": "success", "engine": engine_type, "path": self.active_pose_path}
+
             if engine_type == "openvino":
                 openvino_candidates = list((self.workspace / "runs/pose").glob("**/best_openvino_model")) + list(self.workspace.glob("*_openvino_model"))
                 if openvino_candidates:
                     chosen = openvino_candidates[0]
-                    print(f"💎 [ModelManager] Switching Pose engine to OpenVINO: {chosen}")
-                    self._models["pose"] = YOLO(str(chosen.resolve()))
+                    m = YOLO(str(chosen.resolve()))
+                    self._engine_cache["openvino"] = m
+                    self._models["pose"] = m
                     self.active_pose_path = str(chosen.resolve())
                     self.active_pose_name = f"💎 OpenVINO Pose"
+                    print(f"💎 [ModelManager] Cached and switched Pose engine to OpenVINO: {chosen}")
                     return {"status": "success", "engine": "openvino", "path": str(chosen)}
                 else:
                     return {"status": "error", "message": "Chưa có mô hình OpenVINO! Hãy bấm nút [⚙️ Biên Dịch .xml] trước."}
@@ -568,16 +576,21 @@ class ModelManager:
                 engine_candidates = list((self.workspace / "runs/pose").glob("**/*.engine")) + list(self.workspace.glob("*.engine"))
                 if engine_candidates:
                     chosen = engine_candidates[0]
-                    print(f"⚡ [ModelManager] Switching Pose engine to TensorRT: {chosen}")
-                    self._models["pose"] = YOLO(str(chosen.resolve()))
+                    m = YOLO(str(chosen.resolve()))
+                    self._engine_cache["tensorrt"] = m
+                    self._models["pose"] = m
                     self.active_pose_path = str(chosen.resolve())
                     self.active_pose_name = f"⚡ TensorRT Pose ({chosen.name})"
+                    print(f"⚡ [ModelManager] Cached and switched Pose engine to TensorRT: {chosen}")
                     return {"status": "success", "engine": "tensorrt", "path": str(chosen)}
                 else:
                     return {"status": "error", "message": "Chưa có mô hình TensorRT! Hãy bấm nút [⚙️ Biên Dịch .engine] trước."}
             else:
-                self._models["pose"] = None
-                self.get_pose_model()
+                if "pytorch" not in self._engine_cache:
+                    m = self.get_pose_model()
+                    if m is not None:
+                        self._engine_cache["pytorch"] = m
+                self._models["pose"] = self._engine_cache.get("pytorch") or self.get_pose_model()
                 return {"status": "success", "engine": "pytorch", "path": self.active_pose_path}
 
 
