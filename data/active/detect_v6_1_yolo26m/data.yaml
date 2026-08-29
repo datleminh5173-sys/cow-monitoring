@@ -1,0 +1,7 @@
+path: D:/cow-monitoring/data/active/detect_v6_1_yolo26m
+train: images/train
+val: images/val
+test: images/test
+names:
+  0: cow
+
