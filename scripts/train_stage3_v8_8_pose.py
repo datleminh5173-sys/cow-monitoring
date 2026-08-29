@@ -29,7 +29,7 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument("--data", type=Path, default=DEFAULT_DATA)
     parser.add_argument("--model", type=Path, default=DEFAULT_MODEL)
     parser.add_argument("--device", default="0")
-    parser.add_argument("--batch", type=int, default=4, help="Batch size (default: 4)")
+    parser.add_argument("--batch", type=int, default=6, help="Batch size (default: 6)")
     parser.add_argument("--workers", type=int, default=4, help="Worker threads (default: 4)")
     parser.add_argument("--cache", default="none", choices=["ram", "disk", "none"], help="Data caching mode (default: none)")
     parser.add_argument("--name", default="train-stage3-v8.8-yolo26x-pose-master")
