@@ -479,26 +479,54 @@ class ModelManager:
         self._last_preset_scan_time = time.time()
         return res
 
-    def export_tensorrt(self, model_key: str = "pose", half: bool = True, imgsz: int = 1024, device: int = 0) -> dict:
+    def export_tensorrt(self, model_key: str = "pose", half: bool = True, imgsz: int = 640, device: int = 0) -> dict:
         """Converts model to high-performance TensorRT Engine (.engine) for 80-120 FPS inference."""
+        import tensorrt as trt
+        from pathlib import Path
         model = self._models.get(model_key)
         if model is None:
-            if model_key == "pose":
-                model = self.get_pose_model()
-            elif model_key == "detect":
-                model = self.get_detect_model()
-            elif model_key == "depth":
-                model = self.get_depth_model()
-            else:
-                model = self.get_pose_model()
+            if model_key == "pose": model = self.get_pose_model()
+            elif model_key == "detect": model = self.get_detect_model()
+            elif model_key == "depth": model = self.get_depth_model()
+            else: model = self.get_pose_model()
 
         if model is None:
             raise RuntimeError(f"No model loaded for key: {model_key}")
 
-        print(f"⚡ [TensorRT Export] Converting {model_key} model to TensorRT (half={half}, imgsz={imgsz})...")
-        engine_path = model.export(format="engine", half=half, imgsz=imgsz, device=device, dynamic=True)
-        print(f"✨ [TensorRT Export] Export complete: {engine_path}")
-        return {"status": "success", "engine_path": str(engine_path), "half": half, "imgsz": imgsz}
+        print(f"⚡ [TensorRT Export] Step 1: Exporting {model_key} to ONNX...")
+        onnx_path = model.export(format="onnx", imgsz=imgsz, dynamic=True)
+        onnx_file = Path(str(onnx_path))
+        engine_file = onnx_file.with_suffix(".engine")
+
+        print(f"⚡ [TensorRT Export] Step 2: Compiling {onnx_file.name} to TensorRT 11.2 Engine on GPU...")
+        logger = trt.Logger(trt.Logger.INFO)
+        builder = trt.Builder(logger)
+        network = builder.create_network()
+        parser = trt.OnnxParser(network, logger)
+
+        with open(onnx_file, "rb") as f:
+            if not parser.parse(f.read()):
+                err_msg = str(parser.get_error(0))
+                raise RuntimeError(f"ONNX Parser error: {err_msg}")
+
+        config = builder.create_builder_config()
+        config.set_memory_pool_limit(trt.MemoryPoolType.WORKSPACE, 4 * (1024**3))
+        config.set_flag(trt.BuilderFlag.TF32)
+        
+        profile = builder.create_optimization_profile()
+        input_name = network.get_input(0).name
+        profile.set_shape(input_name, (1, 3, imgsz, imgsz), (4, 3, imgsz, imgsz), (16, 3, imgsz, imgsz))
+        config.add_optimization_profile(profile)
+
+        plan = builder.build_serialized_network(network, config)
+        if plan is None:
+            raise RuntimeError("TensorRT Engine compilation failed (build_serialized_network returned None)")
+
+        with open(engine_file, "wb") as f_out:
+            f_out.write(plan)
+
+        print(f"✨ [TensorRT Export] Export complete: {engine_file}")
+        return {"status": "success", "engine_path": str(engine_file), "half": half, "imgsz": imgsz}
 
     def export_openvino(self, model_key: str = "pose", half: bool = True, imgsz: int = 1024) -> dict:
         """Converts PyTorch model to Intel OpenVINO IR format (_openvino_model/ with .xml and .bin)."""
