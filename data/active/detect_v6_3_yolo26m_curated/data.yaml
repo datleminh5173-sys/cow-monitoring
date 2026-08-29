@@ -1,0 +1,9 @@
+# Master Cow Detection Dataset v6.3 Curated (Fast & Robust)
+path: D:/cow-monitoring/data/active/detect_v6_3_yolo26m_curated
+train: images/train
+val: images/val
+test: images/test
+
+# Classes
+names:
+  0: cow

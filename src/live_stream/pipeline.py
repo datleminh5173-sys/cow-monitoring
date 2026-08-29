@@ -1,6 +1,11 @@
-"""Pipeline: Top-Down 3-in-1 AI Inference Engine (Detection + True Polygon Segment + Batch Crop Pose)."""
-
 from __future__ import annotations
+
+import warnings
+warnings.filterwarnings("ignore")
+
+import logging
+logging.getLogger("ultralytics").setLevel(logging.ERROR)
+logging.getLogger("torch").setLevel(logging.ERROR)
 
 import cv2
 import numpy as np
@@ -17,26 +22,28 @@ from src.live_stream.tracker import (
     PersistentCowTracker,
     CowTrack,
 )
+from src.live_stream.kinematics import KinematicsEngine
 from src.live_stream.visualizer import Visualizer
 
+_STATIC_CLAHE = cv2.createCLAHE(clipLimit=3.0, tileGridSize=(8, 8))
+_NIGHT_INV_GAMMA = 1.0 / 0.65
+_NIGHT_LUT = np.array([((i / 255.0) ** _NIGHT_INV_GAMMA) * 255 for i in range(256)]).astype("uint8")
+
 def enhance_frame(frame: np.ndarray, filter_mode: str) -> np.ndarray:
-    """Applies high-speed real-time image enhancement filters (CLAHE, Sharpen, Night Boost)."""
+    """Applies ultra-fast real-time image enhancement filters (CLAHE, Sharpen, Night Boost)."""
     if filter_mode == "clahe":
-        # CLAHE on L channel of LAB color space
+        # Fast CLAHE on L channel of LAB color space
         lab = cv2.cvtColor(frame, cv2.COLOR_BGR2LAB)
         l, a, b = cv2.split(lab)
-        clahe = cv2.createCLAHE(clipLimit=3.0, tileGridSize=(8, 8))
-        cl = clahe.apply(l)
+        cl = _STATIC_CLAHE.apply(l)
         return cv2.cvtColor(cv2.merge((cl, a, b)), cv2.COLOR_LAB2BGR)
     elif filter_mode == "sharpen":
-        # High-pass unsharp mask to crisp up blurry edges and fences
+        # Ultra-fast unsharp mask
         gaussian = cv2.GaussianBlur(frame, (0, 0), 2.0)
         return cv2.addWeighted(frame, 1.5, gaussian, -0.5, 0)
     elif filter_mode == "night":
-        # Non-linear gamma boost for dark barn corners
-        inv_gamma = 1.0 / 0.65
-        table = np.array([((i / 255.0) ** inv_gamma) * 255 for i in range(256)]).astype("uint8")
-        return cv2.LUT(frame, table)
+        # Ultra-fast 0ms LUT lookup for dark barn corners
+        return cv2.LUT(frame, _NIGHT_LUT)
     return frame
 
 class InferencePipeline:
@@ -53,15 +60,29 @@ class InferencePipeline:
             alpha_kpt=0.60,
         )
         self.kpt_smoother = self.persistent_tracker.kpt_smoother
+        self.kinematics_engine = KinematicsEngine()
         self.latest_health_summaries: list[dict] = []
+
+    def get_kinematics_summary(self) -> dict:
+        """Returns herd health and live biomechanics metrics."""
+        return self.kinematics_engine.get_summary()
+
+    def is_ready(self) -> bool:
+        """Returns True if both detect and pose models are loaded in memory."""
+        return (self.model_manager._models.get("detect") is not None) and (self.model_manager._models.get("pose") is not None)
 
     def reset(self) -> None:
         """Resets tracking history between video loads/seeks."""
         self.persistent_tracker.reset()
+        self.kinematics_engine.reset()
         self.latest_health_summaries.clear()
 
     def process_frame(self, frame: np.ndarray, config: LiveConfig) -> np.ndarray:
         """Runs end-to-end multi-model inference and renders visual layers under torch.inference_mode()."""
+        self.persistent_tracker.set_environment(
+            config.ambient_temperature_c if config.heat_stress_enabled else None,
+            config.ambient_humidity_pct if config.heat_stress_enabled else None,
+        )
         if config.image_filter and config.image_filter != "normal":
             frame = enhance_frame(frame, config.image_filter)
 
@@ -76,19 +97,19 @@ class InferencePipeline:
                 try:
                     det_m = self.model_manager.get_detect_model()
                     pose_m = self.model_manager.get_pose_model()
-                    seg_m = self.model_manager.get_seg_model()
-                    depth_m = self.model_manager.get_depth_model() if (config.layer_depth or getattr(config, "enable_4in1_fusion", True)) else None
+                    seg_m = self.model_manager.get_seg_model() if config.layer_mask else None
+                    depth_m = self.model_manager.get_depth_model() if config.layer_depth else None
 
                     # --- Branch A: High-Recall Detection (FP16 Accelerated) ---
                     if config.enable_tracking and det_m is not None:
                         det_res = det_m.track(
                             frame, imgsz=config.imgsz, conf=config.conf, iou=config.iou,
-                            device=config.device, half=is_cuda, persist=True, tracker="bytetrack.yaml", verbose=False
+                            device=config.device, persist=True, tracker="bytetrack.yaml", verbose=False
                         )[0]
                     elif det_m is not None:
                         det_res = det_m.predict(
                             frame, imgsz=config.imgsz, conf=config.conf, iou=config.iou,
-                            device=config.device, half=is_cuda, verbose=False
+                            device=config.device, verbose=False
                         )[0]
                     else:
                         det_res = None
@@ -109,12 +130,12 @@ class InferencePipeline:
                             cand_clses.append(float(cl))
                             cand_tids.append(int(tid))
 
-                    # --- Branch B: Instance Segmentation (Cadence & FP16 Accelerated) ---
+                    # --- Branch B: Instance Segmentation (Only when layer_mask is ON) ---
                     seg_polys_dict = {}
-                    if seg_m is not None and (config.layer_mask or getattr(config, "enable_4in1_fusion", True)):
+                    if seg_m is not None and config.layer_mask:
                         try:
                             seg_conf = max(0.18, config.conf - 0.04)
-                            seg_res = seg_m(frame, imgsz=config.imgsz, conf=seg_conf, classes=[19], device=config.device, half=is_cuda, verbose=False)[0]
+                            seg_res = seg_m(frame, imgsz=config.imgsz, conf=seg_conf, classes=[19], device=config.device, verbose=False)[0]
                             if seg_res.masks is not None and len(seg_res.masks) > 0:
                                 s_boxes = seg_res.boxes.xyxy.cpu().numpy()
                                 s_confs = seg_res.boxes.conf.cpu().numpy()
@@ -124,7 +145,6 @@ class InferencePipeline:
                                     s_conf = float(s_confs[s_i])
                                     s_poly = s_polys[s_i]
 
-                                    # Check overlap with existing detector candidates
                                     max_iou = 0.0
                                     best_cand_idx = -1
                                     for c_i, c_box in enumerate(cand_boxes):
@@ -140,7 +160,6 @@ class InferencePipeline:
                                     if max_iou >= 0.25 and best_cand_idx >= 0:
                                         seg_polys_dict[best_cand_idx] = s_poly
                                     elif max_iou < 0.20 and s_conf >= 0.22:
-                                        # 🚀 RESCUE: Segmentation found a cow that Detector missed!
                                         new_idx = len(cand_boxes)
                                         cand_boxes.append(s_box)
                                         cand_confs.append(s_conf)
@@ -148,7 +167,7 @@ class InferencePipeline:
                                         cand_tids.append(None)
                                         seg_polys_dict[new_idx] = s_poly
                         except Exception as e:
-                            print(f"⚠️ [4-in-1] Seg rescue notice: {e}")
+                            pass
 
                     # --- Branch C: Convert to numpy arrays for Smart Duplicate Suppression ---
                     if cand_boxes:
@@ -177,6 +196,11 @@ class InferencePipeline:
                         active_tracks = self.persistent_tracker.step(f_boxes, f_confs, f_clses, f_track_ids)
                     else:
                         active_tracks = [CowTrack(i + 1, b, c, int(cl)) for i, (b, c, cl) in enumerate(zip(f_boxes, f_confs, f_clses))]
+                        for track in active_tracks:
+                            track.set_environment(
+                                config.ambient_temperature_c if config.heat_stress_enabled else None,
+                                config.ambient_humidity_pct if config.heat_stress_enabled else None,
+                            )
 
                     if active_tracks:
                         boxes = np.array([t.box for t in active_tracks], dtype=np.float32)
@@ -196,62 +220,77 @@ class InferencePipeline:
                             trk.update_mask(seg_polys_dict[d_i])
                         matched_masks[d_i] = trk.mask
 
-                    # --- Step 5: High-Speed Batch Letterbox Crop & 16-Keypoint Pose ---
+                    # --- Step 5: 🚀 Multi-Cow Pose (Single-Pass OR 2-Stage High-Res Crop Zoom) ---
                     kpts_mapped = []
-                    if len(active_tracks) > 0 and pose_m is not None and config.layer_skeleton:
-                        fresh_indices = [i for i, trk in enumerate(active_tracks) if trk.missed_frames == 0 or trk.kpts is None]
-
-                        crops = []
-                        metas = []
-                        for idx in fresh_indices:
-                            canvas, meta = letterbox_crop(frame, active_tracks[idx].box, target_size=384, pad_ratio=0.18)
-                            crops.append(canvas)
-                            metas.append(meta)
-
-                        if crops:
-                            # Use conf=0.08 for crop pose so every detected cow always gets its 16 anatomical joints
-                            pose_res = pose_m(crops, imgsz=384, conf=0.08, device=config.device, half=is_cuda, verbose=False)
-                            for c_i, pr in enumerate(pose_res):
-                                trk_idx = fresh_indices[c_i]
-                                trk = active_tracks[trk_idx]
-                                real_kpts = np.zeros((16, 3), dtype=np.float32)
-                                if pr.keypoints is not None and len(pr.keypoints) > 0:
-                                    best_k_idx = 0
-                                    if len(pr.keypoints) > 1:
-                                        best_score = -1e9
-                                        for k_i in range(len(pr.keypoints)):
-                                            k_conf = pr.keypoints.conf.cpu().numpy()[k_i] if pr.keypoints.conf is not None else np.ones(16)
-                                            k_xy = pr.keypoints.xy.cpu().numpy()[k_i]
-                                            valid_mask = k_conf > 0.08
-                                            if np.any(valid_mask):
-                                                mean_c = float(np.mean(k_conf[valid_mask]))
-                                                k_cx, k_cy = np.mean(k_xy[valid_mask, 0]), np.mean(k_xy[valid_mask, 1])
-                                                dist_norm = float(np.hypot(k_cx - 192.0, k_cy - 192.0) / 192.0)
-                                                score = mean_c * 2.0 - dist_norm
-                                            else:
-                                                score = -1.0
-                                            if score > best_score:
-                                                best_score = score
-                                                best_k_idx = k_i
-
-                                    kpts_xy = pr.keypoints.xy.cpu().numpy()[best_k_idx]
-                                    kpts_conf = pr.keypoints.conf.cpu().numpy()[best_k_idx] if pr.keypoints.conf is not None else np.ones(16)
-                                    combined = np.column_stack([kpts_xy, kpts_conf])
-                                    raw_real = unproject_keypoints(combined, metas[c_i])
+                    need_pose = config.layer_skeleton or getattr(config, "layer_obb", True) or config.layer_health
+                    if len(active_tracks) > 0 and pose_m is not None and need_pose:
+                        use_crop_zoom = getattr(config, "crop_zoom_pose", False)
+                        
+                        if use_crop_zoom:
+                            # 2-STAGE CROP-ZOOM POSE: Cắt từng con bò và phóng to lên crop_imgsz để nhận diện khớp siêu nét
+                            crop_size = getattr(config, "crop_imgsz", 640)
+                            crops_batch = []
+                            metas = []
+                            for trk in active_tracks:
+                                c_img, meta = letterbox_crop(frame, trk.box, target_size=crop_size, pad_ratio=0.18)
+                                crops_batch.append(c_img)
+                                metas.append(meta)
+                                
+                            pose_batch_res = pose_m(crops_batch, imgsz=crop_size, conf=max(0.08, config.conf - 0.12), device=config.device, verbose=False)
+                            
+                            for trk_idx, (trk, p_res, meta) in enumerate(zip(active_tracks, pose_batch_res, metas)):
+                                if p_res.keypoints is not None and len(p_res.keypoints) > 0:
+                                    k_crop = p_res.keypoints.data[0].cpu().numpy()
+                                    raw_kpt = unproject_keypoints(k_crop, meta)
                                     if config.enable_tracking:
-                                        real_kpts = self.kpt_smoother.update(trk.track_id, raw_real)
+                                        real_kpts = self.kpt_smoother.update(trk.track_id, raw_kpt)
                                     else:
-                                        real_kpts = raw_real
+                                        real_kpts = raw_kpt
+                                    trk.update_pose(real_kpts)
                                 elif trk.kpts is not None:
-                                    real_kpts = trk.kpts
+                                    pass  # Keep previous smoothed skeleton for continuity
+                                else:
+                                    trk.update_pose(np.zeros((16, 3), dtype=np.float32))
+                                kpts_mapped.append(trk.kpts if trk.kpts is not None else np.zeros((16, 3), dtype=np.float32))
+                        else:
+                            # Fast single pass on full frame (scales to 30+ cows in 35ms)
+                            pose_full_res = pose_m(frame, imgsz=config.imgsz, conf=max(0.10, config.conf - 0.10), device=config.device, verbose=False)[0]
+                            
+                            p_boxes = pose_full_res.boxes.xyxy.cpu().numpy() if pose_full_res.boxes is not None else np.empty((0, 4))
+                            p_kpts = pose_full_res.keypoints.data.cpu().numpy() if (pose_full_res.keypoints is not None and len(pose_full_res.keypoints) > 0) else np.empty((0, 16, 3))
 
-                                trk.update_pose(real_kpts)
+                            # Match each active tracked cow to the closest pose skeleton
+                            for trk in active_tracks:
+                                best_k_idx = -1
+                                best_iou = 0.0
+                                t_b = trk.box
+                                for p_i, pb in enumerate(p_boxes):
+                                    ix1, iy1 = max(t_b[0], pb[0]), max(t_b[1], pb[1])
+                                    ix2, iy2 = min(t_b[2], pb[2]), min(t_b[3], pb[3])
+                                    inter = max(0.0, ix2 - ix1) * max(0.0, iy2 - iy1)
+                                    union = (t_b[2]-t_b[0])*(t_b[3]-t_b[1]) + (pb[2]-pb[0])*(pb[3]-pb[1]) - inter
+                                    iou = inter / union if union > 0 else 0
+                                    if iou > best_iou:
+                                        best_iou = iou
+                                        best_k_idx = p_i
 
-                        for trk in active_tracks:
-                            kpts_mapped.append(trk.kpts if trk.kpts is not None else np.zeros((16, 3), dtype=np.float32))
+                                if best_iou >= 0.20 and best_k_idx >= 0 and len(p_kpts) > best_k_idx:
+                                    raw_kpt = p_kpts[best_k_idx]
+                                    if config.enable_tracking:
+                                        real_kpts = self.kpt_smoother.update(trk.track_id, raw_kpt)
+                                    else:
+                                        real_kpts = raw_kpt
+                                    trk.update_pose(real_kpts)
+                                elif trk.kpts is not None:
+                                    pass  # Keep previous smoothed skeleton for continuity
+                                else:
+                                    trk.update_pose(np.zeros((16, 3), dtype=np.float32))
+
+                                kpts_mapped.append(trk.kpts if trk.kpts is not None else np.zeros((16, 3), dtype=np.float32))
 
                         health_summaries = [trk.get_health_summary() for trk in active_tracks]
                         self.latest_health_summaries = health_summaries
+                        self.kinematics_engine.update(active_tracks)
                     else:
                         health_summaries = []
                         self.latest_health_summaries = []
@@ -263,7 +302,7 @@ class InferencePipeline:
                             d_colored = d_res.plot()
                             frame = cv2.addWeighted(frame, 0.70, cv2.resize(d_colored, (w_f, h_f)), 0.30, 0)
                         except Exception as e:
-                            print(f"⚠️ [4-in-1] Depth layer notice: {e}")
+                            pass
 
                     kpts_arr = np.array(kpts_mapped, dtype=np.float32) if (kpts_mapped and len(kpts_mapped) > 0) else None
 
@@ -273,6 +312,8 @@ class InferencePipeline:
                     )
 
                 except Exception as e:
+                    import traceback
+                    traceback.print_exc()
                     err_frame = frame.copy()
                     cv2.putText(err_frame, f"4-in-1 Hybrid Pipeline Error: {e}", (20, 60), cv2.FONT_HERSHEY_SIMPLEX, 0.6, (0, 0, 255), 2)
                     return err_frame
@@ -296,24 +337,28 @@ class InferencePipeline:
             # 3. STANDALONE MODES (POSE / DETECT / SEGMENT)
             # =========================================================================
             else:
-                active_model = self.model_manager._models.get("active")
-                if active_model is None:
-                    if config.mode == "pose": active_model = self.model_manager.get_pose_model()
-                    elif config.mode == "seg": active_model = self.model_manager.get_seg_model()
-                    elif config.mode == "depth": active_model = self.model_manager.get_depth_model()
-                    else: active_model = self.model_manager.get_detect_model()
+                if config.mode == "pose":
+                    active_model = self.model_manager.get_pose_model()
+                elif config.mode == "seg":
+                    active_model = self.model_manager.get_seg_model()
+                elif config.mode == "depth":
+                    active_model = self.model_manager.get_depth_model()
+                elif config.mode == "detect":
+                    active_model = self.model_manager.get_detect_model()
+                else:
+                    active_model = self.model_manager._models.get("active") or self.model_manager.get_detect_model()
 
                 if active_model is not None:
                     try:
                         if config.enable_tracking:
                             results = active_model.track(
                                 frame, imgsz=config.imgsz, conf=config.conf, iou=config.iou,
-                                device=config.device, half=is_cuda, persist=True, tracker="bytetrack.yaml", verbose=False
+                                device=config.device, persist=True, tracker="bytetrack.yaml", verbose=False
                             )[0]
                         else:
                             results = active_model.predict(
                                 frame, imgsz=config.imgsz, conf=config.conf, iou=config.iou,
-                                device=config.device, half=is_cuda, verbose=False
+                                device=config.device, verbose=False
                             )[0]
 
                         raw_boxes = results.boxes.xyxy.cpu().numpy() if results.boxes is not None and len(results.boxes) > 0 else np.empty((0, 4))
@@ -326,8 +371,9 @@ class InferencePipeline:
                         elif len(raw_boxes) > 0:
                             raw_track_ids = np.arange(1, len(raw_boxes) + 1)
 
-                        raw_kpts = results.keypoints.data.cpu().numpy() if (config.mode in ["pose", "all_in_one"] and config.layer_skeleton) and results.keypoints is not None and len(results.keypoints) > 0 else None
-                        raw_masks = results.masks.xy if (config.mode in ["seg"] and config.layer_mask) and results.masks is not None and len(results.masks) > 0 else None
+                        need_kpts = config.layer_skeleton or getattr(config, "layer_obb", True)
+                        raw_kpts = results.keypoints.data.cpu().numpy() if (config.mode in ["pose", "all_in_one"] or need_kpts) and results.keypoints is not None and len(results.keypoints) > 0 else None
+                        raw_masks = results.masks.xy if (config.mode in ["seg"] or getattr(config, "layer_mask", False)) and results.masks is not None and len(results.masks) > 0 else None
 
                         if config.enable_anti_duplicate and len(raw_boxes) > 0:
                             boxes, confs, clses, kpts, track_ids, masks = filter_duplicate_detections(
@@ -370,7 +416,7 @@ class InferencePipeline:
                                 try:
                                     p_model = self.model_manager.get_pose_model()
                                     if p_model is not None:
-                                        c_results = p_model(crops, imgsz=384, conf=0.10, device=config.device, half=is_cuda, verbose=False)
+                                        c_results = p_model(crops, imgsz=640, conf=0.10, device=config.device, verbose=False)
                                         for m_i, (c_res, (ox, oy)) in enumerate(zip(c_results, crop_offsets)):
                                             orig_idx = missing_indices[m_i]
                                             if c_res.keypoints is not None and len(c_res.keypoints) > 0:
@@ -419,4 +465,3 @@ class InferencePipeline:
                         return err_frame
 
                 return frame
-

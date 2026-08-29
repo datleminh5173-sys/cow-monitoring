@@ -5,10 +5,12 @@ from __future__ import annotations
 import numpy as np
 import cv2
 
-class TrackSmoother:
-    """Exponential Moving Average (EMA) smoother for bounding box stabilization."""
+from src.health.heat_stress import calculate_thi, classify_thi
 
-    def __init__(self, alpha: float = 0.40):
+class TrackSmoother:
+    """High-Speed Responsive EMA smoother for bounding box stabilization without trailing drag."""
+
+    def __init__(self, alpha: float = 0.85):
         self.alpha = alpha
         self.history: dict[int, list[float]] = {}
 
@@ -27,10 +29,10 @@ class TrackSmoother:
 
 
 class KeypointSmoother:
-    """Spatial-temporal Exponential Moving Average (EMA) smoother with Outlier Teleportation Guard for 16-keypoint anatomical skeleton."""
+    """Adaptive Dual-Band Keypoint Filter: Eliminates micro-vibrations when stationary while maintaining zero lag during walking strides."""
 
-    def __init__(self, alpha: float = 0.60, max_jump_px: float = 40.0):
-        self.alpha = alpha
+    def __init__(self, alpha: float = 0.60, max_jump_px: float = 90.0):
+        self.alpha_default = alpha
         self.max_jump_px = max_jump_px
         self.history: dict[int, np.ndarray] = {}
 
@@ -46,25 +48,34 @@ class KeypointSmoother:
         for i in range(len(kpts)):
             c_curr = float(kpts[i, 2])
             c_prev = float(prev[i, 2])
-            
-            if c_curr >= 0.25 and c_prev >= 0.25:
+
+            if c_curr >= 0.15:
                 dist = float(np.hypot(kpts[i, 0] - prev[i, 0], kpts[i, 1] - prev[i, 1]))
-                if dist > self.max_jump_px:
-                    # Outlier teleport jump detected -> Clamp jump velocity to avoid wild jitter
-                    smoothed[i, 0] = 0.20 * kpts[i, 0] + 0.80 * prev[i, 0]
-                    smoothed[i, 1] = 0.20 * kpts[i, 1] + 0.80 * prev[i, 1]
-                    smoothed[i, 2] = c_prev * 0.90
+                if dist > self.max_jump_px and c_prev >= 0.40:
+                    # Extreme glitch clamp
+                    smoothed[i, 0] = 0.40 * kpts[i, 0] + 0.60 * prev[i, 0]
+                    smoothed[i, 1] = 0.40 * kpts[i, 1] + 0.60 * prev[i, 1]
                 else:
-                    smoothed[i, 0] = self.alpha * kpts[i, 0] + (1.0 - self.alpha) * prev[i, 0]
-                    smoothed[i, 1] = self.alpha * kpts[i, 1] + (1.0 - self.alpha) * prev[i, 1]
-                    smoothed[i, 2] = 0.70 * c_curr + 0.30 * c_prev
-            elif c_curr < 0.25 and c_prev >= 0.40:
-                # Hold previous reliable keypoint for 1-2 frames to prevent abrupt disappearance
+                    # Adaptive speed-dependent smoothing:
+                    # Stationary (< 6px): heavy alpha 0.25 (rock-solid, 0 jitter)
+                    # Walking stride (> 20px): agile alpha 0.75 (0 lag)
+                    if dist < 6.0:
+                        a = 0.25
+                    elif dist < 20.0:
+                        a = 0.50
+                    else:
+                        a = 0.78
+
+                    smoothed[i, 0] = a * kpts[i, 0] + (1.0 - a) * prev[i, 0]
+                    smoothed[i, 1] = a * kpts[i, 1] + (1.0 - a) * prev[i, 1]
+                smoothed[i, 2] = c_curr
+            elif c_prev >= 0.35:
+                # Occlusion hold with slow spatial decay
                 smoothed[i, 0] = prev[i, 0]
                 smoothed[i, 1] = prev[i, 1]
-                smoothed[i, 2] = c_prev * 0.70
+                smoothed[i, 2] = c_prev * 0.85
             else:
-                smoothed[i, 2] = min(c_curr, 0.20)
+                smoothed[i, 2] = c_curr
 
         self.history[track_id] = smoothed
         return smoothed
@@ -73,7 +84,8 @@ class KeypointSmoother:
         self.history.clear()
 
 
-def letterbox_crop(img: np.ndarray, box: np.ndarray, target_size: int = 512, pad_ratio: float = 0.15) -> tuple[np.ndarray, tuple[int, int, float, int, int]]:
+
+def letterbox_crop(img: np.ndarray, box: np.ndarray, target_size: int = 640, pad_ratio: float = 0.18) -> tuple[np.ndarray, tuple[int, int, float, int, int]]:
     """Crops target cow with aspect-ratio preservation and high-resolution letterbox padding."""
     h, w = img.shape[:2]
     x1, y1, x2, y2 = map(int, box)
@@ -194,6 +206,77 @@ def filter_duplicate_detections(
     return filtered_boxes, filtered_confs, filtered_clses, filtered_kpts, filtered_track_ids, filtered_masks
 
 
+def compute_cow_obb(
+    box: np.ndarray,
+    kpts: np.ndarray | None = None,
+    mask: np.ndarray | list | None = None,
+    frame: np.ndarray | None = None,
+    conf_thresh: float = 0.12
+) -> tuple[np.ndarray, float, tuple[float, float], tuple[float, float], tuple[float, float] | None]:
+    """
+    Computes smooth, anatomically-aligned Oriented Bounding Box (OBB) strictly along the cow's spine axis.
+    Guarantees stable, clean boxes without chaotic diagonal flips.
+    """
+    x1, y1, x2, y2 = map(float, box[:4])
+    cx, cy = (x1 + x2) * 0.5, (y1 + y2) * 0.5
+    bw, bh = max(16.0, x2 - x1), max(16.0, y2 - y1)
+    angle = 0.0
+
+    # 1. Primary Method: Anatomical Spine Vector (Tail #9 -> Spine #2 -> Neck #1 -> Head #0)
+    if kpts is not None and len(kpts) >= 10:
+        try:
+            head_valid = len(kpts) > 0 and float(kpts[0][2]) >= conf_thresh
+            neck_valid = len(kpts) > 1 and float(kpts[1][2]) >= conf_thresh
+            spine_valid = len(kpts) > 2 and float(kpts[2][2]) >= conf_thresh
+            tail_valid = len(kpts) > 9 and float(kpts[9][2]) >= conf_thresh
+
+            front_pt = None
+            if neck_valid:
+                front_pt = kpts[1][:2]
+            elif head_valid:
+                front_pt = kpts[0][:2]
+            elif spine_valid:
+                front_pt = kpts[2][:2]
+
+            rear_pt = None
+            if tail_valid:
+                rear_pt = kpts[9][:2]
+            elif spine_valid and front_pt is not None:
+                rear_pt = kpts[2][:2]
+
+            if front_pt is not None and rear_pt is not None:
+                dx = float(front_pt[0] - rear_pt[0])
+                dy = float(front_pt[1] - rear_pt[1])
+                dist = np.hypot(dx, dy)
+                if dist > 15.0:
+                    raw_deg = np.degrees(np.arctan2(dy, dx))
+                    # Normalize angle to [-90, 90] for bounding box orientation
+                    while raw_deg > 90.0:
+                        raw_deg -= 180.0
+                    while raw_deg < -90.0:
+                        raw_deg += 180.0
+                    # Clamp to realistic barn camera perspective [-38, 38] deg
+                    angle = float(np.clip(raw_deg, -38.0, 38.0))
+        except Exception:
+            angle = 0.0
+
+    # 2. Fallback: Stable horizontal rect if angle is nearly zero
+    if abs(angle) < 1.5:
+        angle = 0.0
+        box_pts = np.array([
+            [x1, y1],
+            [x2, y1],
+            [x2, y2],
+            [x1, y2]
+        ], dtype=np.float32)
+        return box_pts, 0.0, (cx, cy), (bw, bh), None
+
+    # Construct clean rotated rectangle centered at cow
+    rect = ((cx, cy), (bw * 0.96, bh * 0.96), angle)
+    box_pts = cv2.boxPoints(rect)
+    return box_pts, angle, (cx, cy), (bw, bh), None
+
+
 class CowTrack:
     """Represents an active, temporal-aware tracked cow instance with Realtime Health & Disease Diagnostics."""
 
@@ -230,6 +313,13 @@ class CowTrack:
         self.health_label: str = "🟢 Khỏe mạnh"
         self.health_color: tuple[int, int, int] = (50, 255, 120)  # Green BGR
         self.recommendation: str = "Bình thường"
+        self.ambient_temperature_c: float | None = None
+        self.ambient_humidity_pct: float | None = None
+        self.heat_thi: float | None = None
+        self.heat_risk_level: str = "unknown"
+        self.heat_risk_label: str = "Chưa có nhiệt độ/độ ẩm"
+        self.heat_risk_score: int | None = None
+        self.health_conditions: list[str] = []
         self.lying_counter: int = 0
         self.standing_counter: int = 0
         self.walking_counter: int = 0
@@ -271,6 +361,19 @@ class CowTrack:
         """Stores smoothed keypoints and evaluates realtime veterinary diagnostics."""
         self.kpts = kpts.copy()
         self._evaluate_health_diagnostics()
+
+    def set_environment(self, temperature_c: float | None, humidity_pct: float | None) -> None:
+        """Attach the latest ambient reading to this cow and refresh THI risk."""
+        self.ambient_temperature_c = temperature_c
+        self.ambient_humidity_pct = humidity_pct
+        if temperature_c is None or humidity_pct is None:
+            self.heat_thi = None
+            self.heat_risk_level = "unknown"
+            self.heat_risk_label = "Chưa có nhiệt độ/độ ẩm"
+            self.heat_risk_score = None
+            return
+        self.heat_thi = round(calculate_thi(temperature_c, humidity_pct), 1)
+        self.heat_risk_level, self.heat_risk_label, self.heat_risk_score = classify_thi(self.heat_thi)
 
     def _evaluate_health_diagnostics(self) -> None:
         """Veterinary biomechanical analysis for Posture, Lameness, and Health Score."""
@@ -319,69 +422,77 @@ class CowTrack:
             self.lying_counter = 0
 
         # 2. Back Arch Angle (Què / Viêm Móng / Tổn Thương Khớp - Robust Biomechanical Lameness)
-        if neck_conf >= 0.25 and spine_conf >= 0.25 and coccyx_conf >= 0.25:
+        # Perspective & Head-Down Compensation:
+        # Living bovine spine is only measurable when cow is in horizontal profile view (+/- 45 deg)
+        # and head is NOT lowered to the ground/trough.
+        is_grazing_or_eating = is_head_down or (self.behavior_code == "feeding")
+        
+        if neck_conf >= 0.25 and spine_conf >= 0.25 and coccyx_conf >= 0.25 and not is_grazing_or_eating:
             v_trunk = k[9, :2] - k[1, :2]
             trunk_len = float(np.linalg.norm(v_trunk))
+            dx = abs(float(v_trunk[0]))
+            dy = abs(float(v_trunk[1]))
 
-            # Only evaluate back curvature if cow is sufficiently in side profile
-            if trunk_len >= 35.0 and abs(v_trunk[0]) >= abs(v_trunk[1]) * 0.40:
+            # Require true horizontal side profile (dx >= 0.95 * dy) and sufficient pixel size
+            if trunk_len >= 45.0 and dx >= dy * 0.95:
                 v1 = k[1, :2] - k[2, :2]
                 v2 = k[9, :2] - k[2, :2]
                 n1 = float(np.linalg.norm(v1))
                 n2 = float(np.linalg.norm(v2))
-                if n1 > 12.0 and n2 > 12.0:
+                if n1 > 15.0 and n2 > 15.0:
                     cos_ang = np.dot(v1, v2) / (n1 * n2)
                     raw_angle = float(np.degrees(np.arccos(np.clip(cos_ang, -1.0, 1.0))))
                     
-                    # Sanity check: Living bovine spine cannot biologically bend < 135° without fracture.
-                    # Angles < 135° (e.g. 38°) are purely 2D camera top-down projection/head turning artifacts.
-                    if 135.0 <= raw_angle <= 180.0:
-                        self.back_arch_angle = 0.15 * raw_angle + 0.85 * self.back_arch_angle
+                    # Living bovine spine can only bend between 140° and 180° in reality
+                    if 140.0 <= raw_angle <= 180.0:
+                        self.back_arch_angle = 0.12 * raw_angle + 0.88 * self.back_arch_angle
                     else:
-                        # Head turn or vertical view: relax towards normal 175°
-                        self.back_arch_angle = 0.10 * 175.0 + 0.90 * self.back_arch_angle
+                        self.back_arch_angle = 0.08 * 175.0 + 0.92 * self.back_arch_angle
 
                 # Arch Height relative to straight neck-coccyx baseline (normalized by trunk length)
                 mid_y = (k[1, 1] + k[9, 1]) * 0.5
                 self.arch_height = float((mid_y - k[2, 1]) / max(1.0, trunk_len) * 100.0)
             else:
-                # Top-down / head-on foreshortening: keep healthy baseline
-                self.back_arch_angle = 0.10 * 175.0 + 0.90 * self.back_arch_angle
+                # Top-down / diagonal foreshortening: smoothly maintain healthy baseline
+                self.back_arch_angle = 0.08 * 176.0 + 0.92 * self.back_arch_angle
                 self.arch_height = 0.0
+        else:
+            # Eating / Grazing / Occluded spine: lock to healthy 176°
+            self.back_arch_angle = 0.08 * 176.0 + 0.92 * self.back_arch_angle
+            self.arch_height = 0.0
 
-        # 3. Step Symmetry from hooves
-        if k[5, 2] >= 0.25 and k[8, 2] >= 0.25 and k[12, 2] >= 0.25 and k[15, 2] >= 0.25:
+        # 3. Step Symmetry from hooves (Stride asymmetry)
+        if k[5, 2] >= 0.28 and k[8, 2] >= 0.28 and k[12, 2] >= 0.28 and k[15, 2] >= 0.28 and self.velocity > 1.2:
             front_span = float(np.linalg.norm(k[5, :2] - k[8, :2]))
             hind_span = float(np.linalg.norm(k[12, :2] - k[15, :2]))
-            asym = abs(front_span - hind_span) / max(10.0, front_span + hind_span)
-            self.step_asymmetry = 0.15 * asym + 0.85 * self.step_asymmetry
+            asym = abs(front_span - hind_span) / max(15.0, front_span + hind_span)
+            self.step_asymmetry = 0.12 * asym + 0.88 * self.step_asymmetry
         else:
-            self.step_asymmetry = 0.90 * self.step_asymmetry + 0.10 * 0.05
+            self.step_asymmetry = 0.94 * self.step_asymmetry + 0.06 * 0.05
 
         # 4. Clinical Diagnostics & Health Score Synthesis
-        # Chuẩn thú y (Sprecher Gait Scoring): Què / Cà nhắc CHỈ ĐƯỢC KẾT LUẬN KHI BÒ ĐANG BƯỚC ĐI (Walking)
+        # Standard Veterinary Gait Scoring (Sprecher): Lameness is confirmed ONLY during continuous walking
         if self.behavior_code == "walking":
-            # Bò đang bước đi: kiểm tra độ lệch bước chân (đi cà nhắc) và độ gù lưng khi di chuyển
-            is_limping_severely = (self.step_asymmetry > 0.42 and self.back_arch_angle < 152.0 and self.arch_height > 12.0)
-            is_limping_mildly = (self.step_asymmetry > 0.35 or (self.back_arch_angle < 160.0 and self.arch_height > 8.0))
+            is_limping_severely = (self.step_asymmetry > 0.45 and self.back_arch_angle < 150.0 and self.arch_height > 14.0)
+            is_limping_mildly = (self.step_asymmetry > 0.38 or (self.back_arch_angle < 158.0 and self.arch_height > 9.0))
 
             if is_limping_severely:
-                self.lameness_alert_counter = min(50, self.lameness_alert_counter + 2)
+                self.lameness_alert_counter = min(60, self.lameness_alert_counter + 2)
             elif is_limping_mildly:
-                self.lameness_warn_counter = min(50, self.lameness_warn_counter + 2)
+                self.lameness_warn_counter = min(60, self.lameness_warn_counter + 2)
                 self.lameness_alert_counter = max(0, self.lameness_alert_counter - 1)
             else:
-                self.lameness_alert_counter = max(0, self.lameness_alert_counter - 2)
-                self.lameness_warn_counter = max(0, self.lameness_warn_counter - 2)
+                self.lameness_alert_counter = max(0, self.lameness_alert_counter - 1)
+                self.lameness_warn_counter = max(0, self.lameness_warn_counter - 1)
 
-            # Phải duy trì đi cà nhắc liên tục > 18 frames thì mới kết luận què
-            if self.lameness_alert_counter >= 18:
+            # Anti-flicker hysteresis: require >= 30 frames (~1.2s) of continuous abnormal walking strides
+            if self.lameness_alert_counter >= 30:
                 self.health_status = "ALERT_LAMENESS_SEVERE"
                 self.health_label = "🔴 Què nặng / Đi cà nhắc rõ rệt"
                 self.health_color = (40, 40, 240)  # Red BGR
                 self.health_score = max(35.0, min(50.0, 45.0 - (150.0 - self.back_arch_angle) * 1.5))
                 self.recommendation = "Cần bác sĩ thú y khám chân & móng ngay!"
-            elif self.lameness_warn_counter >= 18:
+            elif self.lameness_warn_counter >= 25:
                 self.health_status = "WARN_LAMENESS_MILD"
                 self.health_label = "🟡 Nghi què nhẹ / Bước chân lệch"
                 self.health_color = (0, 215, 255)  # Gold/Yellow BGR
@@ -395,12 +506,11 @@ class CowTrack:
                 self.recommendation = "Bình thường - Vận động tốt"
 
         elif self.behavior_code == "standing":
-            # Bò đứng im: Giảm dần cảnh báo què, mặc định đứng khỏe mạnh bình thường
-            self.lameness_alert_counter = max(0, self.lameness_alert_counter - 3)
-            self.lameness_warn_counter = max(0, self.lameness_warn_counter - 3)
+            # Standing still: smoothly decay lameness counters
+            self.lameness_alert_counter = max(0, self.lameness_alert_counter - 1)
+            self.lameness_warn_counter = max(0, self.lameness_warn_counter - 1)
 
-            # Chỉ cảnh báo nhẹ nếu sống lưng đứng cong quá mức rõ rệt
-            if self.back_arch_angle < 145.0 and self.arch_height > 16.0:
+            if self.back_arch_angle < 142.0 and self.arch_height > 18.0 and not is_grazing_or_eating:
                 self.health_status = "WARN_LAMENESS_MILD"
                 self.health_label = "🟡 Đứng hơi cong lưng (Theo dõi)"
                 self.health_color = (0, 215, 255)
@@ -416,12 +526,12 @@ class CowTrack:
         elif self.behavior_code == "lying":
             self.lameness_alert_counter = 0
             self.lameness_warn_counter = 0
-            if self.lying_counter > 300:  # Nằm quá lâu bất thường
+            if self.lying_counter > 300:
                 self.health_status = "ALERT_LETHARGY_LYING"
-                self.health_label = "🔴 Nằm bất thường / Nghi sốt-ốm"
+                self.health_label = "🔴 Bất thường: nằm lâu"
                 self.health_color = (0, 120, 255)  # Amber-Orange BGR
                 self.health_score = 42.0
-                self.recommendation = "Kiểm tra thân nhiệt, viêm vú hoặc liệt sau sinh"
+                self.recommendation = "Đo thân nhiệt và kiểm tra trực tiếp; gọi thú y nếu có dấu hiệu khác"
             else:
                 self.health_status = "HEALTHY"
                 self.health_label = "🟢 Đang nghỉ ngơi"
@@ -438,6 +548,46 @@ class CowTrack:
             self.health_score = 98.0
             self.recommendation = "Khẩu phần ăn tốt"
 
+        self._apply_heat_stress_risk()
+
+    def _apply_heat_stress_risk(self) -> None:
+        """Add heat risk without pretending that it is a confirmed disease."""
+        self.health_conditions = []
+        if self.health_status.startswith("ALERT_LAMENESS"):
+            self.health_conditions.append("lameness")
+        elif self.health_status.startswith("WARN_LAMENESS"):
+            self.health_conditions.append("lameness_risk")
+        elif self.health_status == "ALERT_LETHARGY_LYING":
+            self.health_conditions.append("prolonged_lying")
+
+        if self.heat_risk_level == "unknown":
+            if self.health_status == "ALERT_LETHARGY_LYING":
+                self.health_label = "🔴 Bất thường: nằm lâu"
+                self.recommendation = "Kiểm tra trực tiếp; đo thân nhiệt và gọi thú y nếu có dấu hiệu khác"
+            return
+
+        if self.heat_risk_level in {"mild", "moderate", "severe", "emergency"}:
+            self.health_conditions.append("heat_stress_risk")
+
+        # The environment is not enough to diagnose an individual cow.  Require
+        # a visible behavior signal before displaying an individual heat alert.
+        behavior_support = self.behavior_code in {"standing", "feeding"}
+        if self.heat_risk_level in {"severe", "emergency"} or (
+            self.heat_risk_level == "moderate" and behavior_support
+        ):
+            self.health_status = "ALERT_HEAT_STRESS" if self.heat_risk_level in {"severe", "emergency"} else "WARN_HEAT_STRESS"
+            self.health_label = f"{'🔴' if self.heat_risk_level in {'severe', 'emergency'} else '🟠'} {self.heat_risk_label} (THI {self.heat_thi:.1f})"
+            self.health_color = (40, 40, 240) if self.heat_risk_level in {"severe", "emergency"} else (0, 165, 255)
+            base_score = self.heat_risk_score or 0
+            self.health_score = min(self.health_score, max(25.0, 100.0 - base_score))
+            self.recommendation = "Bổ sung nước, làm mát và kiểm tra từng con; cần thú y nếu thở gấp/lừ đừ"
+        elif self.heat_risk_level == "mild":
+            self.health_conditions.append("heat_stress_watch")
+
+        # Preserve the lameness flag when heat risk is shown as primary.
+        if self.health_status.startswith("ALERT_HEAT") and "lameness" in self.health_conditions:
+            self.recommendation += " Cũng cần xác minh dấu hiệu què chân."
+
     def get_health_summary(self) -> dict:
         """Returns structured health report dictionary for UI & APIs."""
         return {
@@ -450,6 +600,12 @@ class CowTrack:
             "back_arch_angle": round(self.back_arch_angle, 1),
             "step_asymmetry": round(self.step_asymmetry, 2),
             "recommendation": self.recommendation,
+            "conditions": list(self.health_conditions),
+            "heat_thi": self.heat_thi,
+            "heat_risk_level": self.heat_risk_level,
+            "heat_risk_label": self.heat_risk_label,
+            "ambient_temperature_c": self.ambient_temperature_c,
+            "ambient_humidity_pct": self.ambient_humidity_pct,
         }
 
     def update_mask(self, mask: np.ndarray | None) -> None:
@@ -473,8 +629,8 @@ class PersistentCowTracker:
         max_missed_frames: int = 8,
         iou_match_thresh: float = 0.28,
         center_dist_thresh: float = 0.42,
-        alpha_box: float = 0.45,
-        alpha_kpt: float = 0.60,
+        alpha_box: float = 0.85,
+        alpha_kpt: float = 0.88,
     ):
         self.max_missed_frames = max_missed_frames
         self.iou_match_thresh = iou_match_thresh
@@ -482,7 +638,15 @@ class PersistentCowTracker:
         self.alpha_box = alpha_box
         self.tracks: dict[int, CowTrack] = {}
         self.next_id = 1
-        self.kpt_smoother = KeypointSmoother(alpha=alpha_kpt, max_jump_px=45.0)
+        self.kpt_smoother = KeypointSmoother(alpha=alpha_kpt, max_jump_px=120.0)
+        self.ambient_temperature_c: float | None = None
+        self.ambient_humidity_pct: float | None = None
+
+    def set_environment(self, temperature_c: float | None, humidity_pct: float | None) -> None:
+        self.ambient_temperature_c = temperature_c
+        self.ambient_humidity_pct = humidity_pct
+        for track in self.tracks.values():
+            track.set_environment(temperature_c, humidity_pct)
 
     def reset(self) -> None:
         """Clears all active tracks and reset ID counter."""
@@ -558,6 +722,7 @@ class PersistentCowTracker:
                     self.next_id = new_id + 1
 
                 new_track = CowTrack(new_id, raw_boxes[d_idx], raw_confs[d_idx], clses[d_idx])
+                new_track.set_environment(self.ambient_temperature_c, self.ambient_humidity_pct)
                 self.tracks[new_id] = new_track
                 matched_track_ids.add(new_id)
 
@@ -638,4 +803,3 @@ def generate_cow_body_hull(box: np.ndarray, kpts: np.ndarray | None = None, conf
         pts.append([px, py])
 
     return np.array(pts, dtype=np.int32)
-

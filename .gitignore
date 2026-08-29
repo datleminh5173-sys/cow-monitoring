@@ -132,11 +132,15 @@ desktop.ini
 *.old
 
 # ---- Misc ----
-pose_dataset.zip
-outputs/*
-!outputs/**/.gitkeep
-node_modules/
-reports/**/*.odp
+# ---- OpenVINO IR & TensorRT Models ----
+*_openvino_model/
+*.bin
+*.xml
+
+# ---- Large Datasets & Sources ----
+datasets/
+data/sources/
+*.odp
 
 # ---- Vendored repository / external checkout ----
 /xtcocoapi/

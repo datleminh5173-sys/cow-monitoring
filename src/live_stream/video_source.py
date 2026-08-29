@@ -1,12 +1,21 @@
-"""Video Source: High-Performance, Non-Blocking Video Capture & Seamless 0ms Looping."""
-
 from __future__ import annotations
 
+import sys
 from pathlib import Path
 import threading
 import time
 import cv2
 import numpy as np
+
+# Force UTF-8 stdout encoding on Windows to prevent UnicodeEncodeError crashes
+try:
+    if hasattr(sys.stdout, "reconfigure"):
+        sys.stdout.reconfigure(encoding="utf-8", errors="replace")
+    if hasattr(sys.stderr, "reconfigure"):
+        sys.stderr.reconfigure(encoding="utf-8", errors="replace")
+except Exception:
+    pass
+
 from src.live_stream.config import WORKSPACE_ROOT
 
 class VideoSource:
@@ -29,6 +38,8 @@ class VideoSource:
         self.current_frame_idx: int = 0
         self.loop: bool = True
         self.playback_speed: float = 1.0
+        self._cached_videos: list[dict] = []
+        self._last_video_scan_time: float = 0.0
 
     def start(self, initial_video_path: str | None = None) -> None:
         """Starts the background frame capture thread."""
@@ -163,7 +174,10 @@ class VideoSource:
 
         with self.lock:
             if self.cap is not None:
-                self.cap.release()
+                try:
+                    self.cap.release()
+                except Exception:
+                    pass
             self.current_video_path = str(target_path.resolve())
             self.cap = cv2.VideoCapture(self.current_video_path)
             if self.cap.isOpened():
@@ -171,9 +185,10 @@ class VideoSource:
                 self.frame_count = int(self.cap.get(cv2.CAP_PROP_FRAME_COUNT) or 0)
                 self.current_frame_idx = 0
                 ret, frame = self.cap.read()
-                if ret and frame is not None:
+                if ret and frame is not None and frame.size > 0:
                     self.latest_frame = frame
-                print(f"🎬 [VideoSource] Loaded video: {target_path.name} ({self.fps:.1f} FPS, {self.frame_count} frames)")
+                self.is_paused = False
+                print(f"🎬 [VideoSource] Instantly loaded video: {target_path.name} ({self.fps:.1f} FPS, {self.frame_count} frames)")
                 return True
             else:
                 print(f"❌ [VideoSource] Failed to open video file: {target_path}")
@@ -219,14 +234,20 @@ class VideoSource:
                     # Handle End of File (EOF)
                     if not ret or frame is None or frame.size == 0:
                         if self.loop and self.current_video_path:
-                            # Seamlessly re-open VideoCapture to avoid codec flush issues on Windows
-                            self.cap.release()
-                            self.cap = cv2.VideoCapture(self.current_video_path)
-                            if self.cap.isOpened():
-                                ret, frame = self.cap.read()
-                                if ret and frame is not None and frame.size > 0:
-                                    self.latest_frame = frame
-                                    self.current_frame_idx = 0
+                            # Direct 0ms rewind in memory without releasing VideoCapture
+                            self.cap.set(cv2.CAP_PROP_POS_FRAMES, 0)
+                            ret, frame = self.cap.read()
+                            if not ret or frame is None or frame.size == 0:
+                                try:
+                                    self.cap.release()
+                                except Exception:
+                                    pass
+                                self.cap = cv2.VideoCapture(self.current_video_path)
+                                if self.cap.isOpened():
+                                    ret, frame = self.cap.read()
+                            if ret and frame is not None and frame.size > 0:
+                                self.latest_frame = frame
+                                self.current_frame_idx = 0
                             time.sleep(0.005)
                             continue
                         else:
@@ -255,10 +276,18 @@ class VideoSource:
                 print(f"⚠️ [VideoSource] Capture glitch: {e}")
                 time.sleep(0.02)
 
-    def get_discovered_videos(self) -> list[dict]:
-        """Scans the workspace for demonstration video files."""
+    def get_discovered_videos(self, force_rescan: bool = False) -> list[dict]:
+        """Scans the workspace for demonstration video files (with 15s caching)."""
+        if not force_rescan and self._cached_videos and (time.time() - self._last_video_scan_time < 15.0):
+            return self._cached_videos
+
         search_dirs = [
             self.workspace / "runs" / "detect_demo_test",
+            self.workspace / "data" / "sources" / "videos" / "all",
+            self.workspace / "data" / "sources" / "videos" / "external_commons",
+            self.workspace / "data" / "sources" / "videos",
+            self.workspace / "runs" / "realtime_demo_output",
+            self.workspace / "runs" / "pose_test_outputs",
             self.workspace / "data" / "videos",
             self.workspace / "runs",
             self.workspace,
@@ -279,4 +308,6 @@ class VideoSource:
                             "folder": p.parent.name
                         }
 
-        return list(found_map.values())
+        self._cached_videos = list(found_map.values())
+        self._last_video_scan_time = time.time()
+        return self._cached_videos

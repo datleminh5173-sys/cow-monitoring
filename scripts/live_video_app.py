@@ -1,8 +1,15 @@
 """Entry point for Cow Monitoring Live Stream Server (Senior Modular Architecture)."""
 
 import argparse
+import os
 import sys
 from pathlib import Path
+
+# Optimize CPU Threads & OpenMP across all available logical cores
+num_cpus = os.cpu_count() or 8
+os.environ["OMP_NUM_THREADS"] = str(num_cpus)
+os.environ["MKL_NUM_THREADS"] = str(num_cpus)
+os.environ["OPENBLAS_NUM_THREADS"] = str(num_cpus)
 
 # Add workspace to python path
 ws_root = Path(__file__).resolve().parents[1]

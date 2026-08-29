@@ -1,0 +1,8 @@
+{
+  "dataset_version": "v8.8_master",
+  "train_images": 31855,
+  "val_images": 586,
+  "test_images": 293,
+  "total_images": 32734,
+  "manifest_rows": 31855
+}

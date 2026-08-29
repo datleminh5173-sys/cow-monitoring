@@ -118,7 +118,7 @@ class LiveConfig:
     conf: float = 0.22          # Detection Box Confidence Threshold (Ultra-high recall)
     conf_kpt: float = 0.28      # Keypoint Confidence Threshold (Clean Skeleton)
     iou: float = 0.45           # NMS IoU Threshold
-    imgsz: int = 640            # Frame Inference Size
+    imgsz: int = 1024           # Default Frame Inference Size (Ultra-Sharp 1024px)
     
     # Herd-Aware Filtering & Anti-Duplicate Parameters
     enable_anti_duplicate: bool = True
@@ -127,14 +127,22 @@ class LiveConfig:
     ios_filter_thresh: float = 0.60  # Containment Overlap Threshold
     center_ratio_thresh: float = 0.35 # Center proximity for duplicate suppression
     
-    # Multi-Layer Visual Toggles
-    layer_mask: bool = True       # Layer 1: True Instance Segmentation Mask (On by default for full 4-in-1 visual)
+    # Multi-Layer Visual Toggles & Zoom Modes
+    layer_mask: bool = False      # Layer 1: Instance Segmentation Mask (Toggleable)
     layer_skeleton: bool = True   # Layer 2: 16-Keypoint Skeleton (Primary)
-    layer_box: bool = True        # Layer 3: Tech Box Brackets
-    layer_id: bool = True         # Layer 4: Tracking ID Tag
-    layer_health: bool = True     # Layer 5: Realtime Health & Disease Diagnostic HUD
-    layer_depth: bool = False     # Layer 6: 3D Depth Relief Overlay
+    layer_obb: bool = False       # Layer 3: Oriented Bounding Box (Rotated OBB)
+    layer_box: bool = True        # Layer 4: Standard Clean Bounding Box (Primary)
+    layer_id: bool = True         # Layer 5: Tracking ID Tag
+    layer_health: bool = True     # Layer 6: Realtime Health & Disease Diagnostic HUD
+    layer_depth: bool = False     # Layer 7: 3D Depth Relief Overlay
+    crop_zoom_pose: bool = True   # 2-Stage High-Res Per-Cow Crop & Zoom Pose Mode
+    crop_imgsz: int = 640         # Per-Cow Crop Pose Inference Size (320, 384, 480, 640, 800, 1024)
     focused_cow_id: int | None = None # Target Cow Inspector Focus Mode (None = Show all)
+
+    # Heat-stress monitoring.  None means no sensor/manual reading is available.
+    ambient_temperature_c: float | None = None
+    ambient_humidity_pct: float | None = None
+    heat_stress_enabled: bool = True
     
     # Image Enhancement Filters
     image_filter: str = "normal"  # "normal", "clahe", "sharpen", "night"

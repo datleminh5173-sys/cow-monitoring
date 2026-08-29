@@ -7,7 +7,9 @@ let state = {
     conf: 0.15,
     conf_kpt: 0.15,
     iou_filter: 0.60,
-    imgsz: 640,
+    imgsz: 1024,
+    crop_imgsz: 640,
+    crop_zoom_pose: true,
     model_name: '',
     model_path: '',
     presets: {},
@@ -15,32 +17,27 @@ let state = {
     current_video: '',
     layer_mask: true,
     layer_skeleton: true,
+    layer_obb: false,
     layer_box: true,
     layer_id: true,
     layer_health: true,
     anti_duplicate: true,
-    health_data: []
+    health_data: [],
+    ambient_temperature_c: null,
+    ambient_humidity_pct: null,
+    heat_stress_enabled: true
 };
 
 // 1. Live Stream Connection & Error Recovery
-let isReconnecting = false;
-
 function setupLiveFeedWatchdog() {
     const liveFeedEl = document.getElementById('liveFeed');
     if (!liveFeedEl) return;
 
     liveFeedEl.onerror = () => {
-        if (isReconnecting) return;
-        isReconnecting = true;
-        console.warn('Live stream connection interrupted, reconnecting in 1s...');
+        console.warn('Live stream connection interrupted, auto-reconnecting...');
         setTimeout(() => {
             liveFeedEl.src = '/video_feed?t=' + Date.now();
-            isReconnecting = false;
-        }, 1000);
-    };
-
-    liveFeedEl.onload = () => {
-        isReconnecting = false;
+        }, 500);
     };
 }
 
@@ -102,34 +99,72 @@ async function fetchState() {
     }
 }
 
+let _lastModelCount = 0;
+let _lastVideoCount = 0;
+let _lastActiveModelPath = '';
+let _lastActiveVideoPath = '';
+let _hasInitialRender = false;
+
 function updateUI() {
     // Stats
     document.getElementById('statCurrCows').innerText = `${state.current_cow_count || 0} con`;
     document.getElementById('statTotalCows').innerText = `${state.total_unique_cows || 0} con`;
     document.getElementById('fpsBadge').innerText = `${(state.current_fps || 0).toFixed(1)} FPS`;
     
-    // Sliders
-    document.getElementById('sliderConf').value = state.conf;
-    document.getElementById('confVal').innerText = state.conf.toFixed(2);
-    document.getElementById('sliderConfKpt').value = state.conf_kpt;
-    document.getElementById('confKptVal').innerText = state.conf_kpt.toFixed(2);
-    document.getElementById('sliderIoU').value = state.iou_filter_thresh || state.iou_filter || 0.60;
-    document.getElementById('iouVal').innerText = (state.iou_filter_thresh || state.iou_filter || 0.60).toFixed(2);
+    // Sliders (only sync if user is not actively dragging)
+    const confSlider = document.getElementById('sliderConf');
+    if (confSlider && document.activeElement !== confSlider) {
+        confSlider.value = state.conf;
+        document.getElementById('confVal').innerText = Number(state.conf).toFixed(2);
+    }
+    const confKptSlider = document.getElementById('sliderConfKpt');
+    if (confKptSlider && document.activeElement !== confKptSlider) {
+        confKptSlider.value = state.conf_kpt;
+        document.getElementById('confKptVal').innerText = Number(state.conf_kpt).toFixed(2);
+    }
+    const iouSlider = document.getElementById('sliderIoU');
+    if (iouSlider && document.activeElement !== iouSlider) {
+        const iouV = state.iou_filter_thresh || state.iou_filter || 0.60;
+        iouSlider.value = iouV;
+        document.getElementById('iouVal').innerText = Number(iouV).toFixed(2);
+    }
     
     // Mode UI
     updateModeTabs();
     updateViewModeUI();
     
-    // Imgsz buttons
-    document.querySelectorAll('.btn-opt:not(.btn-flt)').forEach(btn => btn.classList.remove('active'));
+    // Imgsz buttons (Full Frame)
+    document.querySelectorAll('#btnImg640, #btnImg1024, #btnImg1280, #btnImg1920').forEach(btn => btn.classList.remove('active'));
     const activeImgBtn = document.getElementById(`btnImg${state.imgsz}`);
     if (activeImgBtn) activeImgBtn.classList.add('active');
+
+    // Crop Imgsz buttons (Per-Cow Crop Zoom)
+    document.querySelectorAll('.btn-crop-sz').forEach(btn => btn.classList.remove('active'));
+    const cropSz = state.crop_imgsz || 640;
+    const activeCropBtn = document.getElementById(`btnCrop${cropSz}`);
+    if (activeCropBtn) activeCropBtn.classList.add('active');
 
     // Image Enhancement Filter buttons
     document.querySelectorAll('.btn-flt').forEach(btn => btn.classList.remove('active'));
     const currentFlt = state.image_filter || 'normal';
     const activeFltBtn = document.getElementById(`btnFilter_${currentFlt}`);
     if (activeFltBtn) activeFltBtn.classList.add('active');
+
+    // Sync Crop-Zoom Pose Button
+    const cropZoomBtn = document.getElementById('btnCropZoomPose');
+    if (cropZoomBtn) {
+        if (state.crop_zoom_pose) {
+            cropZoomBtn.style.background = 'linear-gradient(135deg, rgba(0, 242, 254, 0.25), rgba(79, 172, 254, 0.25))';
+            cropZoomBtn.style.borderColor = 'var(--cyan-400)';
+            cropZoomBtn.style.color = '#fff';
+            cropZoomBtn.innerText = '🔍 Phóng To Từng Con (Crop-Zoom High-Res: ON)';
+        } else {
+            cropZoomBtn.style.background = 'rgba(255,255,255,0.05)';
+            cropZoomBtn.style.borderColor = 'var(--border-subtle)';
+            cropZoomBtn.style.color = 'var(--text-secondary)';
+            cropZoomBtn.innerText = '🔍 Phóng To Từng Con (Crop-Zoom High-Res: OFF)';
+        }
+    }
 
     // Sync FPS Selector
     const fpsSel = document.getElementById('fpsSelect');
@@ -143,9 +178,21 @@ function updateUI() {
     // Health & Diagnostics Analytics
     renderHealthAnalytics();
 
-    // Models & Videos list
-    renderModelList();
-    renderVideoList();
+    // Models & Videos list (Only render when list changes or on first load)
+    const totalPresets = Object.values(state.presets || {}).reduce((acc, l) => acc + (l ? l.length : 0), 0);
+    const totalVideos = (state.videos || []).length;
+    const curModelPath = state.detect_model_path || state.pose_model_path || '';
+    const curVideoPath = state.current_video_path || '';
+
+    if (!_hasInitialRender || totalPresets !== _lastModelCount || totalVideos !== _lastVideoCount || curModelPath !== _lastActiveModelPath || curVideoPath !== _lastActiveVideoPath) {
+        _lastModelCount = totalPresets;
+        _lastVideoCount = totalVideos;
+        _lastActiveModelPath = curModelPath;
+        _lastActiveVideoPath = curVideoPath;
+        _hasInitialRender = true;
+        renderModelList();
+        renderVideoList();
+    }
     
     // Update Export Panel Current Video Name
     const expVidNameEl = document.getElementById('exportCurrentVideoName');
@@ -266,8 +313,9 @@ function updateToggleChips() {
             if (statusEl) statusEl.innerText = 'OFF';
         }
     };
-    setChip('chipMask', 'statusMask', !!state.layer_mask);
+    setChip('chipObb', 'statusObb', !!state.layer_obb);
     setChip('chipSkeleton', 'statusSkeleton', !!state.layer_skeleton);
+    setChip('chipMask', 'statusMask', !!state.layer_mask);
     setChip('chipBox', 'statusBox', !!state.layer_box);
     setChip('chipId', 'statusId', !!state.layer_id);
     setChip('chipHealth', 'statusHealth', !!state.layer_health);
@@ -322,6 +370,20 @@ function renderHealthAnalytics() {
     const warnEl = document.getElementById('statWarnCount');
     const alertEl = document.getElementById('statAlertCount');
     const activeBadge = document.getElementById('activeCowsCountBadge');
+
+    const tempInput = document.getElementById('ambientTemp');
+    const humidityInput = document.getElementById('ambientHumidity');
+    if (tempInput && document.activeElement !== tempInput && state.ambient_temperature_c != null) tempInput.value = state.ambient_temperature_c;
+    if (humidityInput && document.activeElement !== humidityInput && state.ambient_humidity_pct != null) humidityInput.value = state.ambient_humidity_pct;
+    const heatBadge = document.getElementById('heatRiskBadge');
+    const heatValue = document.getElementById('heatThiValue');
+    const heatCow = healthData.find(c => c.heat_risk_level && c.heat_risk_level !== 'unknown');
+    if (heatValue) heatValue.innerText = heatCow ? `THI ${heatCow.heat_thi}` : 'THI --';
+    if (heatBadge) {
+        heatBadge.innerText = heatCow ? heatCow.heat_risk_label : 'Chưa có cảm biến';
+        heatBadge.style.color = heatCow && ['severe', 'emergency'].includes(heatCow.heat_risk_level) ? '#ff4466' : '#ffb000';
+        heatBadge.style.borderColor = heatBadge.style.color;
+    }
 
     const total = healthData.length;
     let healthyCount = 0;
@@ -437,6 +499,14 @@ function renderHealthAnalytics() {
 
         const opacityStyle = isOtherDimmed ? 'opacity: 0.40; filter: grayscale(35%);' : 'opacity: 1;';
         const transformStyle = isFocused ? 'box-shadow: 0 0 16px rgba(0,242,254,0.45); transform: scale(1.02);' : '';
+        const conditionLabels = {
+            lameness: 'nghi què chân',
+            lameness_risk: 'nguy cơ què chân',
+            prolonged_lying: 'nằm lâu bất thường',
+            heat_stress_risk: 'nguy cơ stress nhiệt',
+            heat_stress_watch: 'theo dõi nóng'
+        };
+        const conditionText = (cow.conditions || []).map(c => conditionLabels[c] || c).join(', ');
 
         return `
             <div class="cow-health-card ${isFocused ? 'focused-cow-card' : ''}" 
@@ -457,9 +527,12 @@ function renderHealthAnalytics() {
                     </div>
                 </div>
 
-                <div style="font-size:0.75rem; margin-bottom:4px; font-weight:600; color:${scoreColor}">
+                    <div style="font-size:0.75rem; margin-bottom:4px; font-weight:600; color:${scoreColor}">
                     ${cow.health_label || '🟢 Khỏe mạnh'}
                 </div>
+
+                ${cow.heat_risk_level && cow.heat_risk_level !== 'unknown' ? `<div style="font-size:0.68rem; color:#ffb000; margin-bottom:5px">🌡️ ${cow.heat_risk_label} · THI ${cow.heat_thi}</div>` : ''}
+                ${conditionText ? `<div style="font-size:0.65rem; color:var(--text-sub); margin-bottom:5px">Dấu hiệu theo dõi: ${conditionText}</div>` : ''}
 
                 <div style="display:grid; grid-template-columns:1fr 1fr; gap:4px; font-size:0.68rem; color:var(--text-sub); margin-bottom:6px; background:rgba(0,0,0,0.25); padding:6px; border-radius:4px">
                     <div>📐 Sống lưng: <strong style="color:#fff">${cow.back_arch_angle || 172}°</strong></div>
@@ -474,6 +547,25 @@ function renderHealthAnalytics() {
     }).join('');
 
     container.innerHTML = focusHeaderHtml + cardsHtml;
+}
+
+async function saveHeatEnvironment() {
+    const temp = Number(document.getElementById('ambientTemp')?.value);
+    const humidity = Number(document.getElementById('ambientHumidity')?.value);
+    if (!Number.isFinite(temp) || !Number.isFinite(humidity)) {
+        alert('Hãy nhập đủ nhiệt độ (°C) và độ ẩm (%).');
+        return;
+    }
+    try {
+        await fetch('/api/settings', {
+            method: 'POST',
+            headers: {'Content-Type': 'application/json'},
+            body: JSON.stringify({ambient_temperature_c: temp, ambient_humidity_pct: humidity, heat_stress_enabled: true})
+        });
+        await fetchState();
+    } catch (err) {
+        alert('Không cập nhật được dữ liệu môi trường: ' + err.message);
+    }
 }
 
 let modelFilterCategory = 'all';
@@ -507,37 +599,37 @@ function renderModelList() {
 
     container.innerHTML = `
         <!-- BỘ LỌC DANH MỤC & TÌM KIẾM NHANH -->
-        <div style="margin-bottom:12px; position:sticky; top:0; background:#0e1726; z-index:10; padding:4px 0 10px; border-bottom:1px solid rgba(255,255,255,0.08)">
-            <input type="text" placeholder="🔍 Tìm kiếm model (nhập depth, seg, pose, v8.5...)" 
+        <div style="margin-bottom:10px; position:sticky; top:0; background:#080808; z-index:10; padding:2px 0 8px; border-bottom:1px solid #222">
+            <input type="text" placeholder="Tìm kiếm model (depth, seg, pose, v8.7, v6.3...)" 
                    value="${modelSearchQuery}" oninput="filterModelSearch(this.value)"
-                   style="width:100%; padding:7px 10px; font-size:0.75rem; background:rgba(0,0,0,0.4); border:1px solid rgba(255,255,255,0.15); border-radius:6px; color:#fff; margin-bottom:8px; outline:none;">
+                   style="width:100%; padding:6px 10px; font-size:0.72rem; background:#000; border:1px solid #333; color:#fff; margin-bottom:6px; outline:none; font-family:var(--font-mono)">
             
-            <div style="display:flex; gap:4px; flex-wrap:wrap">
-                <button class="btn-opt ${modelFilterCategory === 'all' ? 'active' : ''}" style="padding:4px 8px; font-size:0.68rem" onclick="setModelCategoryFilter('all')">🌐 Tất Cả</button>
-                <button class="btn-opt ${modelFilterCategory === 'depth' ? 'active' : ''}" style="padding:4px 8px; font-size:0.68rem; ${modelFilterCategory === 'depth' ? 'background:rgba(56,189,248,0.25); color:#38bdf8; border-color:#38bdf8' : ''}" onclick="setModelCategoryFilter('depth')">🌊 Depth 3D (${(state.presets['depth']||[]).length})</button>
-                <button class="btn-opt ${modelFilterCategory === 'seg' ? 'active' : ''}" style="padding:4px 8px; font-size:0.68rem; ${modelFilterCategory === 'seg' ? 'background:rgba(168,85,247,0.25); color:#c084fc; border-color:#a855f7' : ''}" onclick="setModelCategoryFilter('seg')">🔮 Seg (${(state.presets['seg']||[]).length})</button>
-                <button class="btn-opt ${modelFilterCategory === 'pose' ? 'active' : ''}" style="padding:4px 8px; font-size:0.68rem; ${modelFilterCategory === 'pose' ? 'background:rgba(0,242,254,0.25); color:#00f2fe; border-color:#00f2fe' : ''}" onclick="setModelCategoryFilter('pose')">🦴 Pose</button>
-                <button class="btn-opt ${modelFilterCategory === 'detect' ? 'active' : ''}" style="padding:4px 8px; font-size:0.68rem; ${modelFilterCategory === 'detect' ? 'background:rgba(249,115,22,0.25); color:#fb923c; border-color:#f97316' : ''}" onclick="setModelCategoryFilter('detect')">🎯 Detect</button>
+            <div style="display:flex; gap:3px; flex-wrap:wrap">
+                <button class="btn-opt ${modelFilterCategory === 'all' ? 'active' : ''}" style="padding:4px 6px; font-size:0.65rem" onclick="setModelCategoryFilter('all')">TẤT CẢ</button>
+                <button class="btn-opt ${modelFilterCategory === 'depth' ? 'active' : ''}" style="padding:4px 6px; font-size:0.65rem" onclick="setModelCategoryFilter('depth')">DEPTH 3D (${(state.presets['depth']||[]).length})</button>
+                <button class="btn-opt ${modelFilterCategory === 'seg' ? 'active' : ''}" style="padding:4px 6px; font-size:0.65rem" onclick="setModelCategoryFilter('seg')">SEG (${(state.presets['seg']||[]).length})</button>
+                <button class="btn-opt ${modelFilterCategory === 'pose' ? 'active' : ''}" style="padding:4px 6px; font-size:0.65rem" onclick="setModelCategoryFilter('pose')">POSE (${(state.presets['pose']||[]).length})</button>
+                <button class="btn-opt ${modelFilterCategory === 'detect' ? 'active' : ''}" style="padding:4px 6px; font-size:0.65rem" onclick="setModelCategoryFilter('detect')">DETECT (${(state.presets['detect']||[]).length})</button>
             </div>
         </div>
 
         ${showDepth ? `
         <!-- 4. MÔ HÌNH DEPTH ESTIMATION (ĐỘ SÂU 3D) -->
-        <div style="margin-bottom:18px; padding-bottom:14px; border-bottom:1px solid rgba(255,255,255,0.08)">
-            <div style="font-size:0.78rem; font-weight:800; color:#38bdf8; margin-bottom:8px; display:flex; justify-content:space-between; align-items:center">
-                <span>🌊 MÔ HÌNH DEPTH ESTIMATION (BẢN ĐỒ ĐỘ SÂU 3D)</span>
-                <span style="font-size:0.65rem; color:#38bdf8; background:rgba(56,189,248,0.1); padding:2px 6px; border-radius:4px">YOLO26-Depth</span>
+        <div style="margin-bottom:14px; padding-bottom:10px; border-bottom:1px solid #222">
+            <div style="font-size:0.72rem; font-weight:800; color:var(--gold-bright); margin-bottom:6px; display:flex; justify-content:space-between; align-items:center; letter-spacing:0.04em">
+                <span>MÔ HÌNH DEPTH ESTIMATION (3D)</span>
+                <span class="tag" style="background:#111; color:var(--gold-bright); border:1px solid #333">YOLO26-DEPTH</span>
             </div>
-            ${depthList.length === 0 ? '<div style="color:var(--text-muted); font-size:0.68rem; padding:4px">Không tìm thấy model phù hợp</div>' : ''}
+            ${depthList.length === 0 ? '<div style="color:var(--text-tertiary); font-size:0.68rem; padding:4px">Không tìm thấy model phù hợp</div>' : ''}
             ${depthList.map(m => {
                 const isActive = (state.depth_model_path && state.depth_model_path.includes(m.path)) || (state.depth_model_name && state.depth_model_name.includes(m.name));
                 return `
-                    <div class="card-item ${isActive ? 'active' : ''}" style="${isActive ? 'border-color:#38bdf8; background:rgba(56, 189, 248, 0.15); box-shadow:0 0 12px rgba(56,189,248,0.25)' : ''}" onclick="selectModel('${m.id}', '${m.path.replace(/\\/g, '\\\\')}', ${m.default_imgsz || 640}, 'depth')">
-                        <div>
-                            <div style="font-weight:700; color:${isActive ? '#38bdf8' : '#fff'}">${m.name}</div>
-                            <div style="color:var(--text-muted); font-size:0.65rem">${m.exists ? `✅ Sẵn sàng (${m.size_mb} MB)` : '⚡ Sẵn sàng'}</div>
+                    <div class="card-item ${isActive ? 'active' : ''}" onclick="selectModel('${m.id}', '${m.path.replace(/\\/g, '\\\\')}', ${m.default_imgsz || 640}, 'depth')">
+                        <div style="display:flex; flex-direction:column; gap:2px">
+                            <div style="font-weight:700; color:${isActive ? 'var(--gold-bright)' : '#fff'}; font-size:0.74rem">${m.name}</div>
+                            <div style="color:var(--text-tertiary); font-size:0.62rem; font-family:var(--font-mono)">${m.exists ? `[SẴN SÀNG] ${m.size_mb} MB` : '[CHƯA CÓ FILE]'}</div>
                         </div>
-                        <span class="tag" style="${isActive ? 'background:#38bdf8; color:#000; font-weight:800' : ''}">${m.tag}</span>
+                        <span class="tag">${m.tag}</span>
                     </div>
                 `;
             }).join('')}
@@ -546,21 +638,21 @@ function renderModelList() {
 
         ${showSeg ? `
         <!-- 3. MÔ HÌNH SEGMENTATION (MẶT NẠ) -->
-        <div style="margin-bottom:18px; padding-bottom:14px; border-bottom:1px solid rgba(255,255,255,0.08)">
-            <div style="font-size:0.78rem; font-weight:800; color:var(--accent-purple); margin-bottom:8px; display:flex; justify-content:space-between; align-items:center">
-                <span>🔮 MÔ HÌNH SEGMENTATION (MẶT NẠ BÒ)</span>
-                <span style="font-size:0.65rem; color:#c084fc; background:rgba(168,85,247,0.1); padding:2px 6px; border-radius:4px">Polygon Mask</span>
+        <div style="margin-bottom:14px; padding-bottom:10px; border-bottom:1px solid #222">
+            <div style="font-size:0.72rem; font-weight:800; color:var(--gold-bright); margin-bottom:6px; display:flex; justify-content:space-between; align-items:center; letter-spacing:0.04em">
+                <span>MÔ HÌNH SEGMENTATION (MẶT NẠ BÒ)</span>
+                <span class="tag" style="background:#111; color:var(--gold-bright); border:1px solid #333">POLYGON MASK</span>
             </div>
-            ${segList.length === 0 ? '<div style="color:var(--text-muted); font-size:0.68rem; padding:4px">Không tìm thấy model phù hợp</div>' : ''}
+            ${segList.length === 0 ? '<div style="color:var(--text-tertiary); font-size:0.68rem; padding:4px">Không tìm thấy model phù hợp</div>' : ''}
             ${segList.map(m => {
                 const isActive = (state.seg_model_path && state.seg_model_path.includes(m.path)) || (state.seg_model_name && state.seg_model_name.includes(m.name));
                 return `
-                    <div class="card-item ${isActive ? 'active' : ''}" style="${isActive ? 'border-color:var(--accent-purple); background:rgba(168, 85, 247, 0.15); box-shadow:0 0 12px rgba(168,85,247,0.25)' : ''}" onclick="selectModel('${m.id}', '${m.path.replace(/\\/g, '\\\\')}', ${m.default_imgsz || 640}, 'seg')">
-                        <div>
-                            <div style="font-weight:700; color:${isActive ? '#c084fc' : '#fff'}">${m.name}</div>
-                            <div style="color:var(--text-muted); font-size:0.65rem">${m.exists ? `✅ Sẵn sàng (${m.size_mb} MB)` : '⚡ Sẵn sàng'}</div>
+                    <div class="card-item ${isActive ? 'active' : ''}" onclick="selectModel('${m.id}', '${m.path.replace(/\\/g, '\\\\')}', ${m.default_imgsz || 640}, 'seg')">
+                        <div style="display:flex; flex-direction:column; gap:2px">
+                            <div style="font-weight:700; color:${isActive ? 'var(--gold-bright)' : '#fff'}; font-size:0.74rem">${m.name}</div>
+                            <div style="color:var(--text-tertiary); font-size:0.62rem; font-family:var(--font-mono)">${m.exists ? `[SẴN SÀNG] ${m.size_mb} MB` : '[CHƯA CÓ FILE]'}</div>
                         </div>
-                        <span class="tag" style="${isActive ? 'background:var(--accent-purple); color:#000; font-weight:800' : ''}">${m.tag}</span>
+                        <span class="tag">${m.tag}</span>
                     </div>
                 `;
             }).join('')}
@@ -568,22 +660,22 @@ function renderModelList() {
         ` : ''}
 
         ${showPose ? `
-        <!-- 1. BẢNG CHỌN MODEL POSE (Ở TRÊN) -->
-        <div style="margin-bottom:18px; padding-bottom:14px; border-bottom:1px solid rgba(255,255,255,0.08)">
-            <div style="font-size:0.78rem; font-weight:800; color:var(--accent-cyan); margin-bottom:8px; display:flex; justify-content:space-between; align-items:center">
-                <span>🦴 MÔ HÌNH POSE (VẼ 16 KHỚP XƯƠNG)</span>
-                <span style="font-size:0.65rem; color:#38bdf8; background:rgba(56,189,248,0.1); padding:2px 6px; border-radius:4px">16 Khớp Giải Phẫu</span>
+        <!-- 1. BẢNG CHỌN MODEL POSE -->
+        <div style="margin-bottom:14px; padding-bottom:10px; border-bottom:1px solid #222">
+            <div style="font-size:0.72rem; font-weight:800; color:var(--gold-bright); margin-bottom:6px; display:flex; justify-content:space-between; align-items:center; letter-spacing:0.04em">
+                <span>MÔ HÌNH POSE (16 KHỚP GIẢI PHẪU)</span>
+                <span class="tag" style="background:#111; color:var(--gold-bright); border:1px solid #333">16 KEYPOINTS</span>
             </div>
-            ${poseList.length === 0 ? '<div style="color:var(--text-muted); font-size:0.68rem; padding:4px">Không tìm thấy model phù hợp</div>' : ''}
+            ${poseList.length === 0 ? '<div style="color:var(--text-tertiary); font-size:0.68rem; padding:4px">Không tìm thấy model phù hợp</div>' : ''}
             ${poseList.map(m => {
                 const isActive = (state.pose_model_path && state.pose_model_path.includes(m.path)) || (state.pose_model_name && state.pose_model_name.includes(m.name));
                 return `
-                    <div class="card-item ${isActive ? 'active' : ''}" style="${isActive ? 'border-color:var(--accent-cyan); background:rgba(0, 242, 254, 0.12); box-shadow:0 0 12px rgba(0,242,254,0.2)' : ''}" onclick="selectModel('${m.id}', '${m.path.replace(/\\/g, '\\\\')}', ${m.default_imgsz || 640}, 'pose')">
-                        <div>
-                            <div style="font-weight:700; color:${isActive ? '#00f2fe' : '#fff'}">${m.name}</div>
-                            <div style="color:var(--text-muted); font-size:0.65rem">${m.exists ? `✅ Sẵn sàng (${m.size_mb} MB)` : '❌ Chưa có file'}</div>
+                    <div class="card-item ${isActive ? 'active' : ''}" onclick="selectModel('${m.id}', '${m.path.replace(/\\/g, '\\\\')}', ${m.default_imgsz || 640}, 'pose')">
+                        <div style="display:flex; flex-direction:column; gap:2px">
+                            <div style="font-weight:700; color:${isActive ? 'var(--gold-bright)' : '#fff'}; font-size:0.74rem">${m.name}</div>
+                            <div style="color:var(--text-tertiary); font-size:0.62rem; font-family:var(--font-mono)">${m.exists ? `[SẴN SÀNG] ${m.size_mb} MB` : '[CHƯA CÓ FILE]'}</div>
                         </div>
-                        <span class="tag" style="${isActive ? 'background:var(--accent-cyan); color:#000; font-weight:800' : ''}">${m.tag}</span>
+                        <span class="tag">${m.tag}</span>
                     </div>
                 `;
             }).join('')}
@@ -591,22 +683,22 @@ function renderModelList() {
         ` : ''}
 
         ${showDetect ? `
-        <!-- 2. BẢNG CHỌN MODEL DETECT (Ở DƯỚI) -->
-        <div style="margin-bottom:14px">
-            <div style="font-size:0.78rem; font-weight:800; color:var(--accent-orange); margin-bottom:8px; display:flex; justify-content:space-between; align-items:center">
-                <span>🎯 MÔ HÌNH DETECT (TÌM & ĐỊNH DANH BÒ)</span>
-                <span style="font-size:0.65rem; color:#f97316; background:rgba(249,115,22,0.1); padding:2px 6px; border-radius:4px">High-Recall Tìm Bò</span>
+        <!-- 2. BẢNG CHỌN MODEL DETECT -->
+        <div style="margin-bottom:10px">
+            <div style="font-size:0.72rem; font-weight:800; color:var(--gold-bright); margin-bottom:6px; display:flex; justify-content:space-between; align-items:center; letter-spacing:0.04em">
+                <span>MÔ HÌNH DETECTION (HỘP BÒ)</span>
+                <span class="tag" style="background:#111; color:var(--gold-bright); border:1px solid #333">HIGH RECALL</span>
             </div>
-            ${detectList.length === 0 ? '<div style="color:var(--text-muted); font-size:0.68rem; padding:4px">Không tìm thấy model phù hợp</div>' : ''}
+            ${detectList.length === 0 ? '<div style="color:var(--text-tertiary); font-size:0.68rem; padding:4px">Không tìm thấy model phù hợp</div>' : ''}
             ${detectList.map(m => {
                 const isActive = (state.detect_model_path && state.detect_model_path.includes(m.path)) || (state.detect_model_name && state.detect_model_name.includes(m.name));
                 return `
-                    <div class="card-item ${isActive ? 'active' : ''}" style="${isActive ? 'border-color:var(--accent-orange); background:rgba(249, 115, 22, 0.12); box-shadow:0 0 12px rgba(249,115,22,0.2)' : ''}" onclick="selectModel('${m.id}', '${m.path.replace(/\\/g, '\\\\')}', ${m.default_imgsz || 640}, 'detect')">
-                        <div>
-                            <div style="font-weight:700; color:${isActive ? '#fb923c' : '#fff'}">${m.name}</div>
-                            <div style="color:var(--text-muted); font-size:0.65rem">${m.exists ? `✅ Sẵn sàng (${m.size_mb} MB)` : '❌ Chưa có file'}</div>
+                    <div class="card-item ${isActive ? 'active' : ''}" onclick="selectModel('${m.id}', '${m.path.replace(/\\/g, '\\\\')}', ${m.default_imgsz || 640}, 'detect')">
+                        <div style="display:flex; flex-direction:column; gap:2px">
+                            <div style="font-weight:700; color:${isActive ? 'var(--gold-bright)' : '#fff'}; font-size:0.74rem">${m.name}</div>
+                            <div style="color:var(--text-tertiary); font-size:0.62rem; font-family:var(--font-mono)">${m.exists ? `[SẴN SÀNG] ${m.size_mb} MB` : '[CHƯA CÓ FILE]'}</div>
                         </div>
-                        <span class="tag" style="${isActive ? 'background:var(--accent-orange); color:#000; font-weight:800' : ''}">${m.tag}</span>
+                        <span class="tag">${m.tag}</span>
                     </div>
                 `;
             }).join('')}
@@ -700,15 +792,17 @@ async function toggleLayer(layerName) {
                 [layerName]: newVal,
                 layer_mask: state.layer_mask,
                 layer_skeleton: state.layer_skeleton,
+                layer_obb: state.layer_obb,
                 layer_box: state.layer_box,
                 layer_id: state.layer_id,
                 layer_depth: state.layer_depth
             })
         });
         const layerLabels = {
+            'layer_obb': '📐 Hộp Xoay OBB (Nghiêng)',
             'layer_mask': '🔮 Mặt Nạ (Segment)',
             'layer_skeleton': '🦴 Khung Xương (Pose)',
-            'layer_box': '🎯 Hộp Thân Bò (Box)',
+            'layer_box': '🎯 Hộp Vuông (Box)',
             'layer_id': '🏷️ Mã ID Tracking',
             'layer_depth': '🌊 Lớp Phủ Độ Sâu 3D'
         };
@@ -752,8 +846,10 @@ function resetExportUI() {
 }
 
 async function selectVideo(path) {
+    state.current_video_path = path;
+    renderVideoList();
     const notice = document.getElementById('statusNotice');
-    notice.innerText = '🎬 Đang nạp video...';
+    if (notice) notice.innerText = '🎬 Đang chuyển video...';
     try {
         await fetch('/api/select_video', {
             method: 'POST',
@@ -761,10 +857,10 @@ async function selectVideo(path) {
             body: JSON.stringify({ path: path })
         });
         resetExportUI();
-        notice.innerText = '✅ Đang Live Video!';
+        if (notice) notice.innerText = '✅ Đang Live Video!';
         fetchState();
     } catch (err) {
-        notice.innerText = `❌ Lỗi: ${err.message}`;
+        if (notice) notice.innerText = `❌ Lỗi: ${err.message}`;
     }
 }
 
@@ -791,40 +887,58 @@ async function applyPreset(presetType) {
     fetchState();
 }
 
-async function setConf(val) {
-    document.getElementById('confVal').innerText = parseFloat(val).toFixed(2);
-    await fetch('/api/settings', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ conf: parseFloat(val) })
-    });
+let _sliderDebounceTimer = null;
+function _debounceSetting(payload, delay = 80) {
+    clearTimeout(_sliderDebounceTimer);
+    _sliderDebounceTimer = setTimeout(async () => {
+        try {
+            await fetch('/api/settings', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(payload)
+            });
+        } catch (e) {}
+    }, delay);
 }
 
-async function setConfKpt(val) {
-    document.getElementById('confKptVal').innerText = parseFloat(val).toFixed(2);
-    await fetch('/api/settings', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ conf_kpt: parseFloat(val) })
-    });
+function setConf(val) {
+    state.conf = parseFloat(val);
+    document.getElementById('confVal').innerText = state.conf.toFixed(2);
+    _debounceSetting({ conf: state.conf });
 }
 
-async function setIoU(val) {
-    document.getElementById('iouVal').innerText = parseFloat(val).toFixed(2);
-    await fetch('/api/settings', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ iou_filter_thresh: parseFloat(val) })
-    });
+function setConfKpt(val) {
+    state.conf_kpt = parseFloat(val);
+    document.getElementById('confKptVal').innerText = state.conf_kpt.toFixed(2);
+    _debounceSetting({ conf_kpt: state.conf_kpt });
+}
+
+function setIoU(val) {
+    const num = parseFloat(val);
+    state.iou_filter_thresh = num;
+    document.getElementById('iouVal').innerText = num.toFixed(2);
+    _debounceSetting({ iou_filter_thresh: num });
 }
 
 async function setImgsz(val) {
-    document.querySelectorAll('.btn-opt:not(.btn-flt)').forEach(btn => btn.classList.remove('active'));
+    state.imgsz = parseInt(val);
+    document.querySelectorAll('#btnImg640, #btnImg1024, #btnImg1280, #btnImg1920').forEach(btn => btn.classList.remove('active'));
     document.getElementById(`btnImg${val}`)?.classList.add('active');
     await fetch('/api/settings', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ imgsz: parseInt(val) })
+    });
+}
+
+async function setCropImgsz(val) {
+    state.crop_imgsz = parseInt(val);
+    document.querySelectorAll('.btn-crop-sz').forEach(btn => btn.classList.remove('active'));
+    document.getElementById(`btnCrop${val}`)?.classList.add('active');
+    await fetch('/api/settings', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ crop_imgsz: parseInt(val) })
     });
 }
 
@@ -837,7 +951,29 @@ async function setImageFilter(mode) {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ image_filter: mode })
     });
-    fetchState();
+}
+
+async function toggleCropZoomPose() {
+    state.crop_zoom_pose = !state.crop_zoom_pose;
+    const btn = document.getElementById('btnCropZoomPose');
+    if (btn) {
+        if (state.crop_zoom_pose) {
+            btn.style.background = 'linear-gradient(135deg, rgba(0, 242, 254, 0.25), rgba(79, 172, 254, 0.25))';
+            btn.style.borderColor = 'var(--cyan-400)';
+            btn.style.color = '#fff';
+            btn.innerText = '🔍 Phóng To Từng Con (Crop-Zoom High-Res: ON)';
+        } else {
+            btn.style.background = 'rgba(255,255,255,0.05)';
+            btn.style.borderColor = 'var(--border-subtle)';
+            btn.style.color = 'var(--text-secondary)';
+            btn.innerText = '🔍 Phóng To Từng Con (Crop-Zoom High-Res: OFF)';
+        }
+    }
+    await fetch('/api/settings', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ crop_zoom_pose: state.crop_zoom_pose })
+    });
 }
 
 async function resetCowCounter() {
@@ -2332,5 +2468,75 @@ setInterval(fetchImprovedStats, 5000);
 // Initial Sync
 fetchState();
 setInterval(fetchState, 1500);
+
+let ttaEnabled = false;
+
+async function triggerTensorRTExport() {
+    const statusMsg = document.getElementById('tensorrtStatusMsg');
+    const btn = document.getElementById('btnExportTensorRT');
+    if (statusMsg) statusMsg.innerHTML = '⏳ Đang tối ưu và xuất TensorRT Engine (.engine)... (Vui lòng đợi 1-2 phút)';
+    if (btn) btn.disabled = true;
+    try {
+        const resp = await fetch('/api/export_tensorrt', {
+            method: 'POST',
+            headers: {'Content-Type': 'application/json'},
+            body: JSON.stringify({model_key: 'pose', half: true, imgsz: state.imgsz || 1024})
+        });
+        const data = await resp.json();
+        if (data.status === 'success') {
+            if (statusMsg) statusMsg.innerHTML = '<span style="color:var(--emerald-400)">✅ Xuất TensorRT thành công: ' + data.engine_path + '</span>';
+            fetchState();
+        } else {
+            if (statusMsg) statusMsg.innerHTML = '<span style="color:var(--rose-400)">❌ Lỗi: ' + (data.message || 'Không xác định') + '</span>';
+        }
+    } catch (e) {
+        if (statusMsg) statusMsg.innerHTML = '<span style="color:var(--rose-400)">❌ Lỗi kết nối: ' + e + '</span>';
+    } finally {
+        if (btn) btn.disabled = false;
+    }
+}
+
+async function triggerOpenVINOExport() {
+    const statusMsg = document.getElementById('engineStatusMsg') || document.getElementById('tensorrtStatusMsg');
+    const btn = document.getElementById('btnExportOpenVINO');
+    if (statusMsg) statusMsg.innerHTML = '⏳ Đang chuyển đổi sang OpenVINO IR (.xml/.bin)... (Mất khoảng 5–10 giây)';
+    if (btn) btn.disabled = true;
+    try {
+        const resp = await fetch('/api/export_openvino', {
+            method: 'POST',
+            headers: {'Content-Type': 'application/json'},
+            body: JSON.stringify({model_key: 'pose', half: true, imgsz: state.imgsz || 1024})
+        });
+        const data = await resp.json();
+        if (data.status === 'success') {
+            if (statusMsg) statusMsg.innerHTML = '<span style="color:var(--emerald-400)">💎 Xuất OpenVINO thành công: ' + data.openvino_path + '</span>';
+            fetchState();
+        } else {
+            if (statusMsg) statusMsg.innerHTML = '<span style="color:var(--rose-400)">❌ Lỗi: ' + (data.message || 'Không xác định') + '</span>';
+        }
+    } catch (e) {
+        if (statusMsg) statusMsg.innerHTML = '<span style="color:var(--rose-400)">❌ Lỗi kết nối: ' + e + '</span>';
+    } finally {
+        if (btn) btn.disabled = false;
+    }
+}
+
+async function loadActiveOpenVINO() {
+    const statusMsg = document.getElementById('engineStatusMsg') || document.getElementById('tensorrtStatusMsg');
+    try {
+        const resp = await fetch('/api/select_model', {
+            method: 'POST',
+            headers: {'Content-Type': 'application/json'},
+            body: JSON.stringify({model_type: 'pose', path: 'yolo26l-pose_openvino_model', mode: state.mode})
+        });
+        const data = await resp.json();
+        if (data.status === 'success') {
+            if (statusMsg) statusMsg.innerHTML = '<span style="color:var(--emerald-400)">🚀 Đã nạp động cơ OpenVINO IR siêu tốc!</span>';
+            fetchState();
+        }
+    } catch (e) {
+        if (statusMsg) statusMsg.innerHTML = '<span style="color:var(--rose-400)">❌ Lỗi nạp OpenVINO: ' + e + '</span>';
+    }
+}
 
 

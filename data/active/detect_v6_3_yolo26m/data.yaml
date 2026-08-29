@@ -1,0 +1,9 @@
+# Master Cow Detection Dataset v6.3 (Robust Rotations, Extreme Occlusions & Lighting)
+path: D:/cow-monitoring/data/active/detect_v6_3_yolo26m
+train: images/train
+val: images/val
+test: images/test
+
+# Classes
+names:
+  0: cow

@@ -1,12 +1,25 @@
-"""Server: Enterprise FastAPI Web Server, Realtime MJPEG Streamer & REST APIs."""
-
 from __future__ import annotations
+
+import sys
+try:
+    if hasattr(sys.stdout, "reconfigure"):
+        sys.stdout.reconfigure(encoding="utf-8", errors="replace")
+    if hasattr(sys.stderr, "reconfigure"):
+        sys.stderr.reconfigure(encoding="utf-8", errors="replace")
+except Exception:
+    pass
+
+import warnings
+warnings.filterwarnings("ignore")
 
 import argparse
 from pathlib import Path
 import shutil
 import threading
 import time
+import os
+import concurrent.futures
+import torch
 import cv2
 import numpy as np
 import uvicorn
@@ -22,6 +35,19 @@ from src.live_stream.tracker import TrackSmoother
 from src.live_stream.visualizer import Visualizer
 from src.live_stream.pipeline import InferencePipeline
 
+# 0. Multi-Core CPU & GPU Acceleration Initialization
+num_cpus = os.cpu_count() or 8
+cv2.setNumThreads(num_cpus)
+cv2.setUseOptimized(True)
+torch.set_num_threads(num_cpus)
+if torch.cuda.is_available():
+    torch.backends.cudnn.benchmark = True
+    try:
+        torch.backends.cuda.matmul.allow_tf32 = True
+        torch.backends.cudnn.allow_tf32 = True
+    except Exception:
+        pass
+
 # 1. Global System Instances
 config = LiveConfig()
 model_manager = ModelManager(workspace_root=WORKSPACE_ROOT)
@@ -30,9 +56,23 @@ visualizer = Visualizer()
 pipeline = InferencePipeline(model_manager=model_manager, visualizer=visualizer)
 
 frame_lock = threading.Lock()
-frame_event = threading.Event()
+frame_cond = threading.Condition(frame_lock)
 latest_jpeg_bytes: bytes | None = None
+latest_frame_id: int = 0
 worker_running = True
+
+# Direct thread-safe JPEG frame storage with multi-client broadcast
+def _encode_and_update(frame_to_encode: np.ndarray):
+    global latest_jpeg_bytes, latest_frame_id
+    try:
+        _, buffer = cv2.imencode('.jpg', frame_to_encode, [cv2.IMWRITE_JPEG_QUALITY, 80])
+        encoded = buffer.tobytes()
+        with frame_cond:
+            latest_jpeg_bytes = encoded
+            latest_frame_id += 1
+            frame_cond.notify_all()
+    except Exception:
+        pass
 
 # 2. FastAPI Application Setup
 app = FastAPI(title="Cow Monitoring Live Stream Server", version="2.0.0")
@@ -42,7 +82,6 @@ app.mount("/static", StaticFiles(directory=str(static_dir)), name="static")
 # 3. Background Inference Worker Loop
 def inference_worker_loop():
     """Continuous high-throughput thread reading from VideoSource and running InferencePipeline."""
-    global latest_jpeg_bytes
     fps_counter = 0
     t_start = time.time()
     err_count = 0
@@ -61,61 +100,53 @@ def inference_worker_loop():
                 fps_counter = 0
                 t_start = time.time()
 
-            # Run multi-model inference pipeline with safety fallback
-            try:
-                annotated = pipeline.process_frame(frame, config)
-                err_count = 0
-            except Exception as pipe_err:
-                err_count += 1
-                if err_count % 30 == 1:
-                    print(f"⚠️ [Server] Pipeline error (recovering): {pipe_err}")
+            # If AI models are ready, run full inference. If still loading, stream pristine raw video instantly!
+            if pipeline.is_ready():
                 try:
-                    import torch
-                    if torch.cuda.is_available():
-                        torch.cuda.empty_cache()
-                except Exception:
-                    pass
-                annotated = frame.copy()
+                    annotated = pipeline.process_frame(frame, config)
+                    err_count = 0
+                except Exception as pipe_err:
+                    err_count += 1
+                    if err_count % 30 == 1:
+                        print(f"⚠️ [Server] Pipeline error (recovering): {pipe_err}")
+                    annotated = frame
+            else:
+                annotated = frame
 
-            # Encode frame to JPEG with turbo quality
-            _, buffer = cv2.imencode('.jpg', annotated, [cv2.IMWRITE_JPEG_QUALITY, 80])
-            with frame_lock:
-                latest_jpeg_bytes = buffer.tobytes()
-            frame_event.set()
+            # Encode frame directly and broadcast to stream generator
+            _encode_and_update(annotated)
 
             time.sleep(0.001)
         except Exception as loop_err:
             print(f"⚠️ [Server] Worker loop glitch: {loop_err}")
             time.sleep(0.01)
 
-# 4. Stream Generator (Zero-lag event-driven)
+# 4. Stream Generator (Zero-lag multi-client broadcast with exact Content-Length)
 def stream_generator():
     """Generates continuous multipart MJPEG stream frames synchronized to GPU inference with 0ms buffering lag."""
-    blank_canvas = None
+    last_sent_id = -1
     while worker_running:
         try:
-            # Wait for newest frame event or timeout
-            frame_event.wait(timeout=0.03)
-            frame_event.clear()
-
-            with frame_lock:
+            with frame_cond:
+                if latest_frame_id == last_sent_id or latest_jpeg_bytes is None:
+                    frame_cond.wait(timeout=0.04)
                 jpeg = latest_jpeg_bytes
+                cur_id = latest_frame_id
 
-            if jpeg is not None:
-                yield (b'--frame\r\n'
-                       b'Content-Type: image/jpeg\r\n\r\n' + jpeg + b'\r\n')
+            if jpeg is not None and cur_id != last_sent_id:
+                last_sent_id = cur_id
+                yield (
+                    b'--frame\r\n'
+                    b'Content-Type: image/jpeg\r\n\r\n'
+                    + jpeg
+                    + b'\r\n'
+                )
             else:
-                if blank_canvas is None:
-                    canvas = np.zeros((480, 640, 3), dtype=np.uint8)
-                    cv2.putText(canvas, "AI Video Initializing...", (180, 240), cv2.FONT_HERSHEY_SIMPLEX, 0.7, (0, 242, 254), 2)
-                    _, b = cv2.imencode('.jpg', canvas, [cv2.IMWRITE_JPEG_QUALITY, 70])
-                    blank_canvas = b.tobytes()
-                yield (b'--frame\r\n'
-                       b'Content-Type: image/jpeg\r\n\r\n' + blank_canvas + b'\r\n')
+                time.sleep(0.002)
         except GeneratorExit:
             break
         except Exception:
-            time.sleep(0.02)
+            time.sleep(0.01)
 
 # 5. REST API Schemas
 class SettingsPayload(BaseModel):
@@ -127,15 +158,21 @@ class SettingsPayload(BaseModel):
     imgsz: int | None = None
     layer_mask: bool | None = None
     layer_skeleton: bool | None = None
+    layer_obb: bool | None = None
     layer_box: bool | None = None
     layer_id: bool | None = None
     layer_health: bool | None = None
     layer_depth: bool | None = None
+    crop_zoom_pose: bool | None = None
+    crop_imgsz: int | None = None
     focused_cow_id: int | None = None
     clear_focus: bool | None = None
     target_fps: int | None = None
     enable_anti_duplicate: bool | None = None
     image_filter: str | None = None
+    ambient_temperature_c: float | None = None
+    ambient_humidity_pct: float | None = None
+    heat_stress_enabled: bool | None = None
 
 class SelectModelPayload(BaseModel):
     model_id: str
@@ -211,22 +248,56 @@ def get_state():
         "imgsz": config.imgsz,
         "layer_mask": config.layer_mask,
         "layer_skeleton": config.layer_skeleton,
+        "layer_obb": getattr(config, "layer_obb", False),
         "layer_box": config.layer_box,
         "layer_id": config.layer_id,
         "layer_health": getattr(config, "layer_health", True),
         "layer_depth": getattr(config, "layer_depth", False),
+        "crop_zoom_pose": getattr(config, "crop_zoom_pose", True),
+        "crop_imgsz": getattr(config, "crop_imgsz", 640),
         "focused_cow_id": getattr(config, "focused_cow_id", None),
         "target_fps": getattr(config, "target_fps", 30),
         "enable_anti_duplicate": config.enable_anti_duplicate,
         "image_filter": config.image_filter,
+        "ambient_temperature_c": config.ambient_temperature_c,
+        "ambient_humidity_pct": config.ambient_humidity_pct,
+        "heat_stress_enabled": config.heat_stress_enabled,
         "current_video_path": video_source.current_video_path,
         "current_fps": round(config.current_fps, 1),
         "current_cow_count": config.current_cow_count,
         "total_unique_cows": config.total_unique_cows,
         "health_data": pipeline.latest_health_summaries,
+        "kinematics": pipeline.get_kinematics_summary(),
         "presets": presets,
         "videos": videos,
     })
+
+@app.get("/api/kinematics_summary")
+def get_kinematics_summary():
+    return JSONResponse(pipeline.get_kinematics_summary())
+
+@app.post("/api/export_tensorrt")
+def export_tensorrt(payload: dict = None):
+    try:
+        model_key = payload.get("model_key", "pose") if payload else "pose"
+        half = payload.get("half", True) if payload else True
+        imgsz = payload.get("imgsz", 1024) if payload else 1024
+        res = model_manager.export_tensorrt(model_key=model_key, half=half, imgsz=imgsz)
+        return JSONResponse(res)
+    except Exception as e:
+        return JSONResponse({"status": "error", "message": str(e)}, status_code=500)
+
+@app.post("/api/export_openvino")
+def export_openvino(payload: dict = None):
+    try:
+        model_key = payload.get("model_key", "pose") if payload else "pose"
+        half = payload.get("half", True) if payload else True
+        imgsz = payload.get("imgsz", 1024) if payload else 1024
+        res = model_manager.export_openvino(model_key=model_key, half=half, imgsz=imgsz)
+        return JSONResponse(res)
+    except Exception as e:
+        return JSONResponse({"status": "error", "message": str(e)}, status_code=500)
+
 
 @app.post("/api/settings")
 @app.post("/api/config")
@@ -239,10 +310,13 @@ def update_settings(payload: SettingsPayload):
     if payload.imgsz is not None: config.imgsz = payload.imgsz
     if payload.layer_mask is not None: config.layer_mask = payload.layer_mask
     if payload.layer_skeleton is not None: config.layer_skeleton = payload.layer_skeleton
+    if payload.layer_obb is not None: config.layer_obb = payload.layer_obb
     if payload.layer_box is not None: config.layer_box = payload.layer_box
     if payload.layer_id is not None: config.layer_id = payload.layer_id
     if payload.layer_health is not None: config.layer_health = payload.layer_health
     if payload.layer_depth is not None: config.layer_depth = payload.layer_depth
+    if payload.crop_zoom_pose is not None: config.crop_zoom_pose = payload.crop_zoom_pose
+    if payload.crop_imgsz is not None: config.crop_imgsz = payload.crop_imgsz
     if payload.clear_focus:
         config.focused_cow_id = None
     elif payload.focused_cow_id is not None:
@@ -252,15 +326,14 @@ def update_settings(payload: SettingsPayload):
         video_source.set_target_fps(payload.target_fps)
     if payload.enable_anti_duplicate is not None: config.enable_anti_duplicate = payload.enable_anti_duplicate
     if payload.image_filter is not None: config.image_filter = payload.image_filter
+    if payload.ambient_temperature_c is not None:
+        config.ambient_temperature_c = max(-20.0, min(60.0, payload.ambient_temperature_c))
+    if payload.ambient_humidity_pct is not None:
+        config.ambient_humidity_pct = max(0.0, min(100.0, payload.ambient_humidity_pct))
+    if payload.heat_stress_enabled is not None:
+        config.heat_stress_enabled = payload.heat_stress_enabled
 
-    return JSONResponse({"status": "success", "config": {
-        "mode": config.mode, "view_mode": config.view_mode, "conf": config.conf, "conf_kpt": config.conf_kpt,
-        "iou": config.iou_filter_thresh, "imgsz": config.imgsz,
-        "layer_health": getattr(config, "layer_health", True),
-        "layer_depth": getattr(config, "layer_depth", False),
-        "focused_cow_id": getattr(config, "focused_cow_id", None),
-        "target_fps": getattr(config, "target_fps", 30), "image_filter": config.image_filter
-    }})
+    return JSONResponse({"status": "success"})
 
 @app.post("/api/select_model")
 def select_model(payload: SelectModelPayload):
@@ -299,6 +372,8 @@ def select_model(payload: SelectModelPayload):
         if payload.imgsz:
             config.imgsz = payload.imgsz
 
+        pipeline.reset()
+
         return JSONResponse({
             "status": "success",
             "model_name": config.model_name,
@@ -307,8 +382,6 @@ def select_model(payload: SelectModelPayload):
             "depth_model_name": config.depth_model_name,
             "imgsz": config.imgsz
         })
-    except Exception as e:
-        return JSONResponse({"status": "error", "message": str(e)}, status_code=400)
     except Exception as e:
         return JSONResponse({"status": "error", "message": str(e)}, status_code=400)
 
@@ -329,6 +402,15 @@ def select_video(payload: SelectVideoPayload):
             "filename": "",
             "error": ""
         }
+        # Instant response: Process and encode frame 0 immediately
+        ret, frame = video_source.read()
+        if ret and frame is not None and frame.size > 0:
+            try:
+                annotated = pipeline.process_frame(frame, config)
+                _encode_and_update(annotated)
+            except Exception:
+                _encode_and_update(frame)
+
         return JSONResponse({"status": "success", "path": video_source.current_video_path})
     return JSONResponse({"status": "error", "message": "Failed to open video file"}, status_code=400)
 
@@ -960,21 +1042,43 @@ def download_raw_video():
 
 # 8. Launcher Entry Point
 def run_server(port: int = 8090, device: str = "0"):
+    import webbrowser
     config.device = device
     video_source.start()
 
-    # Preload default models
-    try:
-        model_manager.get_detect_model()
-        model_manager.get_pose_model()
-        model_manager.get_seg_model()
-        config.model_name = "🌟 YOLO26L 3-in-1 Engine (Detect + Pose + Seg)"
-    except Exception as e:
-        print(f"⚠️ Preload warning: {e}")
-
-    # Launch inference worker thread
+    # 1. Launch video streaming inference worker immediately (0.1s startup, streams raw video instantly)
     worker_t = threading.Thread(target=inference_worker_loop, daemon=True)
     worker_t.start()
+
+    # 2. Preload and warm up all 4 models in background thread (seamlessly attaches AI in ~1s)
+    def _bg_warmup():
+        try:
+            print("⏳ [Server] Đang nạp nền các mô hình AI vào GPU VRAM...")
+            dm = model_manager.get_detect_model()
+            pm = model_manager.get_pose_model()
+            sm = model_manager.get_seg_model()
+            depm = model_manager.get_depth_model()
+            config.model_name = "🌟 YOLO26L 3-in-1 Engine (Detect + Pose + Seg + Depth)"
+
+            # Fast warmup on CUDA
+            dummy = np.zeros((640, 640, 3), dtype=np.uint8)
+            if dm is not None: dm.predict(dummy, imgsz=640, device=config.device, verbose=False)
+            if pm is not None: pm.predict(dummy, imgsz=640, device=config.device, verbose=False)
+            print("⚡ [Server] ĐÃ NẠP SẴN 100% 4 MÔ HÌNH VÀO GPU VRAM! Live AI Running!")
+        except Exception as e:
+            print(f"⚠️ Preload warning: {e}")
+
+    threading.Thread(target=_bg_warmup, daemon=True).start()
+
+    # 3. Open browser automatically
+    def _open_browser():
+        time.sleep(0.3)
+        try:
+            webbrowser.open(f"http://localhost:{port}")
+        except Exception:
+            pass
+
+    threading.Thread(target=_open_browser, daemon=True).start()
 
     print("\n" + "🚀" * 38)
     print(" 🐮 ENTERPRISE COW MONITORING LIVE TOOL (3-IN-1)")

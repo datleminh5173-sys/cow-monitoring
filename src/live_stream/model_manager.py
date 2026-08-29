@@ -1,9 +1,17 @@
-"""Model Manager: Dynamic Discovery, Weights Registry, and Lazy Loading with PyTorch CUDA Lifecycle."""
-
 from __future__ import annotations
 
-from pathlib import Path
+import sys
+try:
+    if hasattr(sys.stdout, "reconfigure"):
+        sys.stdout.reconfigure(encoding="utf-8", errors="replace")
+    if hasattr(sys.stderr, "reconfigure"):
+        sys.stderr.reconfigure(encoding="utf-8", errors="replace")
+except Exception:
+    pass
+
 import os
+from pathlib import Path
+import threading
 import time
 import torch
 from ultralytics import YOLO
@@ -31,102 +39,110 @@ class ModelManager:
         self.active_seg_path: str = ""
         self.active_depth_name: str = ""
         self.active_depth_path: str = ""
+        self._cached_presets: dict[str, list[dict]] = {}
+        self._last_preset_scan_time: float = 0.0
+        self._lock = threading.Lock()
 
     def get_detect_model(self) -> YOLO:
         """Loads and returns the highest-accuracy YOLO26 Detection model."""
-        if self._models["detect"] is None:
-            candidates = [
-                self.workspace / "runs/detect/runs/detect/detect-v6-2-yolo26l-imgsz1024/weights/best.pt",
-                self.workspace / "runs/detect/detect-v6-2-yolo26l-imgsz1024/weights/best.pt",
-                self.workspace / "runs/detect/runs/detect/detect-v6-1-yolo26m-max/weights/best.pt",
-                self.workspace / "runs/detect/runs/detect/detect-v6-1-yolo26m-max/weights/last.pt",
-                self.workspace / "runs/detect/runs/detect/cow-detection-v6-yolo26n/weights/best.pt",
-                self.workspace / "yolo26l.pt",
-                self.workspace / "models/pretrained/yolo26m.pt",
-            ]
-            for c in candidates:
-                if c.exists():
-                    try:
-                        print(f"🎯 [ModelManager] Loading Detection Model: {c.name} ({c.stat().st_size / 1024**2:.1f} MB)")
-                        self._models["detect"] = YOLO(str(c.resolve()))
-                        self.active_detect_path = str(c.resolve())
-                        self.active_detect_name = f"🎯 Detection {c.parent.parent.name.replace('cow-detection-', '')}"
-                        break
-                    except Exception as e:
-                        print(f"⚠️ [ModelManager] Failed loading {c}: {e}")
-            
+        with self._lock:
             if self._models["detect"] is None:
-                print("⚠️ [ModelManager] Falling back to pretrained yolo26l.pt for detection...")
-                self._models["detect"] = YOLO("yolo26l.pt")
-                self.active_detect_name = "🎯 YOLO26L Pretrained Detect"
-                self.active_detect_path = "yolo26l.pt"
+                candidates = [
+                    self.workspace / "runs/detect/runs/detect/train-detect-v6.3-yolo26m-master/weights/best.pt",
+                    self.workspace / "runs/detect/runs/detect/train-detect-v6.3-yolo26m-master/weights/last.pt",
+                    self.workspace / "runs/detect/runs/detect/detect-v6-2-yolo26l-imgsz1024/weights/best.pt",
+                    self.workspace / "runs/detect/detect-v6-2-yolo26l-imgsz1024/weights/best.pt",
+                    self.workspace / "runs/detect/runs/detect/detect-v6-1-yolo26m-max/weights/best.pt",
+                    self.workspace / "runs/detect/runs/detect/detect-v6-1-yolo26m-max/weights/last.pt",
+                    self.workspace / "runs/detect/runs/detect/cow-detection-v6-yolo26n/weights/best.pt",
+                    self.workspace / "yolo26l.pt",
+                    self.workspace / "models/pretrained/yolo26m.pt",
+                ]
+                for c in candidates:
+                    if c.exists():
+                        try:
+                            print(f"🎯 [ModelManager] Loading Detection Model: {c.name} ({c.stat().st_size / 1024**2:.1f} MB)")
+                            self._models["detect"] = YOLO(str(c.resolve()))
+                            self.active_detect_path = str(c.resolve())
+                            self.active_detect_name = f"🎯 Detection {c.parent.parent.name.replace('cow-detection-', '')}"
+                            break
+                        except Exception as e:
+                            print(f"⚠️ [ModelManager] Failed loading {c}: {e}")
                 
+                if self._models["detect"] is None:
+                    print("⚠️ [ModelManager] Falling back to pretrained yolo26l.pt for detection...")
+                    self._models["detect"] = YOLO("yolo26l.pt")
+                    self.active_detect_name = "🎯 YOLO26L Pretrained Detect"
+                    self.active_detect_path = "yolo26l.pt"
+                    
         return self._models["detect"]
 
     def get_pose_model(self) -> YOLO:
         """Loads and returns the newest YOLO26L Pose 16-keypoint model."""
-        if self._models["pose"] is None:
-            candidates = [
-                self.workspace / "runs/pose/runs/pose/train-stage3-v8.7-yolo26x-pose-master/weights/best.pt",
-                self.workspace / "runs/pose/runs/pose/train-stage3-v8.6-yolo26l-pose-master/weights/best.pt",
-                self.workspace / "runs/pose/runs/pose/train-stage3-v8.5-yolo26l-pose-master/weights/best.pt",
-                self.workspace / "runs/pose/runs/pose/train-stage3-v8.5-yolo26l-pose-multiscale-master/weights/best.pt",
-                self.workspace / "runs/pose/runs/pose/train-stage3-v8.4-yolo26l-pose-imgsz1024/weights/best.pt",
-                self.workspace / "runs/pose/runs/pose/train-stage3-v8.4-yolo26l-pose-imgsz1024/weights/last.pt",
-                self.workspace / "runs/pose/runs/pose/train-stage3-v8.3.2-yolo26l-pose-imgsz1024/weights/best.pt",
-                self.workspace / "runs/pose/runs/pose/train-stage3-v8.3-yolo26l-pose-imgsz1024/weights/best.pt",
-                self.workspace / "runs/pose/runs/pose/train-stage3-v8.2-yolo26l-pose-rtx5060ti16gb-max/weights/best.pt",
-                self.workspace / "yolo26x-pose.pt",
-                self.workspace / "yolo26l-pose.pt",
-            ]
-            for c in candidates:
-                if c.exists():
-                    try:
-                        print(f"🦴 [ModelManager] Loading Pose Model: {c.name} ({c.stat().st_size / 1024**2:.1f} MB)")
-                        self._models["pose"] = YOLO(str(c.resolve()))
-                        self.active_pose_path = str(c.resolve())
-                        clean_name = c.parent.parent.name.replace("train-stage3-", "").replace("cow-pose-", "")
-                        self.active_pose_name = f"🦴 Pose {clean_name}"
-                        break
-                    except Exception as e:
-                        print(f"⚠️ [ModelManager] Failed loading {c}: {e}")
-
+        with self._lock:
             if self._models["pose"] is None:
-                print("⚠️ [ModelManager] Falling back to pretrained yolo26l-pose.pt...")
-                self._models["pose"] = YOLO("yolo26l-pose.pt")
-                self.active_pose_name = "🦴 YOLO26L Pretrained Pose"
-                self.active_pose_path = "yolo26l-pose.pt"
+                candidates = [
+                    self.workspace / "runs/pose/runs/pose/train-stage3-v8.7-yolo26x-pose-master/weights/best.pt",
+                    self.workspace / "runs/pose/runs/pose/train-stage3-v8.6-yolo26l-pose-master/weights/best.pt",
+                    self.workspace / "runs/pose/runs/pose/train-stage3-v8.5-yolo26l-pose-master/weights/best.pt",
+                    self.workspace / "runs/pose/runs/pose/train-stage3-v8.5-yolo26l-pose-multiscale-master/weights/best.pt",
+                    self.workspace / "runs/pose/runs/pose/train-stage3-v8.4-yolo26l-pose-imgsz1024/weights/best.pt",
+                    self.workspace / "runs/pose/runs/pose/train-stage3-v8.4-yolo26l-pose-imgsz1024/weights/last.pt",
+                    self.workspace / "runs/pose/runs/pose/train-stage3-v8.3.2-yolo26l-pose-imgsz1024/weights/best.pt",
+                    self.workspace / "runs/pose/runs/pose/train-stage3-v8.3-yolo26l-pose-imgsz1024/weights/best.pt",
+                    self.workspace / "runs/pose/runs/pose/train-stage3-v8.2-yolo26l-pose-rtx5060ti16gb-max/weights/best.pt",
+                    self.workspace / "yolo26x-pose.pt",
+                    self.workspace / "yolo26l-pose.pt",
+                ]
+                for c in candidates:
+                    if c.exists():
+                        try:
+                            print(f"🦴 [ModelManager] Loading Pose Model: {c.name} ({c.stat().st_size / 1024**2:.1f} MB)")
+                            self._models["pose"] = YOLO(str(c.resolve()))
+                            self.active_pose_path = str(c.resolve())
+                            clean_name = c.parent.parent.name.replace("train-stage3-", "").replace("cow-pose-", "")
+                            self.active_pose_name = f"🦴 Pose {clean_name}"
+                            break
+                        except Exception as e:
+                            print(f"⚠️ [ModelManager] Failed loading {c}: {e}")
+
+                if self._models["pose"] is None:
+                    print("⚠️ [ModelManager] Falling back to pretrained yolo26l-pose.pt...")
+                    self._models["pose"] = YOLO("yolo26l-pose.pt")
+                    self.active_pose_name = "🦴 YOLO26L Pretrained Pose"
+                    self.active_pose_path = "yolo26l-pose.pt"
 
         return self._models["pose"]
 
     def get_seg_model(self) -> YOLO:
         """Loads and returns the real YOLO Instance Segmentation model."""
-        if self._models["seg"] is None:
-            candidates = [
-                self.workspace / "yolo26x-seg.pt",
-                self.workspace / "yolo26l-seg.pt",
-                self.workspace / "yolo26m-seg.pt",
-                self.workspace / "models/pretrained/yolo26s-seg.pt",
-                self.workspace / "models/pretrained/yolo26n-seg.pt",
-                self.workspace / "yolo26s-seg.pt",
-                self.workspace / "yolo26n-seg.pt",
-            ]
-            for c in candidates:
-                if c.exists():
-                    try:
-                        print(f"🔮 [ModelManager] Loading Segmentation Model: {c.name} ({c.stat().st_size / 1024**2:.1f} MB)")
-                        self._models["seg"] = YOLO(str(c.resolve()))
-                        self.active_seg_path = str(c.resolve())
-                        self.active_seg_name = f"🔮 Seg {c.name}"
-                        break
-                    except Exception as e:
-                        print(f"⚠️ [ModelManager] Failed loading {c}: {e}")
-
+        with self._lock:
             if self._models["seg"] is None:
-                print("⚠️ [ModelManager] Downloading/Loading yolo26m-seg.pt...")
-                self._models["seg"] = YOLO("yolo26m-seg.pt")
-                self.active_seg_name = "🔮 YOLO26m Segment"
-                self.active_seg_path = "yolo26m-seg.pt"
+                candidates = [
+                    self.workspace / "yolo26x-seg.pt",
+                    self.workspace / "yolo26l-seg.pt",
+                    self.workspace / "yolo26m-seg.pt",
+                    self.workspace / "models/pretrained/yolo26s-seg.pt",
+                    self.workspace / "models/pretrained/yolo26n-seg.pt",
+                    self.workspace / "yolo26s-seg.pt",
+                    self.workspace / "yolo26n-seg.pt",
+                ]
+                for c in candidates:
+                    if c.exists():
+                        try:
+                            print(f"🔮 [ModelManager] Loading Segmentation Model: {c.name} ({c.stat().st_size / 1024**2:.1f} MB)")
+                            self._models["seg"] = YOLO(str(c.resolve()))
+                            self.active_seg_path = str(c.resolve())
+                            self.active_seg_name = f"🔮 Seg {c.name}"
+                            break
+                        except Exception as e:
+                            print(f"⚠️ [ModelManager] Failed loading {c}: {e}")
+
+                if self._models["seg"] is None:
+                    print("⚠️ [ModelManager] Downloading/Loading yolo26m-seg.pt...")
+                    self._models["seg"] = YOLO("yolo26m-seg.pt")
+                    self.active_seg_name = "🔮 YOLO26m Segment"
+                    self.active_seg_path = "yolo26m-seg.pt"
 
         return self._models["seg"]
 
@@ -175,32 +191,33 @@ class ModelManager:
 
     def get_depth_model(self) -> YOLO:
         """Loads and returns the YOLO26-Depth monocular depth estimation model."""
-        if self._models["depth"] is None:
-            candidates = [
-                self.workspace / "yolo26x-depth.pt",
-                self.workspace / "yolo26l-depth.pt",
-                self.workspace / "yolo26m-depth.pt",
-                self.workspace / "yolo26s-depth.pt",
-                self.workspace / "yolo26n-depth.pt",
-                self.workspace / "models/pretrained/yolo26n-depth.pt",
-                self.workspace / "models/pretrained/yolo26s-depth.pt",
-            ]
-            for c in candidates:
-                if c.exists():
-                    try:
-                        print(f"🌊 [ModelManager] Loading Depth Model: {c.name} ({c.stat().st_size / 1024**2:.1f} MB)")
-                        self._models["depth"] = YOLO(str(c.resolve()))
-                        self.active_depth_path = str(c.resolve())
-                        self.active_depth_name = f"🌊 Depth {c.name}"
-                        break
-                    except Exception as e:
-                        print(f"⚠️ [ModelManager] Failed loading {c}: {e}")
-
+        with self._lock:
             if self._models["depth"] is None:
-                print("⚠️ [ModelManager] Downloading/Loading yolo26m-depth.pt...")
-                self._models["depth"] = YOLO("yolo26m-depth.pt")
-                self.active_depth_name = "🌊 YOLO26m Depth Estimator"
-                self.active_depth_path = "yolo26m-depth.pt"
+                candidates = [
+                    self.workspace / "yolo26x-depth.pt",
+                    self.workspace / "yolo26l-depth.pt",
+                    self.workspace / "yolo26m-depth.pt",
+                    self.workspace / "yolo26s-depth.pt",
+                    self.workspace / "yolo26n-depth.pt",
+                    self.workspace / "models/pretrained/yolo26n-depth.pt",
+                    self.workspace / "models/pretrained/yolo26s-depth.pt",
+                ]
+                for c in candidates:
+                    if c.exists():
+                        try:
+                            print(f"🌊 [ModelManager] Loading Depth Model: {c.name} ({c.stat().st_size / 1024**2:.1f} MB)")
+                            self._models["depth"] = YOLO(str(c.resolve()))
+                            self.active_depth_path = str(c.resolve())
+                            self.active_depth_name = f"🌊 Depth {c.name}"
+                            break
+                        except Exception as e:
+                            print(f"⚠️ [ModelManager] Failed loading {c}: {e}")
+
+                if self._models["depth"] is None:
+                    print("⚠️ [ModelManager] Downloading/Loading yolo26m-depth.pt...")
+                    self._models["depth"] = YOLO("yolo26m-depth.pt")
+                    self.active_depth_name = "🌊 YOLO26m Depth Estimator"
+                    self.active_depth_path = "yolo26m-depth.pt"
 
         return self._models["depth"]
 
@@ -251,10 +268,11 @@ class ModelManager:
 
         return model
 
-    def discover_all_presets(self) -> dict[str, list[dict]]:
-        """Dynamically scans runs/ directory and builds structured preset catalog sorted by newest first,
-        filtering out redundant last.pt checkpoints if best.pt exists for the same run.
-        """
+    def discover_all_presets(self, force_rescan: bool = False) -> dict[str, list[dict]]:
+        """Dynamically scans runs/ directory and builds structured preset catalog sorted by newest first (cached 15s)."""
+        if not force_rescan and self._cached_presets and (time.time() - self._last_preset_scan_time < 15.0):
+            return self._cached_presets
+
         pose_runs_dir = self.workspace / "runs" / "pose"
         detect_runs_dir = self.workspace / "runs" / "detect"
 
@@ -274,15 +292,18 @@ class ModelManager:
                 size_mb = best_file.stat().st_size / (1024 * 1024)
 
                 clean_name = run_name.replace("train-stage3-", "").replace("cow-pose-", "")
-                if "v8.7" in run_name:
-                    tag = "👑 ĐỈNH NHẤT (v8.7 X-Large)"
+                if "v8.8" in run_name:
+                    tag = "👑 SIÊU CẤP MASTER (v8.8 Ultra)"
+                elif "v8.7" in run_name:
+                    tag = "💎 X-LARGE MASTER (v8.7)"
                 elif "v8.6" in run_name:
-                    tag = "🚀 MỚI NHẤT (v8.6 Master)"
+                    tag = "🚀 CAO CẤP (v8.6 Master)"
                 elif "v8.5" in run_name:
-                    tag = "🔥 CAO CẤP (v8.5)"
+                    tag = "🔥 TIÊU CHUẨN (v8.5)"
                 elif "v8.4" in run_name:
                     tag = "⭐ CHUẨN (v8.4)"
                 else:
+                    tag = "📦 ĐÃ HUẤN LUYỆN"
                     tag = "CHUẨN"
                 label = f"🦴 YOLO26 Pose {clean_name}"
 
@@ -447,10 +468,57 @@ class ModelManager:
             }
         ]
 
-        return {
+        res = {
             "all_in_one": all_in_one_presets,
             "pose": discovered_pose or all_in_one_presets,
             "detect": discovered_detect,
             "seg": seg_presets,
             "depth": depth_presets,
         }
+        self._cached_presets = res
+        self._last_preset_scan_time = time.time()
+        return res
+
+    def export_tensorrt(self, model_key: str = "pose", half: bool = True, imgsz: int = 1024, device: int = 0) -> dict:
+        """Converts model to high-performance TensorRT Engine (.engine) for 80-120 FPS inference."""
+        model = self._models.get(model_key)
+        if model is None:
+            if model_key == "pose":
+                model = self.get_pose_model()
+            elif model_key == "detect":
+                model = self.get_detect_model()
+            elif model_key == "depth":
+                model = self.get_depth_model()
+            else:
+                model = self.get_pose_model()
+
+        if model is None:
+            raise RuntimeError(f"No model loaded for key: {model_key}")
+
+        print(f"⚡ [TensorRT Export] Converting {model_key} model to TensorRT (half={half}, imgsz={imgsz})...")
+        engine_path = model.export(format="engine", half=half, imgsz=imgsz, device=device, dynamic=True)
+        print(f"✨ [TensorRT Export] Export complete: {engine_path}")
+        return {"status": "success", "engine_path": str(engine_path), "half": half, "imgsz": imgsz}
+
+    def export_openvino(self, model_key: str = "pose", half: bool = True, imgsz: int = 1024) -> dict:
+        """Converts PyTorch model to Intel OpenVINO IR format (_openvino_model/ with .xml and .bin)."""
+        model = self._models.get(model_key)
+        if model is None:
+            if model_key == "pose":
+                model = self.get_pose_model()
+            elif model_key == "detect":
+                model = self.get_detect_model()
+            elif model_key == "depth":
+                model = self.get_depth_model()
+            else:
+                model = self.get_pose_model()
+
+        if model is None:
+            raise RuntimeError(f"No model loaded for key: {model_key}")
+
+        print(f"💎 [OpenVINO Export] Converting {model_key} model to OpenVINO IR (half={half}, imgsz={imgsz})...")
+        export_path = model.export(format="openvino", half=half, imgsz=imgsz, dynamic=True)
+        print(f"✨ [OpenVINO Export] Export complete: {export_path}")
+        return {"status": "success", "openvino_path": str(export_path), "half": half, "imgsz": imgsz}
+
+

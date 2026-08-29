@@ -15,6 +15,7 @@ from src.live_stream.config import (
 from src.live_stream.tracker import (
     constrain_keypoints_to_body,
     generate_cow_body_hull,
+    compute_cow_obb,
     TrackSmoother,
 )
 
@@ -48,14 +49,14 @@ class Visualizer:
 
         # Build fast lookup for health summaries
         health_by_tid = {}
-        if health_summaries:
+        if health_summaries is not None and len(health_summaries) > 0:
             for hs in health_summaries:
-                if "track_id" in hs:
+                if isinstance(hs, dict) and "track_id" in hs:
                     health_by_tid[int(hs["track_id"])] = hs
 
         def get_cow_color_info(t_id: int, idx: int):
             h_sum = health_by_tid.get(t_id)
-            if h_sum is None and health_summaries and idx < len(health_summaries):
+            if h_sum is None and health_summaries is not None and idx < len(health_summaries):
                 h_sum = health_summaries[idx]
 
             if is_health_mode and h_sum is not None:
@@ -136,8 +137,9 @@ class Visualizer:
                         cv2.circle(canvas, (int(kx), int(ky)), 4, j_color, -1, cv2.LINE_AA)
                         cv2.circle(canvas, (int(kx), int(ky)), 5, (255, 255, 255), 1, cv2.LINE_AA)
 
-        # 3. LAYER 3: TECH CORNER BRACKETS, ID TAG, AND HEALTH DIAGNOSTICS HUD
-        if (config.layer_box or config.layer_id or is_health_mode) and current_count > 0:
+        # 3. LAYER 3: CLEAN TECH BOUNDING BOX, ID TAG, AND HEALTH HUD
+        is_obb_mode = getattr(config, "layer_obb", False)
+        if (is_obb_mode or config.layer_box or config.layer_id or is_health_mode) and current_count > 0:
             for i, (box, b_conf) in enumerate(zip(boxes, confs)):
                 t_id = int(track_ids[i]) if track_ids is not None and i < len(track_ids) else (i + 1)
                 if focus_id is not None and t_id != focus_id:
@@ -154,10 +156,30 @@ class Visualizer:
                 x2, y2 = min(w - 1, x2), min(h - 1, y2)
 
                 cow_color, border_color, h_sum = get_cow_color_info(t_id, i)
+                cow_kpts = kpts[i] if kpts is not None and i < len(kpts) else None
+                cow_mask = masks[i] if masks is not None and i < len(masks) else None
 
-                # Box Corners
+                # 3A. Optional Rotated OBB (Only if explicitly enabled)
+                obb_angle_deg = 0.0
+                if is_obb_mode:
+                    obb_pts, obb_angle, (ocx, ocy), (ow, oh), head_pt = compute_cow_obb(smooth_box, cow_kpts, cow_mask, frame=canvas, conf_thresh=config.conf_kpt)
+                    obb_angle_deg = obb_angle
+                    pts_i32 = np.int32([obb_pts])
+
+                    border_thick = 3 if focus_id == t_id else 2
+                    if not on_black_bg:
+                        cv2.polylines(canvas, pts_i32, True, (0, 0, 0), border_thick + 2, cv2.LINE_AA)
+                    cv2.polylines(canvas, pts_i32, True, (0, 242, 254) if focus_id == t_id else cow_color, border_thick, cv2.LINE_AA)
+
+                    # Draw 4 Rotated Corner Vertex Markers
+                    for corner_pt in obb_pts:
+                        c_x, c_y = int(corner_pt[0]), int(corner_pt[1])
+                        cv2.circle(canvas, (c_x, c_y), 3, (255, 255, 255), -1, cv2.LINE_AA)
+                        cv2.circle(canvas, (c_x, c_y), 4, cow_color, 1, cv2.LINE_AA)
+
+                # 3B. Standard Axis-Aligned Box (Optional Brackets)
                 if config.layer_box:
-                    if config.mode == "all_in_one" and focus_id is None:
+                    if config.mode == "all_in_one" and focus_id is None and not is_obb_mode:
                         c_len = min(18, int((x2 - x1) * 0.25), int((y2 - y1) * 0.25))
                         cv2.line(canvas, (x1, y1), (x1 + c_len, y1), cow_color, 2, cv2.LINE_AA)
                         cv2.line(canvas, (x1, y1), (x1, y1 + c_len), cow_color, 2, cv2.LINE_AA)
@@ -167,8 +189,7 @@ class Visualizer:
                         cv2.line(canvas, (x1, y2), (x1, y2 - c_len), cow_color, 2, cv2.LINE_AA)
                         cv2.line(canvas, (x2, y2), (x2 - c_len, y2), cow_color, 2, cv2.LINE_AA)
                         cv2.line(canvas, (x2, y2), (x2 - c_len, y2), cow_color, 2, cv2.LINE_AA)
-                    else:
-                        # Full glowing bounding box when focused or standalone
+                    elif not is_obb_mode:
                         border_thick = 3 if focus_id == t_id else 2
                         if not on_black_bg:
                             cv2.rectangle(canvas, (x1, y1), (x2, y2), (0, 0, 0), border_thick + 2)
@@ -182,11 +203,12 @@ class Visualizer:
                     cv2.rectangle(canvas, (x1, fb_y - 16), (x1 + 220, fb_y + 4), (0, 242, 254), 1)
                     cv2.putText(canvas, focus_banner, (x1 + 6, fb_y - 3), cv2.FONT_HERSHEY_SIMPLEX, 0.44, (0, 242, 254), 1, cv2.LINE_AA)
 
-                # ID Tag
+                # ID Tag with OBB Angle Readout
                 tag_y1 = max(0, y1 - 22) if focus_id != t_id else max(0, y1 - 4)
                 tag_y2 = tag_y1 + 20
                 if config.layer_id:
-                    tag_text = f"Cow #{t_id} ({b_conf:.2f})" if config.enable_tracking else f"Cow ({b_conf:.2f})"
+                    obb_str = f" [{abs(obb_angle_deg):.0f}°]" if is_obb_mode and abs(obb_angle_deg) > 0.5 else ""
+                    tag_text = f"Cow #{t_id} ({b_conf:.2f}){obb_str}" if config.enable_tracking else f"Cow ({b_conf:.2f}){obb_str}"
                     (tw, th), _ = cv2.getTextSize(tag_text, cv2.FONT_HERSHEY_SIMPLEX, 0.42, 1)
                     tag_x2 = min(w - 1, x1 + tw + 10)
 
