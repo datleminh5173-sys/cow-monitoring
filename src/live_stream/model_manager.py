@@ -55,8 +55,10 @@ class ModelManager:
         with self._lock:
             if self._models["detect"] is None:
                 candidates = [
+                    self.workspace / "runs/detect/runs/detect/train-detect-v6.3-yolo26m-master/weights/best.engine",
                     self.workspace / "runs/detect/runs/detect/train-detect-v6.3-yolo26m-master/weights/best.pt",
                     self.workspace / "runs/detect/runs/detect/train-detect-v6.3-yolo26m-master/weights/last.pt",
+                    self.workspace / "runs/detect/runs/detect/detect-v6-2-yolo26l-imgsz1024/weights/best.engine",
                     self.workspace / "runs/detect/runs/detect/detect-v6-2-yolo26l-imgsz1024/weights/best.pt",
                     self.workspace / "runs/detect/detect-v6-2-yolo26l-imgsz1024/weights/best.pt",
                     self.workspace / "runs/detect/runs/detect/detect-v6-1-yolo26m-max/weights/best.pt",
@@ -89,8 +91,11 @@ class ModelManager:
         with self._lock:
             if self._models["pose"] is None:
                 candidates = [
+                    self.workspace / "runs/pose/runs/pose/train-stage3-v8.8-yolo26x-pose-master-s1-640/weights/best.engine",
                     self.workspace / "runs/pose/runs/pose/train-stage3-v8.8-yolo26x-pose-master-s1-640/weights/best.pt",
+                    self.workspace / "runs/pose/runs/pose/train-stage3-v8.7-yolo26x-pose-master/weights/best.engine",
                     self.workspace / "runs/pose/runs/pose/train-stage3-v8.7-yolo26x-pose-master/weights/best.pt",
+                    self.workspace / "runs/pose/runs/pose/train-stage3-v8.6-yolo26l-pose-master/weights/best.engine",
                     self.workspace / "runs/pose/runs/pose/train-stage3-v8.6-yolo26l-pose-master/weights/best.pt",
                     self.workspace / "runs/pose/runs/pose/train-stage3-v8.5-yolo26l-pose-master/weights/best.pt",
                     self.workspace / "runs/pose/runs/pose/train-stage3-v8.5-yolo26l-pose-multiscale-master/weights/best.pt",
@@ -127,6 +132,10 @@ class ModelManager:
         with self._lock:
             if self._models["seg"] is None:
                 candidates = [
+                    self.workspace / "yolo26m-seg.engine",
+                    self.workspace / "yolo26s-seg.engine",
+                    self.workspace / "models/pretrained/yolo26s-seg.engine",
+                    self.workspace / "models/pretrained/yolo26n-seg.engine",
                     self.workspace / "yolo26x-seg.pt",
                     self.workspace / "yolo26l-seg.pt",
                     self.workspace / "yolo26m-seg.pt",
