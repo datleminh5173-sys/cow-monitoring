@@ -89,6 +89,7 @@ def inference_worker_loop():
     fps_counter = 0
     t_start = time.time()
     err_count = 0
+    total_frames_processed = 0
 
     while worker_running:
         try:
@@ -104,11 +105,12 @@ def inference_worker_loop():
                 continue
 
             fps_counter += 1
-            if fps_counter <= 3:
-                print(f"🎬 [Debug Worker] Frame {fps_counter}, is_ready={pipeline.is_ready()}", flush=True)
+            total_frames_processed += 1
             elapsed = time.time() - t_start
             if elapsed >= 1.0:
-                config.current_fps = fps_counter / elapsed
+                config.current_fps = round(fps_counter / elapsed, 1)
+                status_ready = "⚡ AI HOẠT ĐỘNG" if pipeline.is_ready() else "⏳ Khởi động..."
+                print(f"⚡ [Live Stream] {status_ready} | {config.current_fps:.1f} FPS (Xử lý {fps_counter} frames/giây) | Tổng: {total_frames_processed} frames", flush=True)
                 fps_counter = 0
                 t_start = time.time()
 
