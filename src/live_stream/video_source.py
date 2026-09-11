@@ -42,7 +42,7 @@ class VideoSource:
         self._last_video_scan_time: float = 0.0
 
     def start(self, initial_video_path: str | None = None) -> None:
-        """Starts the background frame capture thread."""
+        """Initializes the video source and prepares the first frame."""
         if initial_video_path:
             self.set_video_path(initial_video_path)
         elif not self.current_video_path:
@@ -51,9 +51,7 @@ class VideoSource:
                 self.set_video_path(vids[0]["path"])
 
         self.is_running = True
-        self.worker_thread = threading.Thread(target=self._capture_loop, daemon=True)
-        self.worker_thread.start()
-        print("🎬 [VideoSource] Capture worker thread started.")
+        print("🎬 [VideoSource] VideoSource initialized in synchronous sequential mode.")
 
     def stop(self) -> None:
         """Stops the capture worker thread."""
@@ -195,11 +193,46 @@ class VideoSource:
                 self.cap = None
                 return False
 
+    def read_next_frame(self) -> tuple[bool, np.ndarray | None]:
+        """Reads and advances to the next sequential video frame with seamless loop & pause support."""
+        with self.lock:
+            if self.is_paused:
+                if self.latest_frame is not None:
+                    return True, self.latest_frame
+                return False, None
+
+            if self.cap is None or not self.cap.isOpened():
+                if self.current_video_path:
+                    self.set_video_path(self.current_video_path)
+                if self.cap is None or not self.cap.isOpened():
+                    return False, None
+
+            ret, frame = self.cap.read()
+            if not ret or frame is None or frame.size == 0:
+                if self.loop and self.current_video_path:
+                    self.cap.set(cv2.CAP_PROP_POS_FRAMES, 0)
+                    ret, frame = self.cap.read()
+                    self.current_frame_idx = 0
+                else:
+                    self.is_paused = True
+                    return True, self.latest_frame
+
+            if ret and frame is not None and frame.size > 0:
+                self.latest_frame = frame
+                pos = self.cap.get(cv2.CAP_PROP_POS_FRAMES)
+                if pos > 0:
+                    self.current_frame_idx = int(pos)
+                else:
+                    self.current_frame_idx = (self.current_frame_idx + 1) % max(1, self.frame_count)
+                return True, frame
+
+            return False, None
+
     def read(self) -> tuple[bool, np.ndarray | None]:
-        """Returns the latest available frame (thread-safe, non-blocking, NEVER black)."""
+        """Returns the latest available frame without advancing position."""
         with self.lock:
             if self.latest_frame is not None:
-                return True, self.latest_frame.copy()
+                return True, self.latest_frame
             return False, None
 
     def _capture_loop(self) -> None:

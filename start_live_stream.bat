@@ -23,8 +23,6 @@ if exist ".venv\Scripts\python.exe" (
     set "PYTHON_BIN=.venv\Scripts\python.exe"
 )
 
-:: 3. Tu dong mo trinh duyet sau 2 giay
-start "" powershell -NoProfile -Command "Start-Sleep -Seconds 2; Start-Process 'http://localhost:8090'"
 
 echo [2/3] Dang khoi chay Live Stream Server tren port 8090...
 echo [3/3] Trinh duyet se tu dong mo tai: http://localhost:8090

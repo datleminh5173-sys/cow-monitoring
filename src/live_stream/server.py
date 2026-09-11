@@ -67,8 +67,8 @@ worker_running = True
 def _encode_and_update(frame_to_encode: np.ndarray):
     global latest_jpeg_bytes, latest_frame_id
     try:
-        # Chat luong anh truyen phat sieu net (JPEG Quality 96 Crystal Clear, Fast 5ms encode)
-        _, buffer = cv2.imencode('.jpg', frame_to_encode, [cv2.IMWRITE_JPEG_QUALITY, 96])
+        # Chat luong anh truyen phat sieu net (JPEG Quality 90: Balance of ultra-crisp detail and fluid 30 FPS network decoding)
+        _, buffer = cv2.imencode('.jpg', frame_to_encode, [cv2.IMWRITE_JPEG_QUALITY, 90])
         encoded = buffer.tobytes()
         with frame_cond:
             latest_jpeg_bytes = encoded
@@ -84,18 +84,23 @@ app.mount("/static", StaticFiles(directory=str(static_dir)), name="static")
 
 # 3. Background Inference Worker Loop
 def inference_worker_loop():
-    """Continuous high-throughput thread reading from VideoSource and running InferencePipeline."""
+    """Continuous high-throughput thread reading from VideoSource and running InferencePipeline with smooth pacing."""
     print("🎬 [Server] Inference worker loop started!", flush=True)
     fps_counter = 0
     t_start = time.time()
-    last_feed_time = 0.0
     err_count = 0
 
     while worker_running:
         try:
-            ret, frame = video_source.read()
+            t_frame_start = time.perf_counter()
+
+            if video_source.is_paused:
+                time.sleep(0.03)
+                continue
+
+            ret, frame = video_source.read_next_frame()
             if not ret or frame is None or frame.size == 0:
-                time.sleep(0.005)
+                time.sleep(0.01)
                 continue
 
             fps_counter += 1
@@ -106,12 +111,6 @@ def inference_worker_loop():
                 config.current_fps = fps_counter / elapsed
                 fps_counter = 0
                 t_start = time.time()
-
-            # Periodic feed monitoring evaluation (Stage 8-11 RGB-D)
-            now_t = time.time()
-            if now_t - last_feed_time >= 1.5:
-                last_feed_time = now_t
-                threading.Thread(target=feed_monitor.process_frame, daemon=True).start()
 
             # If AI models are ready, run full inference. If still loading, stream pristine raw video instantly!
             if pipeline.is_ready():
@@ -131,7 +130,15 @@ def inference_worker_loop():
             # Encode frame directly and broadcast to stream generator
             _encode_and_update(annotated)
 
-            time.sleep(0.001)
+            # Precise FPS pacing matching target playback speed smoothly
+            eff_fps = config.target_fps * video_source.playback_speed if config.target_fps < 500 else 999.0
+            if eff_fps < 500:
+                target_frame_time = 1.0 / max(5.0, eff_fps)
+                work_time = time.perf_counter() - t_frame_start
+                sleep_time = target_frame_time - work_time
+                if sleep_time > 0.001:
+                    time.sleep(sleep_time)
+
         except Exception as loop_err:
             import traceback
             print(f"⚠️ [Server] Worker loop glitch: {loop_err}", flush=True)

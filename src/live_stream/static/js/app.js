@@ -48,20 +48,20 @@ function setupLiveFeedWatchdog() {
         reconnectAttempts = 0;
     };
 
-    // Kiểm tra định kỳ nếu ảnh bị đứng hoặc chưa nạp được (ví dụ khi server đang warmup GPU)
+    // Kiem tra dinh ky chi khi anh chua co du lieu khung hinh (naturalWidth === 0)
     let stallCount = 0;
     setInterval(() => {
-        if (!liveFeedEl.complete || liveFeedEl.naturalWidth === 0) {
+        if (liveFeedEl.naturalWidth === 0) {
             stallCount++;
-            if (stallCount >= 2) {
-                console.warn('[Watchdog] Stream chưa hiển thị (GPU đang nạp model), tự kích hoạt lại stream...');
+            if (stallCount >= 3) {
+                console.warn('[Watchdog] Stream chua co anh, thu ket noi lai...');
                 liveFeedEl.src = '/video_feed?t=' + Date.now();
                 stallCount = 0;
             }
         } else {
             stallCount = 0;
         }
-    }, 2500);
+    }, 3000);
 }
 
 // 1.1 Sidebar Tab Controller
