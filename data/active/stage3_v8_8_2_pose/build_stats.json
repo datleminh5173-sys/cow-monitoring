@@ -1,0 +1,12 @@
+{
+  "dataset_version": "v8.8.2_clean_master",
+  "raw_source": "D:\\cow-monitoring\\data\\active\\stage3_v8_8_pose",
+  "total_source_train": 31855,
+  "removed_test_leakage": 392,
+  "removed_val_leakage": 732,
+  "removed_internal_duplicates": 8350,
+  "clean_train_images": 22381,
+  "clean_val_images": 586,
+  "clean_test_images": 293,
+  "total_clean_images": 23260
+}

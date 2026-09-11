@@ -1,5 +1,9 @@
-﻿# Ear tag detection & OCR config
-ear_tag_model: models/reid/ear_tag_ocr/best.pt
-confidence: 0.5
-ocr_engine: tesseract
-min_tag_size: 30
+# Ear tag detection & OCR config
+ear_tag_model: runs/detect/train-ear-tag-v1-yolo26s/weights/best.pt
+model_candidates:
+  - runs/detect/train-ear-tag-v1-yolo26s/weights/best.pt
+  - models/reid/ear_tag_detect/best.pt
+confidence: 0.40
+min_tag_size: 24
+dataset: data/active/ear_tag_v1/data.yaml
+ocr_dataset: data/sources/ear_tag/recognition_dataset

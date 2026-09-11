@@ -3,9 +3,9 @@ from __future__ import annotations
 import sys
 try:
     if hasattr(sys.stdout, "reconfigure"):
-        sys.stdout.reconfigure(encoding="utf-8", errors="replace")
+        sys.stdout.reconfigure(encoding="utf-8", errors="replace", line_buffering=True)
     if hasattr(sys.stderr, "reconfigure"):
-        sys.stderr.reconfigure(encoding="utf-8", errors="replace")
+        sys.stderr.reconfigure(encoding="utf-8", errors="replace", line_buffering=True)
 except Exception:
     pass
 
@@ -34,6 +34,7 @@ from src.live_stream.video_source import VideoSource
 from src.live_stream.tracker import TrackSmoother
 from src.live_stream.visualizer import Visualizer
 from src.live_stream.pipeline import InferencePipeline
+from src.feed.feed_monitor import FeedMonitor
 
 # 0. Multi-Core CPU & GPU Acceleration Initialization
 num_cpus = os.cpu_count() or 8
@@ -54,6 +55,7 @@ model_manager = ModelManager(workspace_root=WORKSPACE_ROOT)
 video_source = VideoSource(workspace_root=WORKSPACE_ROOT)
 visualizer = Visualizer()
 pipeline = InferencePipeline(model_manager=model_manager, visualizer=visualizer)
+feed_monitor = FeedMonitor(db_path=WORKSPACE_ROOT / "data/health_records.db")
 
 frame_lock = threading.Lock()
 frame_cond = threading.Condition(frame_lock)
@@ -71,8 +73,8 @@ def _encode_and_update(frame_to_encode: np.ndarray):
             latest_jpeg_bytes = encoded
             latest_frame_id += 1
             frame_cond.notify_all()
-    except Exception:
-        pass
+    except Exception as e:
+        print(f"⚠️ Encode error: {e}", flush=True)
 
 # 2. FastAPI Application Setup
 app = FastAPI(title="Cow Monitoring Live Stream Server", version="2.0.0")
@@ -82,8 +84,10 @@ app.mount("/static", StaticFiles(directory=str(static_dir)), name="static")
 # 3. Background Inference Worker Loop
 def inference_worker_loop():
     """Continuous high-throughput thread reading from VideoSource and running InferencePipeline."""
+    print("🎬 [Server] Inference worker loop started!", flush=True)
     fps_counter = 0
     t_start = time.time()
+    last_feed_time = 0.0
     err_count = 0
 
     while worker_running:
@@ -94,11 +98,19 @@ def inference_worker_loop():
                 continue
 
             fps_counter += 1
+            if fps_counter <= 3:
+                print(f"🎬 [Debug Worker] Frame {fps_counter}, is_ready={pipeline.is_ready()}", flush=True)
             elapsed = time.time() - t_start
             if elapsed >= 1.0:
                 config.current_fps = fps_counter / elapsed
                 fps_counter = 0
                 t_start = time.time()
+
+            # Periodic feed monitoring evaluation (Stage 8-11 RGB-D)
+            now_t = time.time()
+            if now_t - last_feed_time >= 1.5:
+                last_feed_time = now_t
+                threading.Thread(target=feed_monitor.process_frame, daemon=True).start()
 
             # If AI models are ready, run full inference. If still loading, stream pristine raw video instantly!
             if pipeline.is_ready():
@@ -109,7 +121,7 @@ def inference_worker_loop():
                     err_count += 1
                     if err_count % 15 == 1:
                         import traceback
-                        print(f"⚠️ [Server] Pipeline error (recovering): {pipe_err}")
+                        print(f"⚠️ [Server] Pipeline error (recovering): {pipe_err}", flush=True)
                         traceback.print_exc()
                     annotated = frame
             else:
@@ -120,7 +132,9 @@ def inference_worker_loop():
 
             time.sleep(0.001)
         except Exception as loop_err:
-            print(f"⚠️ [Server] Worker loop glitch: {loop_err}")
+            import traceback
+            print(f"⚠️ [Server] Worker loop glitch: {loop_err}", flush=True)
+            traceback.print_exc()
             time.sleep(0.01)
 
 # 4. Stream Generator (Zero-lag multi-client broadcast with exact Content-Length)
@@ -165,6 +179,8 @@ class SettingsPayload(BaseModel):
     layer_id: bool | None = None
     layer_health: bool | None = None
     layer_depth: bool | None = None
+    layer_eartag: bool | None = None
+    eartag_conf: float | None = None
     crop_zoom_pose: bool | None = None
     crop_imgsz: int | None = None
     engine_type: str | None = None
@@ -246,6 +262,8 @@ def get_state():
         "seg_model_path": config.seg_model_path or model_manager.active_seg_path,
         "depth_model_name": config.depth_model_name or model_manager.active_depth_name,
         "depth_model_path": config.depth_model_path or model_manager.active_depth_path,
+        "eartag_model_name": config.eartag_model_name or model_manager.active_eartag_name,
+        "eartag_model_path": config.eartag_model_path or model_manager.active_eartag_path,
         "conf": config.conf,
         "conf_kpt": config.conf_kpt,
         "iou_filter_thresh": config.iou_filter_thresh,
@@ -257,6 +275,8 @@ def get_state():
         "layer_id": config.layer_id,
         "layer_health": getattr(config, "layer_health", True),
         "layer_depth": getattr(config, "layer_depth", False),
+        "layer_eartag": getattr(config, "layer_eartag", True),
+        "eartag_conf": getattr(config, "eartag_conf", 0.28),
         "crop_zoom_pose": getattr(config, "crop_zoom_pose", True),
         "crop_imgsz": getattr(config, "crop_imgsz", 640),
         "engine_type": getattr(config, "engine_type", "pytorch"),
@@ -321,11 +341,15 @@ def update_settings(payload: SettingsPayload):
     if payload.layer_id is not None: config.layer_id = payload.layer_id
     if payload.layer_health is not None: config.layer_health = payload.layer_health
     if payload.layer_depth is not None: config.layer_depth = payload.layer_depth
+    if payload.layer_eartag is not None: config.layer_eartag = payload.layer_eartag
+    if payload.eartag_conf is not None: config.eartag_conf = max(0.01, min(1.0, payload.eartag_conf))
     if payload.crop_zoom_pose is not None: config.crop_zoom_pose = payload.crop_zoom_pose
     if payload.crop_imgsz is not None: config.crop_imgsz = payload.crop_imgsz
     if payload.engine_type is not None:
-        config.engine_type = payload.engine_type
-        model_manager.set_engine(payload.engine_type)
+        eng_res = model_manager.set_engine(payload.engine_type)
+        config.engine_type = model_manager._active_engine
+        if eng_res.get("status") == "error":
+            return JSONResponse({"status": "error", "message": eng_res.get("message"), "engine_type": config.engine_type}, status_code=400)
     if payload.enable_tta is not None: config.enable_tta = payload.enable_tta
     if payload.clear_focus:
         config.focused_cow_id = None
@@ -365,6 +389,10 @@ def select_model(payload: SelectModelPayload):
             model = model_manager.load_depth_model(payload.path)
             config.depth_model_name = model_manager.active_depth_name
             config.depth_model_path = model_manager.active_depth_path
+        elif m_type == "eartag" or "eartag" in payload.path.lower() or "ear-tag" in payload.path.lower():
+            model = model_manager.load_eartag_model(payload.path)
+            config.eartag_model_name = model_manager.active_eartag_name
+            config.eartag_model_path = model_manager.active_eartag_path
         else:
             model = model_manager.load_custom_model(payload.path, mode=payload.mode, model_type=payload.model_type)
 
@@ -487,6 +515,78 @@ def reset_counter():
     visualizer.reset_counter()
     pipeline.reset()
     return JSONResponse({"status": "success"})
+
+# =============================================================================
+# 6.4 VETERINARY HEALTH & BIOMECHANICS APIS
+# =============================================================================
+class AlertAcknowledgePayload(BaseModel):
+    status: str = "confirmed_true"
+    user: str = "Staff"
+
+@app.get("/api/health_overview")
+def get_health_overview():
+    overview = pipeline.get_health_overview()
+    overview["ambient_temperature_c"] = config.ambient_temperature_c
+    overview["ambient_humidity_pct"] = config.ambient_humidity_pct
+    overview["heat_stress_enabled"] = config.heat_stress_enabled
+    return JSONResponse(overview)
+
+@app.get("/api/health_alerts")
+def get_health_alerts(limit: int = 50, status: str | None = None, cow_id: str | None = None):
+    alerts = pipeline.alert_generator.get_recent_alerts(limit=limit, status=status, cow_id=cow_id)
+    counts = pipeline.alert_generator.get_counts()
+    return JSONResponse({"alerts": alerts, "counts": counts})
+
+@app.post("/api/health_alerts/{alert_id}/acknowledge")
+def acknowledge_alert(alert_id: str, payload: AlertAcknowledgePayload):
+    success = pipeline.alert_generator.acknowledge(alert_id, status=payload.status, user=payload.user)
+    return JSONResponse({"status": "success" if success else "error", "alert_id": alert_id})
+
+@app.get("/api/health_cow/{cow_id}/history")
+def get_cow_health_history(cow_id: str, days: int = 7):
+    history = pipeline.activity_tracker.get_history(cow_id, days=days)
+    baseline = pipeline.activity_tracker.get_baseline(cow_id)
+    return JSONResponse({"cow_id": cow_id, "history": history, "baseline": baseline})
+
+# =============================================================================
+# 6.4.2 RGB-D FEED MONITORING & ACCESSIBILITY APIS (STAGE 8-11 / PRIORITY 2)
+# =============================================================================
+class FeedSettingsPayload(BaseModel):
+    feed_type: str | None = None
+    moisture_percent: float | None = None
+
+class FeedApprovalPayload(BaseModel):
+    measurement_id: int
+    user: str = "Admin"
+
+@app.get("/api/feed/status")
+def get_feed_status():
+    return JSONResponse(feed_monitor.get_status())
+
+@app.get("/api/feed/history")
+def get_feed_history(limit: int = 50):
+    return JSONResponse({"history": feed_monitor.get_history(limit=limit)})
+
+@app.post("/api/feed/calibrate_baseline")
+def calibrate_feed_baseline():
+    ok = feed_monitor.calibrate_baseline()
+    return JSONResponse({"status": "success" if ok else "failed"})
+
+@app.post("/api/feed/settings")
+def update_feed_settings(payload: FeedSettingsPayload):
+    if payload.feed_type:
+        feed_monitor.set_feed_type(payload.feed_type, payload.moisture_percent)
+        feed_monitor.process_frame()
+    return JSONResponse({
+        "status": "success",
+        "feed_type": feed_monitor.feed_type,
+        "moisture_percent": feed_monitor.moisture_percent
+    })
+
+@app.post("/api/feed/decision/approve")
+def approve_feed_decision(payload: FeedApprovalPayload):
+    ok = feed_monitor.approve_action(payload.measurement_id, user=payload.user)
+    return JSONResponse({"status": "success" if ok else "failed"})
 
 # =============================================================================
 # 6.5 YOUTUBE-STYLE VIDEO PLAYER CONTROLLER APIs
@@ -1056,28 +1156,28 @@ def run_server(port: int = 8090, device: str = "0"):
     config.device = device
     video_source.start()
 
+    # Pre-encode first frame immediately so stream never starts empty/black
+    ret, initial_frame = video_source.read()
+    if ret and initial_frame is not None and initial_frame.size > 0:
+        _encode_and_update(initial_frame)
+
     # 1. Launch video streaming inference worker immediately (0.1s startup, streams raw video instantly)
     worker_t = threading.Thread(target=inference_worker_loop, daemon=True)
     worker_t.start()
 
-    # 2. Preload and warm up all 4 models in background thread (seamlessly attaches AI in ~1s)
+    # 2. Preload models in background thread
     def _bg_warmup():
         try:
             print("⏳ [Server] Đang nạp nền các mô hình AI vào GPU VRAM...")
-            dm = model_manager.get_detect_model()
-            pm = model_manager.get_pose_model()
-            sm = model_manager.get_seg_model()
-            depm = model_manager.get_depth_model()
-            # Pre-cache the PyTorch model in engine cache so first switch is instant
-            if pm is not None and model_manager._engine_models["pytorch"] is None:
-                model_manager._engine_models["pytorch"] = pm
-            config.model_name = "🌟 YOLO26L 3-in-1 Engine (Detect + Pose + Seg + Depth)"
-
-            # Fast warmup on CUDA
-            dummy = np.zeros((640, 640, 3), dtype=np.uint8)
-            if dm is not None: dm.predict(dummy, imgsz=640, device=config.device, verbose=False)
-            if pm is not None: pm.predict(dummy, imgsz=640, device=config.device, verbose=False)
-            print("⚡ [Server] ĐÃ NẠP SẴN 100% 4 MÔ HÌNH VÀO GPU VRAM! Live AI Running!")
+            model_manager.get_detect_model()
+            model_manager.get_pose_model()
+            model_manager.get_eartag_model()
+            if getattr(config, "layer_mask", False):
+                model_manager.get_seg_model()
+            if getattr(config, "layer_depth", False):
+                model_manager.get_depth_model()
+            config.model_name = "🌟 YOLO26 Hybrid Engine (Detect + Pose + EarTag)"
+            print("⚡ [Server] ĐÃ NẠP SẴN MÔ HÌNH VÀO GPU VRAM! Live AI Running!")
         except Exception as e:
             print(f"⚠️ Preload warning: {e}")
 

@@ -17,6 +17,13 @@ import torch
 from ultralytics import YOLO
 from src.live_stream.config import WORKSPACE_ROOT
 
+def _is_trt_available() -> bool:
+    try:
+        import tensorrt
+        return True
+    except Exception:
+        return False
+
 class ModelManager:
     """Manages dedicated Detection, Pose, and Segmentation models with automatic checkpoint discovery."""
     
@@ -27,6 +34,8 @@ class ModelManager:
             "pose": None,
             "seg": None,
             "depth": None,
+            "eartag": None,
+            "behavior": None,
             "active": None,
         }
         self.active_model_name: str = "🌟 YOLO26L 3-in-1 Engine"
@@ -39,6 +48,10 @@ class ModelManager:
         self.active_seg_path: str = ""
         self.active_depth_name: str = ""
         self.active_depth_path: str = ""
+        self.active_eartag_name: str = ""
+        self.active_eartag_path: str = ""
+        self.active_behavior_name: str = ""
+        self.active_behavior_path: str = ""
         self._cached_presets: dict[str, list[dict]] = {}
         self._last_preset_scan_time: float = 0.0
         self._lock = threading.Lock()
@@ -52,6 +65,8 @@ class ModelManager:
 
     def get_detect_model(self) -> YOLO:
         """Loads and returns the highest-accuracy YOLO26 Detection model."""
+        if self._models["detect"] is not None:
+            return self._models["detect"]
         with self._lock:
             if self._models["detect"] is None:
                 candidates = [
@@ -69,6 +84,8 @@ class ModelManager:
                 ]
                 for c in candidates:
                     if c.exists():
+                        if c.suffix.lower() == ".engine" and not _is_trt_available():
+                            continue
                         try:
                             print(f"🎯 [ModelManager] Loading Detection Model: {c.name} ({c.stat().st_size / 1024**2:.1f} MB)")
                             self._models["detect"] = YOLO(str(c.resolve()))
@@ -88,11 +105,16 @@ class ModelManager:
 
     def get_pose_model(self) -> YOLO:
         """Loads and returns the newest YOLO26L Pose 16-keypoint model."""
+        if self._models["pose"] is not None:
+            return self._models["pose"]
         with self._lock:
             if self._models["pose"] is None:
                 candidates = [
-                    self.workspace / "runs/pose/runs/pose/train-stage3-v8.8-yolo26x-pose-master-s1-640/weights/best.engine",
-                    self.workspace / "runs/pose/runs/pose/train-stage3-v8.8-yolo26x-pose-master-s1-640/weights/best.pt",
+                    self.workspace / "runs/pose/train-stage3-v8.8.2-yolo26m-pose-master/weights/best.pt",
+                    self.workspace / "runs/pose/runs/pose/train-stage3-v8.8-yolo26x-pose-master/weights/best.engine",
+                    self.workspace / "runs/pose/runs/pose/train-stage3-v8.8-yolo26x-pose-master/weights/best.pt",
+                    self.workspace / "runs/pose/runs/pose/train-stage3-v8.8-yolo26x-pose-master/weights/last.pt",
+                    self.workspace / "runs/pose/train-stage3-v8.8-yolo26x-pose-master/weights/best.pt",
                     self.workspace / "runs/pose/runs/pose/train-stage3-v8.7-yolo26x-pose-master/weights/best.engine",
                     self.workspace / "runs/pose/runs/pose/train-stage3-v8.7-yolo26x-pose-master/weights/best.pt",
                     self.workspace / "runs/pose/runs/pose/train-stage3-v8.6-yolo26l-pose-master/weights/best.engine",
@@ -109,6 +131,8 @@ class ModelManager:
                 ]
                 for c in candidates:
                     if c.exists():
+                        if c.suffix.lower() == ".engine" and not _is_trt_available():
+                            continue
                         try:
                             print(f"🦴 [ModelManager] Loading Pose Model: {c.name} ({c.stat().st_size / 1024**2:.1f} MB)")
                             self._models["pose"] = YOLO(str(c.resolve()))
@@ -146,6 +170,8 @@ class ModelManager:
                 ]
                 for c in candidates:
                     if c.exists():
+                        if c.suffix.lower() == ".engine" and not _is_trt_available():
+                            continue
                         try:
                             print(f"🔮 [ModelManager] Loading Segmentation Model: {c.name} ({c.stat().st_size / 1024**2:.1f} MB)")
                             self._models["seg"] = YOLO(str(c.resolve()))
@@ -167,6 +193,8 @@ class ModelManager:
         target_path = Path(path_or_id)
         if not target_path.exists(): target_path = self.workspace / path_or_id
         if not target_path.exists(): raise FileNotFoundError(f"Detect model file not found: {path_or_id}")
+        if target_path.suffix.lower() == ".engine" and not _is_trt_available():
+            raise RuntimeError("Môi trường Python chưa cài thư viện 'tensorrt'. Vui lòng dùng mô hình PyTorch (.pt) chạy trên GPU RTX 5060 Ti!")
         
         print(f"🎯 [ModelManager] Switching Detect Model to: {target_path}...")
         model = YOLO(str(target_path.resolve()))
@@ -180,6 +208,8 @@ class ModelManager:
         target_path = Path(path_or_id)
         if not target_path.exists(): target_path = self.workspace / path_or_id
         if not target_path.exists(): raise FileNotFoundError(f"Pose model file not found: {path_or_id}")
+        if target_path.suffix.lower() == ".engine" and not _is_trt_available():
+            raise RuntimeError("Môi trường Python chưa cài thư viện 'tensorrt'. Vui lòng dùng mô hình PyTorch (.pt) chạy trên GPU RTX 5060 Ti!")
         
         print(f"🦴 [ModelManager] Switching Pose Model to: {target_path}...")
         model = YOLO(str(target_path.resolve()))
@@ -198,6 +228,8 @@ class ModelManager:
         target_path = Path(path_or_id)
         if not target_path.exists(): target_path = self.workspace / path_or_id
         if not target_path.exists(): raise FileNotFoundError(f"Seg model file not found: {path_or_id}")
+        if target_path.suffix.lower() == ".engine" and not _is_trt_available():
+            raise RuntimeError("Môi trường Python chưa cài thư viện 'tensorrt'. Vui lòng dùng mô hình PyTorch (.pt) chạy trên GPU RTX 5060 Ti!")
         
         print(f"🔮 [ModelManager] Switching Seg Model to: {target_path}...")
         model = YOLO(str(target_path.resolve()))
@@ -250,6 +282,80 @@ class ModelManager:
         self.active_depth_name = f"🌊 Depth {target_path.stem}"
         return model
 
+    def get_eartag_model(self) -> YOLO | None:
+        """Loads and returns the specialized Cow Ear Tag Detection model."""
+        if self._models["eartag"] is not None:
+            return self._models["eartag"]
+        with self._lock:
+            if self._models["eartag"] is None:
+                candidates = [
+                    self.workspace / "runs/detect/runs/detect/train-ear-tag-v1-yolo26s/weights/best.engine",
+                    self.workspace / "runs/detect/runs/detect/train-ear-tag-v1-yolo26s/weights/best.pt",
+                    self.workspace / "models/reid/ear_tag_detect/best.pt",
+                    self.workspace / "runs/detect/train-ear-tag-v1-yolo26s/weights/best.pt",
+                ]
+                for c in candidates:
+                    if c.exists():
+                        try:
+                            print(f"🏷️ [ModelManager] Loading Ear Tag Model: {c.name} ({c.stat().st_size / 1024**2:.1f} MB)")
+                            self._models["eartag"] = YOLO(str(c.resolve()))
+                            self.active_eartag_path = str(c.resolve())
+                            self.active_eartag_name = f"🏷️ Ear Tag {c.parent.parent.name.replace('train-ear-tag-', '')}"
+                            break
+                        except Exception as e:
+                            print(f"⚠️ [ModelManager] Failed loading ear tag model {c}: {e}")
+
+        return self._models["eartag"]
+
+    def load_eartag_model(self, path_or_id: str) -> YOLO:
+        target_path = Path(path_or_id)
+        if not target_path.exists(): target_path = self.workspace / path_or_id
+        if not target_path.exists(): raise FileNotFoundError(f"Ear tag model file not found: {path_or_id}")
+
+        print(f"🏷️ [ModelManager] Switching Ear Tag Model to: {target_path}...")
+        model = YOLO(str(target_path.resolve()))
+        self._models["eartag"] = model
+        self.active_eartag_path = str(target_path.resolve())
+        self.active_eartag_name = f"🏷️ Ear Tag {target_path.stem}"
+        return model
+
+    def get_behavior_model(self) -> YOLO | None:
+        """Loads and returns the specialized Cow Behavior Detection model (grazing/standing/lying)."""
+        if self._models["behavior"] is not None:
+            return self._models["behavior"]
+        with self._lock:
+            if self._models["behavior"] is None:
+                candidates = [
+                    self.workspace / "runs/behavior/train-cow-behavior-v1-yolo26s/weights/best.engine",
+                    self.workspace / "runs/behavior/train-cow-behavior-v1-yolo26s/weights/best.pt",
+                    self.workspace / "runs/behavior/train-cow-behavior-v1-yolo26m/weights/best.pt",
+                    self.workspace / "models/stage4/behavior_best.pt",
+                ]
+                for c in candidates:
+                    if c.exists():
+                        try:
+                            print(f"🌾 [ModelManager] Loading Behavior Model: {c.name} ({c.stat().st_size / 1024**2:.1f} MB)")
+                            self._models["behavior"] = YOLO(str(c.resolve()))
+                            self.active_behavior_path = str(c.resolve())
+                            self.active_behavior_name = f"🌾 Behavior {c.parent.parent.name.replace('train-cow-behavior-', '')}"
+                            break
+                        except Exception as e:
+                            print(f"⚠️ [ModelManager] Failed loading behavior model {c}: {e}")
+
+        return self._models["behavior"]
+
+    def load_behavior_model(self, path_or_id: str) -> YOLO:
+        target_path = Path(path_or_id)
+        if not target_path.exists(): target_path = self.workspace / path_or_id
+        if not target_path.exists(): raise FileNotFoundError(f"Behavior model file not found: {path_or_id}")
+
+        print(f"🌾 [ModelManager] Switching Behavior Model to: {target_path}...")
+        model = YOLO(str(target_path.resolve()))
+        self._models["behavior"] = model
+        self.active_behavior_path = str(target_path.resolve())
+        self.active_behavior_name = f"🌾 Behavior {target_path.stem}"
+        return model
+
     def load_custom_model(self, path_or_id: str, mode: str = "all_in_one", model_type: str | None = None) -> YOLO:
         """Loads a user-specified model with automatic or explicit type dispatch."""
         target_path = Path(path_or_id)
@@ -282,6 +388,14 @@ class ModelManager:
             self._models["depth"] = model
             self.active_depth_path = str(target_path.resolve())
             self.active_depth_name = f"🌊 Depth {target_path.stem}"
+        elif model_type == "eartag" or "eartag" in str(target_path).lower() or "ear-tag" in str(target_path).lower():
+            self._models["eartag"] = model
+            self.active_eartag_path = str(target_path.resolve())
+            self.active_eartag_name = f"🏷️ Ear Tag {target_path.stem}"
+        elif model_type == "behavior" or "behavior" in str(target_path).lower() or "action" in str(target_path).lower():
+            self._models["behavior"] = model
+            self.active_behavior_path = str(target_path.resolve())
+            self.active_behavior_name = f"🌾 Behavior {target_path.stem}"
 
         return model
 
@@ -309,7 +423,9 @@ class ModelManager:
                 size_mb = best_file.stat().st_size / (1024 * 1024)
 
                 clean_name = run_name.replace("train-stage3-", "").replace("cow-pose-", "")
-                if "v8.8" in run_name:
+                if "v8.8.2" in run_name:
+                    tag = "👑 SIÊU CẤP MASTER (v8.8.2 YOLO26m)"
+                elif "v8.8" in run_name:
                     tag = "👑 SIÊU CẤP MASTER (v8.8 Ultra)"
                 elif "v8.7" in run_name:
                     tag = "💎 X-LARGE MASTER (v8.7)"
@@ -347,9 +463,13 @@ class ModelManager:
                 mtime = best_file.stat().st_mtime
                 size_mb = best_file.stat().st_size / (1024 * 1024)
 
-                clean_name = run_name.replace("cow-detection-", "")
-                tag = "👑 MỚI NHẤT" if "v6-2" in run_name or "v6-1" in run_name else "CHUẨN"
-                label = f"🎯 YOLO26 Detection {clean_name}"
+                clean_name = run_name.replace("cow-detection-", "").replace("train-ear-tag-", "ear-tag-")
+                if "ear-tag" in run_name or "eartag" in run_name:
+                    tag = "🏷️ THẺ TAI v1"
+                    label = f"🏷️ YOLO26s Ear Tag {clean_name}"
+                else:
+                    tag = "👑 MỚI NHẤT" if "v6-2" in run_name or "v6-1" in run_name or "v6.3" in run_name else "CHUẨN"
+                    label = f"🎯 YOLO26 Detection {clean_name}"
 
                 discovered_detect.append({
                     "id": f"det_{clean_name}_{abs(hash(str(best_file))) % 10000}",
@@ -379,10 +499,19 @@ class ModelManager:
 
         all_in_one_presets = [
             {
+                "id": "combo_v8_8_2",
+                "name": "🌟 YOLO26 4-in-1 Master v8.8.2 (Detect v6.3 + Pose v8.8.2 + Seg + Depth)",
+                "path": str((self.workspace / "runs/pose/train-stage3-v8.8.2-yolo26m-pose-master/weights/best.pt").resolve()),
+                "tag": "👑 KHUYÊN DÙNG (MỚI NHẤT)",
+                "exists": (self.workspace / "runs/pose/train-stage3-v8.8.2-yolo26m-pose-master/weights/best.pt").exists(),
+                "default_imgsz": 1024,
+                "size_mb": 46.5
+            },
+            {
                 "id": "combo_v8_4",
                 "name": "🌟 YOLO26 4-in-1 Hybrid (Detect v6 + Pose v8.5 / 26x + Seg + Depth)",
                 "path": str((self.workspace / "runs/pose/runs/pose/train-stage3-v8.5-yolo26l-pose-master/weights/best.pt").resolve()),
-                "tag": "👑 KHUYÊN DÙNG",
+                "tag": "🔥 TIÊU CHUẨN",
                 "exists": (self.workspace / "runs/pose/runs/pose/train-stage3-v8.5-yolo26l-pose-master/weights/best.pt").exists(),
                 "default_imgsz": 640,
                 "size_mb": 54.9
@@ -567,59 +696,63 @@ class ModelManager:
         return {"status": "success", "openvino_path": str(export_path), "half": half, "imgsz": imgsz}
 
     def set_engine(self, engine_type: str) -> dict:
-        """Switches runtime inference engine instantly between PyTorch, TensorRT, and OpenVINO.
-        All 3 engines are loaded into RAM/VRAM on first use and cached — subsequent switches are zero-latency.
-        """
+        """Switches runtime inference engine instantly between PyTorch, TensorRT, and OpenVINO."""
         with self._lock:
-            self._active_engine = engine_type
+            if engine_type == "tensorrt":
+                if not _is_trt_available():
+                    self._active_engine = "pytorch"
+                    return {
+                        "status": "error",
+                        "message": "Môi trường Python chưa cài thư viện 'tensorrt'. Đang tiếp tục chạy trên [🔥 PyTorch (GPU)] của RTX 5060 Ti!"
+                    }
 
-            if engine_type == "openvino":
-                if self._engine_models["openvino"] is None:
-                    candidates = list((self.workspace / "runs/pose").glob("**/best_openvino_model")) + list(self.workspace.glob("*_openvino_model"))
-                    if not candidates:
-                        self._active_engine = "pytorch"
-                        return {"status": "error", "message": "Chưa có mô hình OpenVINO! Hãy bấm nút [⚙️ Biên Dịch .xml] trước."}
-                    chosen = candidates[0]
-                    print(f"💎 [ModelManager] Loading OpenVINO engine into memory (first-time): {chosen.name}")
-                    self._engine_models["openvino"] = YOLO(str(chosen.resolve()))
-                else:
-                    chosen = Path(self._engine_models["openvino"].ckpt_path or "")
-                    print(f"💎 [ModelManager] Instantly switched to cached OpenVINO engine ⚡")
-
-                self._models["pose"] = self._engine_models["openvino"]
-                self.active_pose_name = "💎 OpenVINO Pose (CPU)"
-                return {"status": "success", "engine": "openvino"}
-
-            elif engine_type == "tensorrt":
                 if self._engine_models["tensorrt"] is None:
                     candidates = list((self.workspace / "runs/pose").glob("**/*.engine")) + list(self.workspace.glob("*.engine"))
                     if not candidates:
                         self._active_engine = "pytorch"
-                        return {"status": "error", "message": "Chưa có mô hình TensorRT! Hãy bấm nút [⚙️ Biên Dịch .engine] trước."}
-                    # Sort by latest modification time
+                        return {"status": "error", "message": "Chưa có mô hình TensorRT Pose (.engine)! Hãy dùng [🔥 PyTorch (GPU)] hoặc bấm [⚙️ Biên Dịch .engine]."}
                     candidates.sort(key=lambda p: p.stat().st_mtime, reverse=True)
                     chosen = candidates[0]
-                    print(f"⚡ [ModelManager] Loading TensorRT engine into VRAM (first-time): {chosen.name}")
-                    self._engine_models["tensorrt"] = YOLO(str(chosen.resolve()))
+                    try:
+                        print(f"⚡ [ModelManager] Loading TensorRT engine into VRAM (first-time): {chosen.name}")
+                        self._engine_models["tensorrt"] = YOLO(str(chosen.resolve()))
+                    except Exception as trt_err:
+                        self._active_engine = "pytorch"
+                        return {"status": "error", "message": f"Không thể nạp TensorRT engine: {trt_err}"}
                 else:
                     print(f"⚡ [ModelManager] Instantly switched to cached TensorRT engine ⚡")
 
                 self._models["pose"] = self._engine_models["tensorrt"]
                 self.active_pose_name = "⚡ TensorRT Pose (GPU)"
+                self._active_engine = "tensorrt"
                 return {"status": "success", "engine": "tensorrt"}
 
-            else:  # pytorch (default)
-                if self._engine_models["pytorch"] is None:
-                    # Use whatever PyTorch model was already loaded (or trigger load)
-                    if self._models["pose"] is not None:
-                        self._engine_models["pytorch"] = self._models["pose"]
-                    else:
-                        self.get_pose_model()  # This sets self._models["pose"]
-                        self._engine_models["pytorch"] = self._models["pose"]
+            elif engine_type == "openvino":
+                if self._engine_models["openvino"] is None:
+                    candidates = list((self.workspace / "runs/pose").glob("**/best_openvino_model")) + list(self.workspace.glob("*_openvino_model"))
+                    if not candidates:
+                        self._active_engine = "pytorch"
+                        return {"status": "error", "message": "Chưa có mô hình OpenVINO! Hãy dùng [🔥 PyTorch (GPU)]."}
+                    chosen = candidates[0]
+                    print(f"💎 [ModelManager] Loading OpenVINO engine into memory (first-time): {chosen.name}")
+                    self._engine_models["openvino"] = YOLO(str(chosen.resolve()))
                 else:
-                    print(f"🔥 [ModelManager] Instantly switched to cached PyTorch engine ⚡")
+                    print(f"💎 [ModelManager] Instantly switched to cached OpenVINO engine ⚡")
 
-                self._models["pose"] = self._engine_models["pytorch"]
+                self._models["pose"] = self._engine_models["openvino"]
+                self.active_pose_name = "💎 OpenVINO Pose (CPU)"
+                self._active_engine = "openvino"
+                return {"status": "success", "engine": "openvino"}
+
+            else:  # pytorch (default)
+                self._active_engine = "pytorch"
+                # Always restore a verified PyTorch pose model (.pt)
+                if self.active_pose_path and self.active_pose_path.endswith(".pt") and Path(self.active_pose_path).exists():
+                    self._models["pose"] = YOLO(self.active_pose_path)
+                else:
+                    self._models["pose"] = None
+                    self.get_pose_model()
+                self._engine_models["pytorch"] = self._models["pose"]
                 self.active_pose_name = "🔥 PyTorch GPU"
                 return {"status": "success", "engine": "pytorch", "path": self.active_pose_path}
 

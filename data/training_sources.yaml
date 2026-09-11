@@ -51,7 +51,8 @@ stages:
     task: binary
     output: models/stage4/lameness_binary_reference17.json
     train_module: src.behavior.train_lameness
-    behavior_root: data/active/stage4/cvb11_actions
-    behavior_data: data/active/stage4/cvb11_actions/data.yaml
-    behavior_license: CC-BY-NC-SA-4.0
-    behavior_note: Separate visible-behavior dataset; do not mix with lameness labels.
+    behavior_root: data/active/stage4_behavior_v1
+    behavior_data: data/active/stage4_behavior_v1/data.yaml
+    behavior_v1_model: yolo26s.pt
+    behavior_license: CC-BY-NC
+    behavior_note: Pasture behavior detection (grazing, standing, lying) from ILVO XGain.

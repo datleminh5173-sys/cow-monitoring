@@ -24,6 +24,9 @@ from src.live_stream.tracker import (
 )
 from src.live_stream.kinematics import KinematicsEngine
 from src.live_stream.visualizer import Visualizer
+from src.health.alert_generator import AlertGenerator
+from src.health.activity_baseline import ActivityBaselineTracker
+from src.health.health_score import HealthScoreCalculator
 
 _STATIC_CLAHE = cv2.createCLAHE(clipLimit=3.0, tileGridSize=(8, 8))
 _NIGHT_INV_GAMMA = 1.0 / 0.65
@@ -61,17 +64,39 @@ class InferencePipeline:
         )
         self.kpt_smoother = self.persistent_tracker.kpt_smoother
         self.kinematics_engine = KinematicsEngine()
+        self.alert_generator = AlertGenerator()
+        self.activity_tracker = ActivityBaselineTracker()
+        self.health_calculator = HealthScoreCalculator()
         self.latest_health_summaries: list[dict] = []
 
     def get_kinematics_summary(self) -> dict:
         """Returns herd health and live biomechanics metrics."""
         return self.kinematics_engine.get_summary()
 
+    def get_health_overview(self) -> dict:
+        """Returns structured health telemetry for the herd and all active cows."""
+        summaries = list(self.latest_health_summaries)
+        total = len(summaries)
+        healthy = sum(1 for s in summaries if s.get("health_status") == "HEALTHY")
+        warn = sum(1 for s in summaries if "WARN" in s.get("health_status", ""))
+        alert = sum(1 for s in summaries if "ALERT" in s.get("health_status", ""))
+        avg_score = round(sum(s.get("health_score", 100.0) for s in summaries) / max(1, total), 1)
+
+        return {
+            "total_active": total,
+            "healthy_count": healthy,
+            "warn_count": warn,
+            "alert_count": alert,
+            "avg_health_score": avg_score,
+            "cows": summaries,
+        }
+
     def is_ready(self) -> bool:
-        """Ensures both detect and pose models are loaded in memory."""
-        d = self.model_manager.get_detect_model()
-        p = self.model_manager.get_pose_model()
-        return (d is not None) and (p is not None)
+        """Returns True if models are already loaded in memory."""
+        return (
+            self.model_manager._models.get("detect") is not None
+            and self.model_manager._models.get("pose") is not None
+        )
 
     def reset(self) -> None:
         """Resets tracking history between video loads/seeks."""
@@ -319,6 +344,52 @@ class InferencePipeline:
                         health_summaries = [trk.get_health_summary() for trk in active_tracks]
                         self.latest_health_summaries = health_summaries
                         self.kinematics_engine.update(active_tracks)
+
+                        # Auto-log activity and generate clinical alerts
+                        for trk in active_tracks:
+                            dt_step = 0.04  # ~25 FPS
+                            self.activity_tracker.record_seconds(trk.track_id, trk.behavior_code, dt_step)
+
+                            if trk.health_status == "ALERT_LAMENESS_SEVERE":
+                                self.alert_generator.generate(
+                                    cow_id=trk.track_id,
+                                    alert_type="lameness",
+                                    severity="urgent_check",
+                                    message=f"Bò #{trk.track_id}: Què nặng (Sprecher {trk.locomotion_score}, góc lưng {trk.back_arch_angle}°)",
+                                    confidence=0.90,
+                                    health_score=trk.health_score,
+                                    recommendation=trk.recommendation,
+                                )
+                            elif trk.health_status == "WARN_LAMENESS_MILD":
+                                self.alert_generator.generate(
+                                    cow_id=trk.track_id,
+                                    alert_type="lameness",
+                                    severity="check_required",
+                                    message=f"Bò #{trk.track_id}: Nghi ngờ què nhẹ (Sprecher {trk.locomotion_score})",
+                                    confidence=0.75,
+                                    health_score=trk.health_score,
+                                    recommendation=trk.recommendation,
+                                )
+                            elif trk.health_status == "ALERT_LETHARGY_LYING":
+                                self.alert_generator.generate(
+                                    cow_id=trk.track_id,
+                                    alert_type="prolonged_lying",
+                                    severity="urgent_check",
+                                    message=f"Bò #{trk.track_id}: Nằm bất thường quá lâu ({trk.lying_counter} frames liên tục)",
+                                    confidence=0.85,
+                                    health_score=trk.health_score,
+                                    recommendation=trk.recommendation,
+                                )
+                            elif trk.health_status == "ALERT_HEAT_STRESS":
+                                self.alert_generator.generate(
+                                    cow_id=trk.track_id,
+                                    alert_type="heat_stress",
+                                    severity="urgent_check",
+                                    message=f"Bò #{trk.track_id}: Nguy cơ sốc nhiệt cao (THI {trk.heat_thi})",
+                                    confidence=0.80,
+                                    health_score=trk.health_score,
+                                    recommendation=trk.recommendation,
+                                )
                     else:
                         health_summaries = []
                         self.latest_health_summaries = []
@@ -332,11 +403,41 @@ class InferencePipeline:
                         except Exception as e:
                             pass
 
+                    # --- Step 7: 🏷️ Realtime Cow Ear Tag Detection (If layer_eartag is toggled) ---
+                    eartags_list = []
+                    if getattr(config, "layer_eartag", True):
+                        try:
+                            eartag_m = self.model_manager.get_eartag_model()
+                            if eartag_m is not None:
+                                tag_conf = getattr(config, "eartag_conf", 0.28)
+                                tag_imgsz = min(896, config.imgsz)
+                                tag_res = eartag_m.predict(frame, imgsz=tag_imgsz, conf=tag_conf, device=config.device, verbose=False)[0]
+                                if tag_res.boxes is not None and len(tag_res.boxes) > 0:
+                                    t_boxes = tag_res.boxes.xyxy.cpu().numpy()
+                                    t_confs = tag_res.boxes.conf.cpu().numpy()
+                                    for tb, tc in zip(t_boxes, t_confs):
+                                        matched_tid = None
+                                        tx_c = (tb[0] + tb[2]) / 2.0
+                                        ty_c = (tb[1] + tb[3]) / 2.0
+                                        for trk in active_tracks:
+                                            cb = trk.box
+                                            if cb[0] <= tx_c <= cb[2] and cb[1] <= ty_c <= cb[3]:
+                                                matched_tid = trk.track_id
+                                                break
+                                        eartags_list.append({
+                                            "box": tb,
+                                            "conf": float(tc),
+                                            "cow_id": matched_tid
+                                        })
+                        except Exception as e:
+                            pass
+
                     kpts_arr = np.array(kpts_mapped, dtype=np.float32) if (kpts_mapped and len(kpts_mapped) > 0) else None
 
                     return self.visualizer.render(
                         frame, config, boxes, confs, clses, track_ids, kpts_arr, matched_masks,
-                        health_summaries=health_summaries
+                        health_summaries=health_summaries,
+                        eartags=eartags_list
                     )
 
                 except Exception as e:
@@ -482,9 +583,38 @@ class InferencePipeline:
                             health_summaries = []
                             self.latest_health_summaries = []
 
+                        # 🏷️ Cow Ear Tag Detection (If layer_eartag is toggled)
+                        eartags_list = []
+                        if getattr(config, "layer_eartag", True):
+                            try:
+                                eartag_m = self.model_manager.get_eartag_model()
+                                if eartag_m is not None:
+                                    tag_conf = getattr(config, "eartag_conf", 0.28)
+                                    tag_imgsz = min(896, config.imgsz)
+                                    tag_res = eartag_m.predict(frame, imgsz=tag_imgsz, conf=tag_conf, device=config.device, verbose=False)[0]
+                                    if tag_res.boxes is not None and len(tag_res.boxes) > 0:
+                                        t_boxes = tag_res.boxes.xyxy.cpu().numpy()
+                                        t_confs = tag_res.boxes.conf.cpu().numpy()
+                                        for tb, tc in zip(t_boxes, t_confs):
+                                            matched_tid = None
+                                            tx_c = (tb[0] + tb[2]) / 2.0
+                                            ty_c = (tb[1] + tb[3]) / 2.0
+                                            for b_idx, cb in enumerate(boxes):
+                                                if cb[0] <= tx_c <= cb[2] and cb[1] <= ty_c <= cb[3]:
+                                                    matched_tid = int(track_ids[b_idx]) if track_ids is not None and b_idx < len(track_ids) else (b_idx + 1)
+                                                    break
+                                            eartags_list.append({
+                                                "box": tb,
+                                                "conf": float(tc),
+                                                "cow_id": matched_tid
+                                            })
+                            except Exception as e:
+                                pass
+
                         return self.visualizer.render(
                             frame, config, boxes, confs, clses, track_ids, kpts, masks,
-                            health_summaries=health_summaries
+                            health_summaries=health_summaries,
+                            eartags=eartags_list
                         )
 
                     except Exception as e:

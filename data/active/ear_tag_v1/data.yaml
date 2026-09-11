@@ -1,0 +1,9 @@
+# Cow Ear Tag Detection Dataset v1
+path: D:/cow-monitoring/data/active/ear_tag_v1
+train: images/train
+val: images/val
+test: images/test
+
+# Classes
+names:
+  0: ear_tag

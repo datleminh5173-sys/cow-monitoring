@@ -91,4 +91,37 @@ python src/pose/train_pose.py --data data/active/stage3_v8_2_pose/data.yaml --mo
 | **Tập Test (`images/test`)** | `D:\cow-monitoring\data\active\stage3_v8_4_pose\images\test` | **293 ảnh** | **293 nhãn** |
 | **TỔNG BỘ DỮ LIỆU** | `D:\cow-monitoring\data\active\stage3_v8_4_pose` | **5,867 ảnh** | **5,867 nhãn** |
 
+---
+
+# 🏷️ LỆNH HUẤN LUYỆN MODEL PHÁT HIỆN THẺ TAI BÒ v1 (Ear Tag Detection v1)
+
+- **Bộ Dữ Liệu:** `data/active/ear_tag_v1/data.yaml`
+- **Số lượng:** **2,675 ảnh** (10,771 bounding box thẻ tai)
+- **Kiến trúc khuyên dùng:** `yolo26s.pt` (hoặc `yolo26n.pt` cho live-stream real-time)
+- **Độ phân giải khuyên dùng:** `896x896` hoặc `1024x1024` (thẻ tai nhỏ ở khoảng cách xa)
+
+### 1. Chạy nhanh bằng file Batch:
+```powershell
+.\train_ear_tag_v1.bat
+```
+
+### 2. Chạy qua Python script (`scripts/train_ear_tag_v1.py`):
+```powershell
+.\.venv\Scripts\python.exe scripts/train_ear_tag_v1.py --model yolo26s.pt --batch 8 --workers 4 --imgsz 896 --epochs 100 --name train-ear-tag-v1-yolo26s
+```
+
+### 3. Hoặc chạy trực tiếp qua CLI Ultralytics YOLO:
+```powershell
+.\.venv\Scripts\yolo.exe detect train data=data/active/ear_tag_v1/data.yaml model=yolo26s.pt imgsz=896 batch=8 epochs=100 device=0 workers=4 project=runs/detect name=train-ear-tag-v1-yolo26s
+```
+
+### 📊 Bảng Thống Kê Chi Tiết Bộ Dữ Liệu `ear_tag_v1`:
+
+| Phân tập (Split) | Đường dẫn trên ổ đĩa | Tổng ảnh | Ảnh có thẻ tai | Ảnh âm bản (Background) | Tổng số thẻ tai (BBox) |
+| :--- | :--- | :---: | :---: | :---: | :---: |
+| **Train (80%)** | `D:\cow-monitoring\data\active\ear_tag_v1\images\train` | **2,140** | 1,961 | 179 | **8,642** |
+| **Val (12%)** | `D:\cow-monitoring\data\active\ear_tag_v1\images\val` | **321** | 292 | 29 | **1,273** |
+| **Test (8%)** | `D:\cow-monitoring\data\active\ear_tag_v1\images\test` | **214** | 198 | 16 | **856** |
+| **TỔNG CỘNG** | `D:\cow-monitoring\data\active\ear_tag_v1` | **2,675** | **2,451** | **224** | **10,771 thẻ tai** |
+
 

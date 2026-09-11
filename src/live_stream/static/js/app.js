@@ -21,6 +21,7 @@ let state = {
     layer_box: true,
     layer_id: true,
     layer_health: true,
+    layer_eartag: true,
     anti_duplicate: true,
     health_data: [],
     ambient_temperature_c: null,
@@ -33,12 +34,34 @@ function setupLiveFeedWatchdog() {
     const liveFeedEl = document.getElementById('liveFeed');
     if (!liveFeedEl) return;
 
+    let reconnectAttempts = 0;
+
     liveFeedEl.onerror = () => {
-        console.warn('Live stream connection interrupted, auto-reconnecting...');
+        reconnectAttempts++;
+        console.warn(`[Watchdog] Live stream interrupted (lần ${reconnectAttempts}), tự kết nối lại...`);
         setTimeout(() => {
             liveFeedEl.src = '/video_feed?t=' + Date.now();
-        }, 500);
+        }, Math.min(2500, 400 * reconnectAttempts));
     };
+
+    liveFeedEl.onload = () => {
+        reconnectAttempts = 0;
+    };
+
+    // Kiểm tra định kỳ nếu ảnh bị đứng hoặc chưa nạp được (ví dụ khi server đang warmup GPU)
+    let stallCount = 0;
+    setInterval(() => {
+        if (!liveFeedEl.complete || liveFeedEl.naturalWidth === 0) {
+            stallCount++;
+            if (stallCount >= 2) {
+                console.warn('[Watchdog] Stream chưa hiển thị (GPU đang nạp model), tự kích hoạt lại stream...');
+                liveFeedEl.src = '/video_feed?t=' + Date.now();
+                stallCount = 0;
+            }
+        } else {
+            stallCount = 0;
+        }
+    }, 2500);
 }
 
 // 1.1 Sidebar Tab Controller
@@ -47,6 +70,7 @@ function switchSidebarTab(tabName) {
         { id: 'controls', navId: 'tabNavControls', panelId: 'panelControls' },
         { id: 'models', navId: 'tabNavModels', panelId: 'panelModels' },
         { id: 'health', navId: 'tabNavHealth', panelId: 'panelHealth' },
+        { id: 'feed', navId: 'tabNavFeed', panelId: 'panelFeed' },
         { id: 'media', navId: 'tabNavMedia', panelId: 'panelMedia' },
         { id: 'export', navId: 'tabNavExport', panelId: 'panelExport' }
     ];
@@ -357,6 +381,7 @@ function updateToggleChips() {
     setChip('chipBox', 'statusBox', !!state.layer_box);
     setChip('chipId', 'statusId', !!state.layer_id);
     setChip('chipHealth', 'statusHealth', !!state.layer_health);
+    setChip('chipEartag', 'statusEartag', !!state.layer_eartag);
     setChip('chipDepth', 'statusDepth', !!state.layer_depth);
 }
 
@@ -833,7 +858,8 @@ async function toggleLayer(layerName) {
                 layer_obb: state.layer_obb,
                 layer_box: state.layer_box,
                 layer_id: state.layer_id,
-                layer_depth: state.layer_depth
+                layer_depth: state.layer_depth,
+                layer_eartag: state.layer_eartag
             })
         });
         const layerLabels = {
@@ -842,6 +868,7 @@ async function toggleLayer(layerName) {
             'layer_skeleton': '🦴 Khung Xương (Pose)',
             'layer_box': '🎯 Hộp Vuông (Box)',
             'layer_id': '🏷️ Mã ID Tracking',
+            'layer_eartag': '🏷️ Thẻ Tai Bò (Ear Tag)',
             'layer_depth': '🌊 Lớp Phủ Độ Sâu 3D'
         };
         const notice = document.getElementById('statusNotice');
@@ -2524,6 +2551,12 @@ async function switchEngine(type) {
         });
         const res = await resp.json();
         
+        if (!resp.ok || res.status === 'error') {
+            if (statusMsg) statusMsg.innerHTML = `<span style="color:var(--rose-400)">⚠️ ${res.message || 'Không thể chuyển động cơ'}</span>`;
+            await fetchState();
+            return;
+        }
+
         if (type === 'pytorch') {
             if (statusMsg) statusMsg.innerHTML = '<span style="color:var(--emerald-400)">🔥 Đang chạy PyTorch CUDA gốc (GPU RTX)</span>';
         } else if (type === 'tensorrt') {
@@ -2547,54 +2580,384 @@ async function toggleTTA() {
     fetchState();
 }
 
-async function triggerTensorRTExport() {
-    const statusMsg = document.getElementById('engineStatusMsg');
-    const btn = document.getElementById('btnExportTensorRT');
-    if (statusMsg) statusMsg.innerHTML = '⏳ Đang tối ưu và biên dịch TensorRT Engine (.engine)... (Mất khoảng 1–2 phút)';
-    if (btn) btn.disabled = true;
-    try {
-        const resp = await fetch('/api/export_tensorrt', {
-            method: 'POST',
-            headers: {'Content-Type': 'application/json'},
-            body: JSON.stringify({model_key: 'pose', half: true, imgsz: state.imgsz || 1024})
-        });
-        const data = await resp.json();
-        if (data.status === 'success') {
-            if (statusMsg) statusMsg.innerHTML = '<span style="color:var(--emerald-400)">✅ Đã biên dịch xong TensorRT! Bấm [⚡ TensorRT] ở trên để chạy ngay.</span>';
-            fetchState();
-        } else {
-            if (statusMsg) statusMsg.innerHTML = '<span style="color:var(--rose-400)">❌ Lỗi: ' + (data.message || 'Không xác định') + '</span>';
+// =============================================================================
+// 8. HEALTH & BIOMECHANICS MONITORING SUBSYSTEM (PRIORITY 1)
+// =============================================================================
+let healthFilterMode = 'all'; // 'all', 'healthy', 'warn', 'alert'
+let cachedHealthCows = [];
+
+function filterHealthCategory(category) {
+    healthFilterMode = category;
+    const btnMap = {
+        'all': 'btnFilterAll',
+        'healthy': 'btnFilterHealthy',
+        'warn': 'btnFilterWarn',
+        'alert': 'btnFilterAlert'
+    };
+    Object.entries(btnMap).forEach(([cat, btnId]) => {
+        const btn = document.getElementById(btnId);
+        if (btn) {
+            if (cat === category) btn.classList.add('active');
+            else btn.classList.remove('active');
         }
+    });
+    renderCowHealthCards(cachedHealthCows);
+}
+
+async function saveHeatEnvironment() {
+    const tempInput = document.getElementById('ambientTemp');
+    const humInput = document.getElementById('ambientHumidity');
+    const temp = tempInput && tempInput.value !== '' ? parseFloat(tempInput.value) : null;
+    const hum = humInput && humInput.value !== '' ? parseFloat(humInput.value) : null;
+
+    try {
+        await fetch('/api/settings', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+                ambient_temperature_c: temp,
+                ambient_humidity_pct: hum,
+                heat_stress_enabled: (temp !== null && hum !== null)
+            })
+        });
+        document.getElementById('statusNotice').innerText = `🌡️ Đã cập nhật môi trường: ${temp}°C, ${hum}%`;
+        await renderHealthAnalytics();
     } catch (e) {
-        if (statusMsg) statusMsg.innerHTML = '<span style="color:var(--rose-400)">❌ Lỗi kết nối: ' + e + '</span>';
-    } finally {
-        if (btn) btn.disabled = false;
+        console.error('Error saving heat environment:', e);
     }
 }
 
-async function triggerOpenVINOExport() {
-    const statusMsg = document.getElementById('engineStatusMsg');
-    const btn = document.getElementById('btnExportOpenVINO');
-    if (statusMsg) statusMsg.innerHTML = '⏳ Đang chuyển đổi sang OpenVINO IR (.xml/.bin)... (Mất khoảng 5–10 giây)';
-    if (btn) btn.disabled = true;
+async function renderHealthAnalytics() {
     try {
-        const resp = await fetch('/api/export_openvino', {
-            method: 'POST',
-            headers: {'Content-Type': 'application/json'},
-            body: JSON.stringify({model_key: 'pose', half: true, imgsz: state.imgsz || 1024})
-        });
-        const data = await resp.json();
-        if (data.status === 'success') {
-            if (statusMsg) statusMsg.innerHTML = '<span style="color:var(--emerald-400)">💎 Đã xuất xong OpenVINO! Bấm [💎 OpenVINO] ở trên để chạy ngay.</span>';
-            fetchState();
-        } else {
-            if (statusMsg) statusMsg.innerHTML = '<span style="color:var(--rose-400)">❌ Lỗi: ' + (data.message || 'Không xác định') + '</span>';
+        const res = await fetch('/api/health_overview');
+        if (!res.ok) return;
+        const data = await res.json();
+
+        // Update overall counters
+        const totalEl = document.getElementById('statTotalCount');
+        const healthyEl = document.getElementById('statHealthyCount');
+        const warnEl = document.getElementById('statWarnCount');
+        const alertEl = document.getElementById('statAlertCount');
+        const activeBadge = document.getElementById('activeCowsCountBadge');
+
+        if (totalEl) totalEl.innerText = data.total_active || 0;
+        if (healthyEl) healthyEl.innerText = data.healthy_count || 0;
+        if (warnEl) warnEl.innerText = data.warn_count || 0;
+        if (alertEl) alertEl.innerText = data.alert_count || 0;
+        if (activeBadge) activeBadge.innerText = `${data.total_active || 0} con`;
+
+        // Update THI Badges
+        const thiVal = document.getElementById('heatThiValue');
+        const thiBadge = document.getElementById('heatRiskBadge');
+        if (data.cows && data.cows.length > 0 && data.cows[0].heat_thi !== null) {
+            const thi = data.cows[0].heat_thi;
+            const lvl = data.cows[0].heat_risk_level;
+            const lbl = data.cows[0].heat_risk_label;
+            if (thiVal) thiVal.innerText = `THI ${thi}`;
+            if (thiBadge) {
+                thiBadge.innerText = lbl;
+                if (lvl === 'normal') {
+                    thiBadge.style.color = 'var(--emerald-400)';
+                    thiBadge.style.borderColor = 'var(--emerald-400)';
+                } else if (lvl === 'mild' || lvl === 'moderate') {
+                    thiBadge.style.color = 'var(--amber-400)';
+                    thiBadge.style.borderColor = 'var(--amber-400)';
+                } else {
+                    thiBadge.style.color = 'var(--rose-400)';
+                    thiBadge.style.borderColor = 'var(--rose-400)';
+                }
+            }
         }
-    } catch (e) {
-        if (statusMsg) statusMsg.innerHTML = '<span style="color:var(--rose-400)">❌ Lỗi kết nối: ' + e + '</span>';
-    } finally {
-        if (btn) btn.disabled = false;
+
+        cachedHealthCows = data.cows || [];
+        renderCowHealthCards(cachedHealthCows);
+        await renderHealthAlerts();
+    } catch (err) {
+        // Silent fail on network lag
     }
 }
+
+function renderCowHealthCards(cows) {
+    const container = document.getElementById('cowHealthListContainer');
+    if (!container) return;
+
+    let filtered = cows || [];
+    if (healthFilterMode === 'healthy') {
+        filtered = filtered.filter(c => c.health_status === 'HEALTHY');
+    } else if (healthFilterMode === 'warn') {
+        filtered = filtered.filter(c => c.health_status.includes('WARN'));
+    } else if (healthFilterMode === 'alert') {
+        filtered = filtered.filter(c => c.health_status.includes('ALERT'));
+    }
+
+    if (filtered.length === 0) {
+        container.innerHTML = `
+            <div style="text-align:center; color:var(--text-tertiary); font-size:0.75rem; padding:18px 0;">
+                Không có cá thể bò nào trong danh mục này.
+            </div>
+        `;
+        return;
+    }
+
+    const html = filtered.map(c => {
+        const isAlert = c.health_status.includes('ALERT');
+        const isWarn = c.health_status.includes('WARN');
+        const borderCol = isAlert ? 'var(--rose-400)' : (isWarn ? 'var(--amber-400)' : 'rgba(255,255,255,0.08)');
+        const bgCol = isAlert ? 'rgba(244, 63, 94, 0.08)' : (isWarn ? 'rgba(245, 158, 11, 0.05)' : 'rgba(0,0,0,0.3)');
+
+        const loco = c.locomotion_score || 1;
+        let locoColor = 'var(--emerald-400)';
+        if (loco === 2) { locoColor = 'var(--cyan-400)'; }
+        else if (loco === 3) { locoColor = 'var(--amber-400)'; }
+        else if (loco >= 4) { locoColor = 'var(--rose-400)'; }
+
+        const dwell = c.dwell_sec || {};
+        const dwellStr = `Ăn: ${Math.round(dwell.feeding || 0)}s | Đi: ${Math.round(dwell.walking || 0)}s | Nằm: ${Math.round(dwell.lying || 0)}s`;
+
+        return `
+            <div style="background:${bgCol}; border:1px solid ${borderCol}; border-radius:var(--r-xs); padding:8px 10px; display:flex; flex-direction:column; gap:4px;">
+                <div style="display:flex; justify-content:space-between; align-items:center;">
+                    <div style="display:flex; align-items:center; gap:6px;">
+                        <span style="font-weight:800; font-size:0.78rem; color:#fff; font-family:var(--font-mono)">BÒ #${c.track_id}</span>
+                        <span style="font-size:0.65rem; padding:1px 5px; border-radius:3px; font-weight:700; background:rgba(0,0,0,0.4); border:1px solid ${locoColor}; color:${locoColor}">
+                            Sprecher ${loco}/5
+                        </span>
+                    </div>
+                    <span style="font-size:0.72rem; font-weight:700; color:${locoColor}; font-family:var(--font-mono)">
+                        ${c.health_score || 100}%
+                    </span>
+                </div>
+
+                <div style="display:flex; justify-content:space-between; font-size:0.66rem; color:var(--text-secondary);">
+                    <span>Trạng thái: <strong style="color:#fff">${c.behavior || 'Đang theo dõi'}</strong></span>
+                    <span>Lưng: <strong style="color:${c.back_arch_angle < 160 ? 'var(--rose-400)' : 'var(--emerald-400)'}">${c.back_arch_angle || 180}°</strong></span>
+                    <span>Lệch: <strong style="color:${c.step_asymmetry > 0.35 ? 'var(--rose-400)' : 'var(--emerald-400)'}">${Math.round((c.step_asymmetry || 0) * 100)}%</strong></span>
+                </div>
+
+                <div style="font-size:0.62rem; color:var(--text-tertiary); font-family:var(--font-mono)">
+                    ⏱️ ${dwellStr}
+                </div>
+
+                ${c.recommendation ? `
+                    <div style="font-size:0.65rem; color:${isAlert ? 'var(--rose-300)' : (isWarn ? 'var(--amber-300)' : 'var(--emerald-300)')}; background:rgba(0,0,0,0.25); padding:3px 6px; border-radius:3px; margin-top:2px;">
+                        💡 ${c.recommendation}
+                    </div>
+                ` : ''}
+            </div>
+        `;
+    }).join('');
+
+    container.innerHTML = html;
+}
+
+async function renderHealthAlerts() {
+    const container = document.getElementById('healthAlertsListContainer');
+    const badge = document.getElementById('pendingAlertsBadge');
+    if (!container) return;
+
+    try {
+        const res = await fetch('/api/health_alerts?limit=15&status=pending');
+        if (!res.ok) return;
+        const data = await res.json();
+        const alerts = data.alerts || [];
+
+        if (badge) {
+            badge.innerText = `${alerts.length} Cảnh báo`;
+            badge.style.color = alerts.length > 0 ? 'var(--rose-400)' : 'var(--emerald-400)';
+            badge.style.borderColor = alerts.length > 0 ? 'var(--rose-400)' : 'var(--emerald-400)';
+        }
+
+        if (alerts.length === 0) {
+            container.innerHTML = `
+                <div style="text-align:center; color:var(--text-tertiary); font-size:0.72rem; padding:12px 0;">
+                    ✅ Không có cảnh báo tồn đọng. Đàn bò ổn định!
+                </div>
+            `;
+            return;
+        }
+
+        container.innerHTML = alerts.map(a => `
+            <div style="background:rgba(244, 63, 94, 0.08); border:1px solid var(--rose-400); border-radius:var(--r-xs); padding:6px 8px; display:flex; flex-direction:column; gap:3px;">
+                <div style="display:flex; justify-content:space-between; align-items:center;">
+                    <strong style="color:var(--rose-400); font-size:0.72rem;">${a.alert_id} (Bò #${a.cow_id})</strong>
+                    <span style="font-size:0.62rem; color:var(--text-tertiary); font-family:var(--font-mono)">${a.timestamp_str ? a.timestamp_str.slice(11) : ''}</span>
+                </div>
+                <div style="font-size:0.68rem; color:#fff; font-weight:500;">${a.message}</div>
+                ${a.recommendation ? `<div style="font-size:0.63rem; color:var(--amber-300);">💡 ${a.recommendation}</div>` : ''}
+                <div style="display:flex; gap:6px; margin-top:4px;">
+                    <button onclick="acknowledgeAlert('${a.alert_id}', 'confirmed_true')" class="btn-ctrl" style="flex:1; padding:3px 6px; font-size:0.65rem; background:rgba(16, 185, 129, 0.18); border-color:var(--emerald-400); color:var(--emerald-400); font-weight:700;">
+                        ✅ Xác nhận đúng
+                    </button>
+                    <button onclick="acknowledgeAlert('${a.alert_id}', 'false_alarm')" class="btn-ctrl" style="flex:1; padding:3px 6px; font-size:0.65rem; background:rgba(244, 63, 94, 0.12); border-color:var(--rose-400); color:var(--rose-400);">
+                        ❌ Báo sai
+                    </button>
+                </div>
+            </div>
+        `).join('');
+    } catch (e) {
+        // Network lag
+    }
+}
+
+async function acknowledgeAlert(alertId, status) {
+    try {
+        await fetch(`/api/health_alerts/${alertId}/acknowledge`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ status: status, user: 'Quản lý chuồng' })
+        });
+        const msg = status === 'confirmed_true' ? '✅ Đã xác nhận cảnh báo đúng' : '🗑️ Đã đánh dấu báo sai';
+        document.getElementById('statusNotice').innerText = `${msg} (${alertId})`;
+        await renderHealthAlerts();
+    } catch (e) {
+        console.error('Failed to acknowledge alert:', e);
+    }
+}
+
+// Start periodic health & feed telemetry refresh loop (every 1.5 seconds)
+let currentFeedMeasurementId = null;
+
+async function refreshFeedStatus() {
+    try {
+        const res = await fetch('/api/feed/status');
+        if (!res.ok) return;
+        const data = await res.json();
+        renderFeedTelemetry(data);
+    } catch (e) {
+        // Network lag
+    }
+}
+
+function renderFeedTelemetry(data) {
+    if (!data) return;
+
+    currentFeedMeasurementId = data.measurement_id;
+
+    const weightEl = document.getElementById('feedWeightVal');
+    const typeLabelEl = document.getElementById('feedTypeLabel');
+    const volEl = document.getElementById('feedVolumeVal');
+    const heightLabelEl = document.getElementById('feedHeightLabel');
+    const accessPctEl = document.getElementById('feedAccessPct');
+    const accessBarEl = document.getElementById('feedAccessBar');
+    const accessibleKgEl = document.getElementById('feedAccessibleKg');
+    const outOfReachKgEl = document.getElementById('feedOutOfReachKg');
+    const actionEl = document.getElementById('feedDecisionAction');
+    const priorityEl = document.getElementById('feedDecisionPriority');
+    const reasonEl = document.getElementById('feedDecisionReason');
+    const approveBtn = document.getElementById('btnApproveFeedAction');
+    const selectFeedEl = document.getElementById('selectFeedType');
+
+    if (weightEl && data.weight_kg !== undefined) {
+        weightEl.innerText = `${data.weight_kg.toFixed(1)} kg`;
+    }
+    if (typeLabelEl && data.feed_type) {
+        typeLabelEl.innerText = `${data.feed_type} (${data.density_kg_m3 || 450} kg/m³)`;
+    }
+    if (volEl && data.volume_liters !== undefined) {
+        volEl.innerText = `${data.volume_liters.toFixed(1)} L`;
+    }
+    if (heightLabelEl) {
+        heightLabelEl.innerText = `Cao tb: ${data.mean_height_cm || 0} cm (Max: ${data.max_height_cm || 0} cm)`;
+    }
+
+    const pct = Math.round((data.accessibility_ratio || 1.0) * 100);
+    if (accessPctEl) accessPctEl.innerText = `${pct}%`;
+    if (accessBarEl) accessBarEl.style.width = `${pct}%`;
+    if (accessibleKgEl) accessibleKgEl.innerText = `${data.accessible_kg || 0} kg`;
+    if (outOfReachKgEl) outOfReachKgEl.innerText = `${data.out_of_reach_kg || 0} kg`;
+
+    if (actionEl) {
+        if (data.recommended_action === 'push_feed') {
+            actionEl.innerText = '🤖 ĐẨY / VUN THỨC ĂN (AGV PUSH)';
+            actionEl.style.color = 'var(--amber-400)';
+        } else if (data.recommended_action === 'add_feed') {
+            actionEl.innerText = '🌾 BỔ SUNG TMR (REFILL)';
+            actionEl.style.color = 'var(--rose-400)';
+        } else if (data.recommended_action === 'collect_leftover') {
+            actionEl.innerText = '🧹 THU DỌN THỨC ĂN CŨ';
+            actionEl.style.color = 'var(--amber-400)';
+        } else {
+            actionEl.innerText = '✅ MỨC THỨC ĂN ĐẦY ĐỦ';
+            actionEl.style.color = 'var(--emerald-400)';
+        }
+    }
+
+    if (priorityEl) {
+        priorityEl.innerText = (data.action_priority || 'NORMAL').toUpperCase();
+        priorityEl.style.color = data.action_priority === 'urgent' ? 'var(--rose-400)' : 'var(--cyan-400)';
+        priorityEl.style.borderColor = data.action_priority === 'urgent' ? 'var(--rose-400)' : 'var(--cyan-400)';
+    }
+
+    if (reasonEl) {
+        reasonEl.innerText = data.action_reason || 'Máng thức ăn trong trạng thái tiêu chuẩn.';
+    }
+
+    if (approveBtn) {
+        if (data.recommended_action !== 'no_action' && !data.action_approved) {
+            approveBtn.style.display = 'block';
+            approveBtn.innerText = `🤖 DUYỆT LỆNH ROBOT: ${data.recommended_action.toUpperCase()}`;
+        } else {
+            approveBtn.style.display = 'none';
+        }
+    }
+}
+
+async function onFeedTypeChanged(feedType) {
+    try {
+        await fetch('/api/feed/settings', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ feed_type: feedType })
+        });
+        document.getElementById('statusNotice').innerText = `🌾 Đã cập nhật loại khẩu phần: ${feedType}`;
+        refreshFeedStatus();
+    } catch (e) {
+        console.error('Failed to change feed type:', e);
+    }
+}
+
+async function calibrateFeedBaseline() {
+    try {
+        const res = await fetch('/api/feed/calibrate_baseline', { method: 'POST' });
+        const data = await res.json();
+        if (data.status === 'success') {
+            document.getElementById('statusNotice').innerText = '📐 Đã hiệu chuẩn mặt đáy máng rỗng thành công!';
+            refreshFeedStatus();
+        }
+    } catch (e) {
+        console.error('Failed to calibrate baseline:', e);
+    }
+}
+
+async function approveCurrentFeedAction() {
+    if (!currentFeedMeasurementId) return;
+    try {
+        const res = await fetch('/api/feed/decision/approve', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ measurement_id: currentFeedMeasurementId, user: 'Quản lý chuồng' })
+        });
+        const data = await res.json();
+        if (data.status === 'success') {
+            document.getElementById('statusNotice').innerText = '🤖 Đã duyệt lệnh robot thực thi!';
+            refreshFeedStatus();
+        }
+    } catch (e) {
+        console.error('Failed to approve feed action:', e);
+    }
+}
+
+setInterval(() => {
+    const healthPanel = document.getElementById('panelHealth');
+    if (healthPanel && healthPanel.classList.contains('active')) {
+        renderHealthAnalytics();
+    }
+
+    const feedPanel = document.getElementById('panelFeed');
+    if (feedPanel && feedPanel.classList.contains('active')) {
+        refreshFeedStatus();
+    }
+}, 1500);
+
 
 

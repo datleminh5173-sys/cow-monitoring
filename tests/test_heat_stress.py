@@ -1,4 +1,10 @@
+import sys
+from pathlib import Path
 import numpy as np
+
+WORKSPACE_ROOT = Path(__file__).resolve().parent.parent
+if str(WORKSPACE_ROOT) not in sys.path:
+    sys.path.insert(0, str(WORKSPACE_ROOT))
 
 from src.health.heat_stress import calculate_thi, classify_thi
 from src.live_stream.tracker import CowTrack
@@ -36,3 +42,10 @@ def test_cow_summary_does_not_claim_heat_without_environment_reading():
     summary = track.get_health_summary()
     assert summary["heat_risk_level"] == "unknown"
     assert summary["heat_thi"] is None
+
+
+if __name__ == "__main__":
+    test_thi_classification_boundaries()
+    test_cow_summary_reports_heat_risk_when_environment_is_available()
+    test_cow_summary_does_not_claim_heat_without_environment_reading()
+    print("All heat stress tests passed successfully!")

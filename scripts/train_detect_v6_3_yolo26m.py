@@ -17,9 +17,6 @@ user_site = site.getusersitepackages()
 if user_site and user_site not in sys.path:
     sys.path.insert(0, user_site)
 
-os.environ["PYTORCH_CUDA_ALLOC_CONF"] = "expandable_segments:True"
-os.environ["CUDA_FORCE_PTX_JIT"] = "1"
-
 def main():
     p = argparse.ArgumentParser(description="Train YOLO26M Master Detection v6.3")
     p.add_argument('--model', default='models/pretrained/yolo26m.pt', help='Pretrained weights or arch')

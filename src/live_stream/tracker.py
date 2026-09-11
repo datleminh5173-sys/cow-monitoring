@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import time
 import numpy as np
 import cv2
 
@@ -326,6 +327,10 @@ class CowTrack:
         self.feeding_counter: int = 0
         self.lameness_alert_counter: int = 0
         self.lameness_warn_counter: int = 0
+        self.locomotion_score: int = 1
+        self.locomotion_label: str = "Bình thường (Sprecher 1)"
+        self.dwell_sec: dict[str, float] = {"standing": 0.0, "lying": 0.0, "walking": 0.0, "feeding": 0.0}
+        self.last_update_time: float = time.time()
 
         cx = float(self.box[0] + self.box[2]) * 0.5
         cy = float(self.box[1] + self.box[3]) * 0.5
@@ -487,18 +492,24 @@ class CowTrack:
 
             # Anti-flicker hysteresis: require >= 30 frames (~1.2s) of continuous abnormal walking strides
             if self.lameness_alert_counter >= 30:
+                self.locomotion_score = 5 if self.back_arch_angle < 138.0 else 4
+                self.locomotion_label = f"Què nặng (Sprecher {self.locomotion_score})"
                 self.health_status = "ALERT_LAMENESS_SEVERE"
                 self.health_label = "🔴 Què nặng / Đi cà nhắc rõ rệt"
                 self.health_color = (40, 40, 240)  # Red BGR
                 self.health_score = max(35.0, min(50.0, 45.0 - (150.0 - self.back_arch_angle) * 1.5))
                 self.recommendation = "Cần bác sĩ thú y khám chân & móng ngay!"
             elif self.lameness_warn_counter >= 25:
+                self.locomotion_score = 3 if (self.back_arch_angle < 156.0 or self.arch_height > 10.0) else 2
+                self.locomotion_label = f"Nghi ngờ què (Sprecher {self.locomotion_score})"
                 self.health_status = "WARN_LAMENESS_MILD"
                 self.health_label = "🟡 Nghi què nhẹ / Bước chân lệch"
                 self.health_color = (0, 215, 255)  # Gold/Yellow BGR
                 self.health_score = max(68.0, min(80.0, 78.0 - (162.0 - self.back_arch_angle) * 1.0))
                 self.recommendation = "Theo dõi dáng đi & giảm tải chuồng trong 24h"
             else:
+                self.locomotion_score = 1
+                self.locomotion_label = "Bình thường (Sprecher 1)"
                 self.health_status = "HEALTHY"
                 self.health_label = "🟢 Khỏe mạnh (Đi lại tốt)"
                 self.health_color = (50, 255, 120)  # Green BGR
@@ -511,12 +522,16 @@ class CowTrack:
             self.lameness_warn_counter = max(0, self.lameness_warn_counter - 1)
 
             if self.back_arch_angle < 142.0 and self.arch_height > 18.0 and not is_grazing_or_eating:
+                self.locomotion_score = 3
+                self.locomotion_label = "Đứng cong lưng (Sprecher 3)"
                 self.health_status = "WARN_LAMENESS_MILD"
                 self.health_label = "🟡 Đứng hơi cong lưng (Theo dõi)"
                 self.health_color = (0, 215, 255)
                 self.health_score = 75.0
                 self.recommendation = "Quan sát thêm khi bò bắt đầu bước đi"
             else:
+                self.locomotion_score = 1
+                self.locomotion_label = "Bình thường (Sprecher 1)"
                 self.health_status = "HEALTHY"
                 self.health_label = "🟢 Khỏe mạnh (Đứng bình thường)"
                 self.health_color = (50, 255, 120)  # Green BGR
@@ -549,6 +564,11 @@ class CowTrack:
             self.recommendation = "Khẩu phần ăn tốt"
 
         self._apply_heat_stress_risk()
+
+        now = time.time()
+        dt = min(1.0, max(0.01, now - self.last_update_time))
+        self.last_update_time = now
+        self.dwell_sec[self.behavior_code] = self.dwell_sec.get(self.behavior_code, 0.0) + dt
 
     def _apply_heat_stress_risk(self) -> None:
         """Add heat risk without pretending that it is a confirmed disease."""
@@ -594,6 +614,8 @@ class CowTrack:
             "track_id": self.track_id,
             "behavior": self.behavior,
             "behavior_code": self.behavior_code,
+            "locomotion_score": self.locomotion_score,
+            "locomotion_label": self.locomotion_label,
             "health_score": round(self.health_score, 1),
             "health_status": self.health_status,
             "health_label": self.health_label,
@@ -606,6 +628,7 @@ class CowTrack:
             "heat_risk_label": self.heat_risk_label,
             "ambient_temperature_c": self.ambient_temperature_c,
             "ambient_humidity_pct": self.ambient_humidity_pct,
+            "dwell_sec": {k: round(v, 1) for k, v in self.dwell_sec.items()},
         }
 
     def update_mask(self, mask: np.ndarray | None) -> None:

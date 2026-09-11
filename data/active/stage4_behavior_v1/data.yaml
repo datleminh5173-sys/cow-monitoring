@@ -1,0 +1,8 @@
+path: D:/cow-monitoring/data/active/stage4_behavior_v1
+train: images/train
+val: images/val
+test: images/test
+names:
+  0: grazing
+  1: standing
+  2: lying

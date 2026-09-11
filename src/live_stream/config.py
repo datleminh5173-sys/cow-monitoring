@@ -135,7 +135,11 @@ class LiveConfig:
     layer_id: bool = True         # Layer 5: Tracking ID Tag
     layer_health: bool = True     # Layer 6: Realtime Health & Disease Diagnostic HUD
     layer_depth: bool = False     # Layer 7: 3D Depth Relief Overlay
-    crop_zoom_pose: bool = True   # 2-Stage High-Res Per-Cow Crop & Zoom Pose Mode
+    layer_eartag: bool = True     # Layer 8: Cow Ear Tag Bounding Box & Detection HUD
+    eartag_conf: float = 0.28     # Ear tag detection confidence threshold
+    eartag_model_name: str = "🏷️ YOLO26s Ear Tag Detector v1"
+    eartag_model_path: str = ""
+    crop_zoom_pose: bool = False  # Set to False for 30+ FPS full-frame pose (Turn ON on UI for 2-stage zoom)
     crop_imgsz: int = 640         # Per-Cow Crop Pose Inference Size (320, 384, 480, 640, 800, 1024)
     engine_type: str = "pytorch"  # "pytorch", "tensorrt", "openvino"
     enable_tta: bool = False      # Test-Time Augmentation

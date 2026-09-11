@@ -194,6 +194,12 @@
                     </svg>
                     <span>Sức Khỏe</span>
                 </button>
+                <button class="sidebar-tab-btn" id="tabNavFeed" onclick="switchSidebarTab('feed')">
+                    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                        <path d="M12 2L2 7l10 5 10-5-10-5zM2 17l10 5 10-5M2 12l10 5 10-5"/>
+                    </svg>
+                    <span>Thức Ăn</span>
+                </button>
                 <button class="sidebar-tab-btn" id="tabNavMedia" onclick="switchSidebarTab('media')">
                     <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
                         <polygon points="23 7 16 12 23 17 23 7"/>
@@ -273,6 +279,10 @@
                                 <span class="chip-title">Thẻ Sức Khỏe & Dáng Đi</span>
                                 <span class="chip-status" id="statusHealth">ON</span>
                             </div>
+                            <div class="toggle-chip active" id="chipEartag" onclick="toggleLayer('layer_eartag')">
+                                <span class="chip-title">🏷️ Thẻ Tai (Ear Tag)</span>
+                                <span class="chip-status" id="statusEartag">ON</span>
+                            </div>
                             <div class="toggle-chip" id="chipDepth" onclick="toggleLayer('layer_depth')">
                                 <span class="chip-title">Độ Sâu 3D Monocular</span>
                                 <span class="chip-status" id="statusDepth">OFF</span>
@@ -343,37 +353,28 @@
                         </button>
                     </div>
 
-                    <!-- E. 🚀 YOLO26 SUPERCHARGED ENGINES (TensorRT & OpenVINO) -->
-                    <div class="panel-card" style="border: 1px solid rgba(0, 242, 254, 0.3); background: rgba(0, 242, 254, 0.03);">
+                    <!-- E. 🚀 DEDICATED GPU HARDWARE ACCELERATION -->
+                    <div class="panel-card" style="border: 1px solid rgba(16, 185, 129, 0.3); background: rgba(16, 185, 129, 0.03);">
                         <div class="panel-card-title">
-                            <span style="color: var(--cyan-400); font-weight: 700;">⚡ ĐỘNG CƠ SUY LUẬN AI</span>
-                            <span id="engineBadge" class="sync-badge" style="color: #10b981; border-color: #10b981; font-weight:700;">🟢 PyTorch CUDA</span>
+                            <span style="color: var(--emerald-400); font-weight: 700;">⚡ PHẦN CỨNG TĂNG TỐC AI</span>
+                            <span id="engineBadge" class="sync-badge" style="color: #10b981; border-color: #10b981; font-weight:700;">🟢 RTX 5060 Ti (CUDA)</span>
                         </div>
                         
-                        <!-- 1. Chọn Động Cơ Đang Chạy -->
-                        <div style="font-size:0.65rem; color:var(--text-tertiary); margin: 6px 0 3px 0;">CHỌN ĐỘNG CƠ ĐANG CHẠY (BẤM ĐỂ BẬT/TẮT):</div>
-                        <div class="btn-group" style="margin-bottom:6px">
-                            <button class="btn-opt btn-eng active" id="btnEngine_pytorch" onclick="switchEngine('pytorch')">🔥 PyTorch (GPU)</button>
-                            <button class="btn-opt btn-eng" id="btnEngine_tensorrt" onclick="switchEngine('tensorrt')">⚡ TensorRT (GPU)</button>
-                            <button class="btn-opt btn-eng" id="btnEngine_openvino" onclick="switchEngine('openvino')">💎 OpenVINO (CPU)</button>
+                        <div style="display:flex; align-items:center; justify-content:space-between; background:rgba(0,0,0,0.3); border:1px solid rgba(255,255,255,0.06); border-radius:6px; padding:8px 10px; margin: 6px 0;">
+                            <div>
+                                <div style="font-size:0.75rem; font-weight:700; color:#fff;">🔥 PyTorch CUDA FP16</div>
+                                <div style="font-size:0.65rem; color:var(--text-tertiary);">NVIDIA RTX 5060 Ti (16GB VRAM)</div>
+                            </div>
+                            <span style="font-size:0.68rem; color:#10b981; background:rgba(16,185,129,0.15); border:1px solid #10b981; padding:2px 6px; border-radius:4px; font-weight:700;">ĐANG CHẠY</span>
                         </div>
 
-                        <!-- 2. Nút Biên dịch mô hình mới -->
-                        <div style="font-size:0.65rem; color:var(--text-tertiary); margin: 6px 0 3px 0;">CÔNG CỤ BIÊN DỊCH MÔ HÌNH:</div>
-                        <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 6px;">
-                            <button class="btn-ctrl" id="btnExportTensorRT" onclick="triggerTensorRTExport()" style="background: rgba(0,242,254,0.1); border-color: var(--cyan-400); color: var(--cyan-400); font-size: 0.68rem; padding: 6px 4px; font-weight: 600;">
-                                ⚙️ Biên Dịch .engine
-                            </button>
-                            <button class="btn-ctrl" id="btnExportOpenVINO" onclick="triggerOpenVINOExport()" style="background: rgba(16,185,129,0.1); border-color: var(--emerald-400); color: var(--emerald-400); font-size: 0.68rem; padding: 6px 4px; font-weight: 600;">
-                                ⚙️ Biên Dịch .xml
-                            </button>
-                        </div>
+                        <!-- TTA Toggle -->
                         <div style="margin-top:6px;">
-                            <button class="btn-ctrl" id="btnToggleTTA" onclick="toggleTTA()" style="width:100%; background: rgba(255,255,255,0.05); border-color: var(--border-subtle); color: var(--text-secondary); font-size: 0.70rem; padding: 6px 4px; font-weight:600; transition:all 0.2s ease;">
+                            <button class="btn-ctrl" id="btnToggleTTA" onclick="toggleTTA()" style="width:100%; background: rgba(255,255,255,0.05); border-color: var(--border-subtle); color: var(--text-secondary); font-size: 0.70rem; padding: 7px 4px; font-weight:600; transition:all 0.2s ease;" title="Test-Time Augmentation: Lật ảnh và quét đa tỷ lệ để phát hiện bò bị che khuất khó">
                                 🔍 TTA Bắt Nét (Test-Time Augment): TẮT (OFF)
                             </button>
                         </div>
-                        <div id="engineStatusMsg" style="font-size: 0.68rem; color: var(--text-tertiary); margin-top: 6px; text-align: center; min-height: 18px;"></div>
+                        <div id="engineStatusMsg" style="font-size: 0.68rem; color: var(--emerald-400); margin-top: 5px; text-align: center; min-height: 16px;">⚡ Tối ưu hóa phần cứng GPU RTX đạt tốc độ thời gian thực</div>
                     </div>
                 </div>
 
@@ -397,7 +398,12 @@
                             <span>Chẩn Đoán Sức Khỏe & Dáng Đi</span>
                             <span class="sync-badge" id="healthSyncBadge" style="color:var(--emerald-400); border-color:var(--emerald-400)">Realtime</span>
                         </div>
-                        <div class="health-metrics-grid" style="margin-top:6px;">
+                        <div class="health-metrics-grid" style="margin-top:6px; display:grid; grid-template-columns:repeat(4, 1fr); gap:4px;">
+                            <button class="health-filter-btn active" id="btnFilterAll" onclick="filterHealthCategory('all')" title="Tất cả bò">
+                                <div class="health-btn-label">TẤT CẢ</div>
+                                <div id="statTotalCount" class="health-btn-count" style="color:#fff">0</div>
+                                <span class="health-btn-sub">Tổng đàn</span>
+                            </button>
                             <button class="health-filter-btn" id="btnFilterHealthy" onclick="filterHealthCategory('healthy')" title="Lọc danh sách Khỏe Mạnh">
                                 <div class="health-btn-label">KHỎE MẠNH</div>
                                 <div id="statHealthyCount" class="health-btn-count count-healthy">0</div>
@@ -443,10 +449,101 @@
                             <span>Danh Sách Bò Giám Sát</span>
                             <span id="activeCowsCountBadge" style="font-size:0.70rem; font-family:var(--font-mono); color:var(--cyan-400)">0 con</span>
                         </div>
-                        <div id="cowHealthListContainer" style="display:flex; flex-direction:column; gap:6px; max-height:380px; overflow-y:auto; padding-right:2px;">
+                        <div id="cowHealthListContainer" style="display:flex; flex-direction:column; gap:6px; max-height:280px; overflow-y:auto; padding-right:2px;">
                             <div style="text-align:center; color:var(--text-tertiary); font-size:0.75rem; padding:16px 0;">
                                 Đang theo dõi khung xương & dáng đi...
                             </div>
+                        </div>
+                    </div>
+
+                    <!-- Clinical Alerts Center -->
+                    <div class="panel-card" style="border-left: 3px solid var(--amber-400);">
+                        <div class="panel-card-title">
+                            <span style="color:var(--amber-400)">🔔 Cảnh Báo Lâm Sàng Cần Duyệt</span>
+                            <span id="pendingAlertsBadge" class="sync-badge" style="color:var(--amber-400); border-color:var(--amber-400)">0 Cảnh báo</span>
+                        </div>
+                        <div id="healthAlertsListContainer" style="display:flex; flex-direction:column; gap:6px; max-height:220px; overflow-y:auto; margin-top:6px;">
+                            <div style="text-align:center; color:var(--text-tertiary); font-size:0.72rem; padding:12px 0;">
+                                Chưa có cảnh báo nào cần duyệt.
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- TAB: RGB-D FEED MONITORING & BUNK MANAGEMENT (STAGE 8-11) -->
+                <div class="sidebar-panel" id="panelFeed">
+                    <!-- Live Telemetry Card -->
+                    <div class="panel-card" style="border-left: 3px solid var(--cyan-400);">
+                        <div class="panel-card-title">
+                            <span style="color:var(--cyan-400)">🌾 Thể Tích & Khối Lượng Thức Ăn (RGB-D)</span>
+                            <span id="feedCameraBadge" class="sync-badge" style="color:var(--cyan-400); border-color:var(--cyan-400)">CAM-RGBD-01</span>
+                        </div>
+                        
+                        <div style="display:grid; grid-template-columns:1fr 1fr; gap:6px; margin:8px 0;">
+                            <div style="background:rgba(0,0,0,0.3); border:1px solid rgba(255,255,255,0.06); border-radius:var(--r-xs); padding:8px; text-align:center;">
+                                <div style="font-size:0.65rem; color:var(--text-tertiary);">KHỐI LƯỢNG MÁNG</div>
+                                <div id="feedWeightVal" style="font-size:1.3rem; font-weight:800; color:var(--cyan-400); font-family:var(--font-mono);">-- kg</div>
+                                <div id="feedTypeLabel" style="font-size:0.65rem; color:var(--text-secondary);">TMR (450 kg/m³)</div>
+                            </div>
+                            <div style="background:rgba(0,0,0,0.3); border:1px solid rgba(255,255,255,0.06); border-radius:var(--r-xs); padding:8px; text-align:center;">
+                                <div style="font-size:0.65rem; color:var(--text-tertiary);">THỂ TÍCH & ĐỘ CAO</div>
+                                <div id="feedVolumeVal" style="font-size:1.3rem; font-weight:800; color:var(--emerald-400); font-family:var(--font-mono);">-- L</div>
+                                <div id="feedHeightLabel" style="font-size:0.65rem; color:var(--text-secondary);">Cao tb: -- cm</div>
+                            </div>
+                        </div>
+
+                        <!-- Accessibility Ratio Bar -->
+                        <div style="margin:8px 0;">
+                            <div style="display:flex; justify-content:space-between; font-size:0.70rem; margin-bottom:4px;">
+                                <span style="color:var(--text-secondary);">Tầm Với Tiếp Cận Của Bò:</span>
+                                <span id="feedAccessPct" style="font-weight:700; color:var(--emerald-400); font-family:var(--font-mono);">--%</span>
+                            </div>
+                            <div style="height:6px; background:rgba(255,255,255,0.1); border-radius:var(--r-full); overflow:hidden;">
+                                <div id="feedAccessBar" style="width:0%; height:100%; background:linear-gradient(90deg, var(--rose-400), var(--amber-400), var(--emerald-400)); transition:width 0.3s ease;"></div>
+                            </div>
+                            <div style="display:flex; justify-content:space-between; font-size:0.62rem; color:var(--text-tertiary); margin-top:2px;">
+                                <span>Trong tầm với: <b id="feedAccessibleKg" style="color:#fff">-- kg</b></span>
+                                <span>Bị đẩy xa: <b id="feedOutOfReachKg" style="color:var(--amber-400)">-- kg</b></span>
+                            </div>
+                        </div>
+
+                        <!-- Decision Banner -->
+                        <div id="feedDecisionBox" style="background:rgba(14, 165, 233, 0.08); border:1px solid rgba(14, 165, 233, 0.25); border-radius:var(--r-xs); padding:8px; margin-top:8px;">
+                            <div style="display:flex; justify-content:space-between; align-items:center;">
+                                <div style="font-size:0.68rem; font-weight:700; color:var(--cyan-400); text-transform:uppercase;" id="feedDecisionAction">ĐỀ XUẤT HÀNH ĐỘNG</div>
+                                <span id="feedDecisionPriority" class="sync-badge" style="color:var(--cyan-400); border-color:var(--cyan-400);">NORMAL</span>
+                            </div>
+                            <div id="feedDecisionReason" style="font-size:0.68rem; color:var(--text-secondary); margin-top:4px; line-height:1.3;">
+                                Đang tính toán phân bố thức ăn...
+                            </div>
+                            <button id="btnApproveFeedAction" onclick="approveCurrentFeedAction()" class="btn-ctrl" style="width:100%; margin-top:6px; background:rgba(16, 185, 129, 0.15); border-color:var(--emerald-400); color:var(--emerald-400); font-weight:700; font-size:0.68rem; padding:6px; display:none;">
+                                🤖 DUYỆT LỆNH ROBOT VUN THỨC ĂN
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- Configuration & Calibration Card -->
+                    <div class="panel-card">
+                        <div class="panel-card-title">Cấu Hình Loại Khẩu Phần & Máng</div>
+                        
+                        <div class="control-group">
+                            <label style="font-size:0.68rem; color:var(--text-secondary); display:block; margin-bottom:4px;">Loại thức ăn máng:</label>
+                            <select id="selectFeedType" onchange="onFeedTypeChanged(this.value)" style="width:100%; background:var(--bg-surface); border:1px solid var(--border-subtle); color:#fff; border-radius:var(--r-xs); padding:6px 8px; font-size:0.75rem;">
+                                <option value="tmr">TMR - Khẩu phần hỗn hợp (450 kg/m³)</option>
+                                <option value="silage">Cỏ ủ chua / Silage (600 kg/m³)</option>
+                                <option value="hay">Cỏ khô / Rơm (80 kg/m³)</option>
+                                <option value="concentrate">Thức ăn tinh / Cám viên (700 kg/m³)</option>
+                                <option value="elephant_grass">Cỏ voi tươi băm (280 kg/m³)</option>
+                            </select>
+                        </div>
+
+                        <div style="margin-top:10px; display:flex; gap:6px;">
+                            <button onclick="calibrateFeedBaseline()" class="btn-ctrl" style="flex:1; background:rgba(255,255,255,0.04); font-size:0.68rem; padding:7px 4px;" title="Chụp ảnh máng rỗng khi không có thức ăn để hiệu chuẩn lại mặt phẳng 0">
+                                📐 Hiệu Chuẩn Máng Rỗng
+                            </button>
+                            <button onclick="refreshFeedStatus()" class="btn-ctrl" style="background:rgba(255,255,255,0.04); font-size:0.68rem; padding:7px 10px;">
+                                🔄 Cập nhật
+                            </button>
                         </div>
                     </div>
                 </div>
@@ -688,6 +785,6 @@
         </div>
     </div>
 
-    <script src="/static/js/app.js?v=20260826_bordered_models_v6"></script>
+    <script src="/static/js/app.js?v=20260911_v8_8_2_fix"></script>
 </body>
 </html>

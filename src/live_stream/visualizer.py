@@ -39,6 +39,7 @@ class Visualizer:
         kpts: np.ndarray | None,
         masks: list | None,
         health_summaries: list[dict] | None = None,
+        eartags: list | None = None,
         on_black_bg: bool = False
     ) -> np.ndarray:
         """Draws segmentation masks, 16-keypoint skeleton, bounding box tags, and Health/Disease HUD badges."""
@@ -249,6 +250,44 @@ class Visualizer:
                     cv2.rectangle(canvas, (x1, badge_y1), (badge_x2, badge_y2), badge_border, 1)
                     cv2.putText(canvas, badge_txt, (x1 + 6, badge_y1 + 13), cv2.FONT_HERSHEY_SIMPLEX, 0.38, (255, 255, 255), 1, cv2.LINE_AA)
 
+        # 5. LAYER 5 (NEW): COW EAR TAG DETECTION BOXES & HUD BADGES
+        if getattr(config, "layer_eartag", True) and eartags:
+            for tag_info in eartags:
+                t_box = tag_info.get("box") if isinstance(tag_info, dict) else tag_info
+                if t_box is None:
+                    continue
+                t_conf = float(tag_info.get("conf", 0.0)) if isinstance(tag_info, dict) else 0.85
+                tag_cow_id = tag_info.get("cow_id") if isinstance(tag_info, dict) else None
+                if focus_id is not None and tag_cow_id is not None and tag_cow_id != focus_id:
+                    continue
+
+                tx1, ty1, tx2, ty2 = map(int, t_box)
+                tx1 = max(0, min(w - 1, tx1))
+                ty1 = max(0, min(h - 1, ty1))
+                tx2 = max(0, min(w - 1, tx2))
+                ty2 = max(0, min(h - 1, ty2))
+
+                if tx2 <= tx1 or ty2 <= ty1:
+                    continue
+
+                # Vibrant Gold / Amber Tag Box (BGR: 0, 215, 255)
+                tag_color = (0, 230, 255)
+                tag_bg = (10, 25, 40)
+
+                # Crisp bounding box
+                cv2.rectangle(canvas, (tx1, ty1), (tx2, ty2), tag_color, 2, cv2.LINE_AA)
+
+                # Tag badge
+                tag_label = f"TAG {t_conf:.0%}" if t_conf > 0 else "TAG"
+                (ttw, tth), _ = cv2.getTextSize(tag_label, cv2.FONT_HERSHEY_SIMPLEX, 0.36, 1)
+                tb_y1 = max(0, ty1 - 15)
+                tb_y2 = tb_y1 + 14
+                tb_x2 = min(w - 1, tx1 + ttw + 8)
+
+                cv2.rectangle(canvas, (tx1, tb_y1), (tb_x2, tb_y2), tag_bg, -1)
+                cv2.rectangle(canvas, (tx1, tb_y1), (tb_x2, tb_y2), tag_color, 1)
+                cv2.putText(canvas, tag_label, (tx1 + 4, tb_y1 + 10), cv2.FONT_HERSHEY_SIMPLEX, 0.34, (255, 255, 255), 1, cv2.LINE_AA)
+
         return canvas
 
     def render(
@@ -262,6 +301,7 @@ class Visualizer:
         kpts: np.ndarray | None = None,
         masks: list | None = None,
         health_summaries: list[dict] | None = None,
+        eartags: list | None = None,
     ) -> np.ndarray:
         """Renders video in Overlay, Split-Screen (Video + Black Screen 1:1), or Pure Black Canvas mode with Health Diagnostics."""
         h, w = frame.shape[:2]
@@ -281,7 +321,7 @@ class Visualizer:
         # =========================================================================
         if view_mode == "overlay":
             annotated = frame.copy()
-            annotated = self._render_ai_elements(annotated, config, boxes, confs, clses, track_ids, kpts, masks, health_summaries=health_summaries, on_black_bg=False)
+            annotated = self._render_ai_elements(annotated, config, boxes, confs, clses, track_ids, kpts, masks, health_summaries=health_summaries, eartags=eartags, on_black_bg=False)
             self._draw_hud_banners(annotated, config, current_count, w, health_summaries=health_summaries)
             return annotated
 
@@ -297,7 +337,7 @@ class Visualizer:
 
             # Right: Black Canvas 1:1
             black_view = np.full_like(frame, (14, 10, 8), dtype=np.uint8)  # Sleek studio dark
-            black_view = self._render_ai_elements(black_view, config, boxes, confs, clses, track_ids, kpts, masks, health_summaries=health_summaries, on_black_bg=True)
+            black_view = self._render_ai_elements(black_view, config, boxes, confs, clses, track_ids, kpts, masks, health_summaries=health_summaries, eartags=eartags, on_black_bg=True)
             
             cv2.rectangle(black_view, (10, 10), (330, 42), (10, 15, 25), -1)
             cv2.rectangle(black_view, (10, 10), (330, 42), (50, 255, 120), 1)
@@ -319,7 +359,7 @@ class Visualizer:
         # =========================================================================
         else:
             black_canvas = np.full_like(frame, (14, 10, 8), dtype=np.uint8)
-            black_canvas = self._render_ai_elements(black_canvas, config, boxes, confs, clses, track_ids, kpts, masks, health_summaries=health_summaries, on_black_bg=True)
+            black_canvas = self._render_ai_elements(black_canvas, config, boxes, confs, clses, track_ids, kpts, masks, health_summaries=health_summaries, eartags=eartags, on_black_bg=True)
             self._draw_hud_banners(black_canvas, config, current_count, w, health_summaries=health_summaries)
             return black_canvas
 
