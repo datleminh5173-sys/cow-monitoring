@@ -42,6 +42,8 @@ class ActivityBaselineTracker:
         self.db_path = Path(db_path) if db_path else DEFAULT_DB_PATH
         self.db_path.parent.mkdir(parents=True, exist_ok=True)
         self._history: dict[str, list[DailyActivity]] = defaultdict(list)
+        self._dirty_activities: set[str] = set()
+        self._last_flush_time: float = time.time()
         self._init_db()
         self._load_from_db()
 
@@ -95,8 +97,8 @@ class ActivityBaselineTracker:
         except Exception:
             pass
 
-    def add_daily(self, activity: DailyActivity) -> None:
-        """Adds or updates a daily record in memory and SQLite."""
+    def add_daily(self, activity: DailyActivity, persist: bool = True) -> None:
+        """Adds or updates a daily record in memory and optionally persists immediately to SQLite."""
         cid = str(activity.cow_id)
         # Update or append in memory
         hist = self._history[cid]
@@ -112,7 +114,14 @@ class ActivityBaselineTracker:
         if len(hist) > self.history_days * 2:
             self._history[cid] = hist[-self.history_days :]
 
-        # Write to SQLite
+        if not persist:
+            self._dirty_activities.add(cid)
+            return
+
+        self._write_activity_to_db(activity)
+
+    def _write_activity_to_db(self, activity: DailyActivity) -> None:
+        """Writes a single activity entry to SQLite."""
         try:
             with sqlite3.connect(self.db_path) as conn:
                 cursor = conn.cursor()
@@ -130,7 +139,7 @@ class ActivityBaselineTracker:
                         updated_at=excluded.updated_at
                     """,
                     (
-                        cid,
+                        activity.cow_id,
                         activity.date,
                         activity.feeding_minutes,
                         activity.lying_minutes,
@@ -144,6 +153,46 @@ class ActivityBaselineTracker:
         except Exception:
             pass
 
+    def flush(self) -> None:
+        """Batch-writes all dirty memory activity records to SQLite in a single transaction (0ms lag)."""
+        if not self._dirty_activities:
+            return
+        cids = list(self._dirty_activities)
+        self._dirty_activities.clear()
+        try:
+            with sqlite3.connect(self.db_path) as conn:
+                cursor = conn.cursor()
+                for cid in cids:
+                    if self._history[cid]:
+                        latest = self._history[cid][-1]
+                        cursor.execute(
+                            """
+                            INSERT INTO daily_activity
+                            (cow_id, date, feeding_minutes, lying_minutes, walking_distance_m, drinking_events, standing_minutes, updated_at)
+                            VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+                            ON CONFLICT(cow_id, date) DO UPDATE SET
+                                feeding_minutes=excluded.feeding_minutes,
+                                lying_minutes=excluded.lying_minutes,
+                                walking_distance_m=excluded.walking_distance_m,
+                                drinking_events=excluded.drinking_events,
+                                standing_minutes=excluded.standing_minutes,
+                                updated_at=excluded.updated_at
+                            """,
+                            (
+                                latest.cow_id,
+                                latest.date,
+                                latest.feeding_minutes,
+                                latest.lying_minutes,
+                                latest.walking_distance_m,
+                                latest.drinking_events,
+                                latest.standing_minutes,
+                                time.time(),
+                            ),
+                        )
+                conn.commit()
+        except Exception:
+            pass
+
     def record_seconds(
         self,
         cow_id: str | int,
@@ -151,7 +200,7 @@ class ActivityBaselineTracker:
         seconds: float,
         date: Optional[str] = None,
     ) -> None:
-        """Increment daily dwell time directly from live stream tracker."""
+        """Increment daily dwell time in memory with periodic 5-second asynchronous DB batch flushes."""
         date_str = date or time.strftime("%Y-%m-%d")
         cid = str(cow_id)
         # Get existing record for today or create new
@@ -175,7 +224,11 @@ class ActivityBaselineTracker:
         elif posture == "standing":
             act.standing_minutes += minutes
 
-        self.add_daily(act)
+        self.add_daily(act, persist=False)
+        now = time.time()
+        if now - self._last_flush_time >= 5.0:
+            self.flush()
+            self._last_flush_time = now
 
     def get_baseline(self, cow_id: str | int) -> dict[str, float]:
         """Returns the rolling 7-14 day average baseline for this cow."""

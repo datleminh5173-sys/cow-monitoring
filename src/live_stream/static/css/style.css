@@ -297,6 +297,8 @@ main {
     object-fit: contain;
     display: block;
     margin: auto;
+    image-rendering: high-quality;
+    image-rendering: -webkit-optimize-contrast;
 }
 
 /* =============================================================================

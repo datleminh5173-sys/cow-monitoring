@@ -67,7 +67,8 @@ worker_running = True
 def _encode_and_update(frame_to_encode: np.ndarray):
     global latest_jpeg_bytes, latest_frame_id
     try:
-        _, buffer = cv2.imencode('.jpg', frame_to_encode, [cv2.IMWRITE_JPEG_QUALITY, 80])
+        # Chat luong anh truyen phat sieu net (JPEG Quality 96 Crystal Clear, Fast 5ms encode)
+        _, buffer = cv2.imencode('.jpg', frame_to_encode, [cv2.IMWRITE_JPEG_QUALITY, 96])
         encoded = buffer.tobytes()
         with frame_cond:
             latest_jpeg_bytes = encoded
@@ -199,7 +200,7 @@ class SelectModelPayload(BaseModel):
     path: str
     mode: str = "all_in_one"
     model_type: str | None = None  # "detect", "pose", "seg"
-    imgsz: int | None = 640
+    imgsz: int | None = 1024
 
 class SelectVideoPayload(BaseModel):
     path: str

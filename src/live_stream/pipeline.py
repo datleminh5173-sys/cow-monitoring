@@ -354,8 +354,9 @@ class InferencePipeline:
                         # Auto-log activity and generate clinical alerts
                         for trk in active_tracks:
                             dt_step = 0.04  # ~25 FPS
-                            self.activity_tracker.update_speed(trk.track_id, trk.velocity, dt_step)
-                            self.health_calculator.update_activity_duration(trk.track_id, trk.is_lying, dt_step)
+                            is_lying = getattr(trk, "behavior_code", "") == "lying"
+                            posture = "lying" if is_lying else "standing"
+                            self.activity_tracker.record_seconds(trk.track_id, posture, dt_step)
 
                             # Trigger real-time clinical warnings
                             if trk.health_status == "ALERT_LAMENESS_SEVERE":
