@@ -190,6 +190,22 @@ function updateUI() {
         }
     }
 
+    // Sync Turbo Mode Button
+    const turboBtn = document.getElementById('btnTurboMode');
+    if (turboBtn) {
+        if (state.turbo_mode !== false) {
+            turboBtn.style.background = 'linear-gradient(135deg, rgba(16, 185, 129, 0.35), rgba(5, 150, 105, 0.35))';
+            turboBtn.style.borderColor = '#10b981';
+            turboBtn.style.color = '#fff';
+            turboBtn.innerText = '⚡ Chế Độ Siêu Tốc (Turbo 45-60 FPS: BẬT)';
+        } else {
+            turboBtn.style.background = 'rgba(255,255,255,0.05)';
+            turboBtn.style.borderColor = 'var(--border-subtle)';
+            turboBtn.style.color = 'var(--text-secondary)';
+            turboBtn.innerText = '⚡ Chế Độ Siêu Tốc (Turbo 45-60 FPS: TẮT)';
+        }
+    }
+
     // Sync Engine buttons & badge
     const eng = state.engine_type || 'pytorch';
     document.querySelectorAll('.btn-eng').forEach(btn => btn.classList.remove('active'));
@@ -1038,6 +1054,29 @@ async function toggleCropZoomPose() {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ crop_zoom_pose: state.crop_zoom_pose })
+    });
+}
+
+async function toggleTurboMode() {
+    state.turbo_mode = state.turbo_mode !== false ? false : true;
+    const btn = document.getElementById('btnTurboMode');
+    if (btn) {
+        if (state.turbo_mode) {
+            btn.style.background = 'linear-gradient(135deg, rgba(16, 185, 129, 0.35), rgba(5, 150, 105, 0.35))';
+            btn.style.borderColor = '#10b981';
+            btn.style.color = '#fff';
+            btn.innerText = '⚡ Chế Độ Siêu Tốc (Turbo 45-60 FPS: BẬT)';
+        } else {
+            btn.style.background = 'rgba(255,255,255,0.05)';
+            btn.style.borderColor = 'var(--border-subtle)';
+            btn.style.color = 'var(--text-secondary)';
+            btn.innerText = '⚡ Chế Độ Siêu Tốc (Turbo 45-60 FPS: TẮT)';
+        }
+    }
+    await fetch('/api/settings', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ turbo_mode: state.turbo_mode })
     });
 }
 

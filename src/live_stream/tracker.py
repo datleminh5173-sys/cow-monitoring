@@ -767,29 +767,18 @@ class PersistentCowTracker:
 
 def constrain_keypoints_to_body(kpts: np.ndarray, box: np.ndarray, margin_ratio: float = 0.08) -> np.ndarray:
     """Strict Body Boundary Constraint:
-    Clamps keypoints strictly within target cow bounding box + margin to prevent cross-cow limb jumping.
+    Clamps keypoints strictly within target cow bounding box + margin to prevent cross-cow limb jumping (Fast Vectorized).
     """
     if kpts is None or len(kpts) == 0:
         return kpts
 
     x1, y1, x2, y2 = box
-    bw = max(10.0, float(x2 - x1))
-    bh = max(10.0, float(y2 - y1))
-    mx = bw * margin_ratio
-    my = bh * margin_ratio
+    bw = max(10.0, float(x2 - x1)) * margin_ratio
+    bh = max(10.0, float(y2 - y1)) * margin_ratio
 
     clamped = kpts.copy()
-    for i in range(len(clamped)):
-        kx, ky, kc = clamped[i]
-        if kc > 0.05:
-            if kx < x1 - mx or kx > x2 + mx or ky < y1 - my or ky > y2 + my:
-                clamped[i, 0] = np.clip(kx, x1, x2)
-                clamped[i, 1] = np.clip(ky, y1, y2)
-                clamped[i, 2] = max(0.0, kc * 0.5)
-            else:
-                clamped[i, 0] = np.clip(kx, x1 - mx, x2 + mx)
-                clamped[i, 1] = np.clip(ky, y1 - my, y2 + my)
-
+    clamped[:, 0] = np.clip(clamped[:, 0], x1 - bw, x2 + bw)
+    clamped[:, 1] = np.clip(clamped[:, 1], y1 - bh, y2 + bh)
     return clamped
 
 

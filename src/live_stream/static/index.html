@@ -116,8 +116,8 @@
                         <div class="speed-selector-box" style="border-color:rgba(14, 165, 233, 0.35); background:rgba(14, 165, 233, 0.08)">
                             <label style="color:var(--cyan-400)">FPS:</label>
                             <select id="fpsSelect" onchange="setTargetFps(this.value)" style="color:var(--cyan-400); font-weight:700">
-                                <option value="30" selected>30 FPS</option>
-                                <option value="60">60 FPS</option>
+                                <option value="30">30 FPS</option>
+                                <option value="60" selected>60 FPS (Mượt Mà)</option>
                                 <option value="120">120 FPS</option>
                                 <option value="999">Max (Uncapped)</option>
                             </select>
@@ -336,9 +336,9 @@
                         <div style="font-size:0.65rem; color:var(--text-tertiary); margin-bottom:3px;">1. KÍCH THƯỚC QUÉT FULL FRAME (TOÀN CẢNH):</div>
                         <div class="btn-group" style="margin-bottom:8px">
                             <button class="btn-opt" id="btnImg640" onclick="setImgsz(640)">640px</button>
+                            <button class="btn-opt" id="btnImg800" onclick="setImgsz(800)">800px</button>
                             <button class="btn-opt active" id="btnImg1024" onclick="setImgsz(1024)">1024px</button>
                             <button class="btn-opt" id="btnImg1280" onclick="setImgsz(1280)">1280px</button>
-                            <button class="btn-opt" id="btnImg1920" onclick="setImgsz(1920)">1920px</button>
                         </div>
                         <div style="font-size:0.65rem; color:var(--cyan-400); font-weight:700; margin-bottom:3px;">2. CẮT & PHÓNG TO TỪNG CON ĐỂ POSE (CROP-ZOOM):</div>
                         <div class="btn-group" style="margin-bottom:6px">
@@ -348,8 +348,11 @@
                             <button class="btn-opt btn-crop-sz" id="btnCrop800" onclick="setCropImgsz(800)">800px</button>
                             <button class="btn-opt btn-crop-sz" id="btnCrop1024" onclick="setCropImgsz(1024)">1024px</button>
                         </div>
-                        <button class="btn-ctrl" id="btnCropZoomPose" onclick="toggleCropZoomPose()" style="width:100%; background:linear-gradient(135deg, rgba(0, 242, 254, 0.25), rgba(79, 172, 254, 0.25)); border:1px solid var(--cyan-400); color:#fff; font-size:0.70rem; padding:6px; font-weight:600; border-radius:6px; transition:all 0.2s ease;">
+                        <button class="btn-ctrl" id="btnCropZoomPose" onclick="toggleCropZoomPose()" style="width:100%; margin-bottom:6px; background:linear-gradient(135deg, rgba(0, 242, 254, 0.25), rgba(79, 172, 254, 0.25)); border:1px solid var(--cyan-400); color:#fff; font-size:0.70rem; padding:6px; font-weight:600; border-radius:6px; transition:all 0.2s ease;">
                             🔍 Phóng To Từng Con (Crop-Zoom High-Res: ON)
+                        </button>
+                        <button class="btn-ctrl" id="btnTurboMode" onclick="toggleTurboMode()" style="width:100%; background:linear-gradient(135deg, rgba(16, 185, 129, 0.35), rgba(5, 150, 105, 0.35)); border:1px solid #10b981; color:#fff; font-size:0.72rem; padding:6px; font-weight:700; border-radius:6px; transition:all 0.2s ease;">
+                            ⚡ Chế Độ Siêu Tốc (Turbo 45-60 FPS: BẬT)
                         </button>
                     </div>
 

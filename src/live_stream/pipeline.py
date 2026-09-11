@@ -133,107 +133,116 @@ class InferencePipeline:
                     seg_m = self.model_manager.get_seg_model() if config.layer_mask else None
                     depth_m = self.model_manager.get_depth_model() if config.layer_depth else None
 
-                    # --- Branch A: High-Recall Detection (FP16 Accelerated) ---
-                    if config.enable_tracking and det_m is not None:
-                        det_res = det_m.track(
-                            frame, imgsz=config.imgsz, conf=config.conf, iou=config.iou,
-                            device=config.device, half=use_half, persist=True, tracker="bytetrack.yaml", verbose=False
-                        )[0]
-                    elif det_m is not None:
-                        det_res = det_m.predict(
-                            frame, imgsz=config.imgsz, conf=config.conf, iou=config.iou,
-                            device=config.device, half=use_half, verbose=False
-                        )[0]
-                    else:
-                        det_res = None
+                    # --- Turbo High-FPS Mode: Interleave detection on odd frames for 45-60+ FPS ---
+                    is_turbo = getattr(config, "turbo_mode", True)
+                    skip_detect = is_turbo and (self._frame_count % 2 == 1) and len(self.persistent_tracker.tracks) > 0
 
-                    cand_boxes = []
-                    cand_confs = []
-                    cand_clses = []
-                    cand_tids = []
-
-                    if det_res is not None and det_res.boxes is not None and len(det_res.boxes) > 0:
-                        raw_boxes = det_res.boxes.xyxy.cpu().numpy()
-                        raw_confs = det_res.boxes.conf.cpu().numpy()
-                        raw_clses = det_res.boxes.cls.cpu().numpy() if det_res.boxes.cls is not None else np.zeros(len(raw_boxes))
-                        raw_track_ids = det_res.boxes.id.int().cpu().numpy() if hasattr(det_res.boxes, "id") and det_res.boxes.id is not None else np.arange(1, len(raw_boxes) + 1)
-                        for b, c, cl, tid in zip(raw_boxes, raw_confs, raw_clses, raw_track_ids):
-                            cand_boxes.append(b)
-                            cand_confs.append(float(c))
-                            cand_clses.append(float(cl))
-                            cand_tids.append(int(tid))
-
-                    # --- Branch B: Instance Segmentation (Only when layer_mask is ON) ---
-                    seg_polys_dict = {}
-                    if seg_m is not None and config.layer_mask:
-                        try:
-                            seg_conf = max(0.18, config.conf - 0.04)
-                            seg_res = seg_m(frame, imgsz=config.imgsz, conf=seg_conf, classes=[19], device=config.device, half=use_half, verbose=False)[0]
-                            if seg_res.masks is not None and len(seg_res.masks) > 0:
-                                s_boxes = seg_res.boxes.xyxy.cpu().numpy()
-                                s_confs = seg_res.boxes.conf.cpu().numpy()
-                                s_polys = seg_res.masks.xy
-
-                                for s_i, s_box in enumerate(s_boxes):
-                                    s_conf = float(s_confs[s_i])
-                                    s_poly = s_polys[s_i]
-
-                                    max_iou = 0.0
-                                    best_cand_idx = -1
-                                    for c_i, c_box in enumerate(cand_boxes):
-                                        x1 = max(c_box[0], s_box[0]); y1 = max(c_box[1], s_box[1])
-                                        x2 = min(c_box[2], s_box[2]); y2 = min(c_box[3], s_box[3])
-                                        inter = max(0.0, x2 - x1) * max(0.0, y2 - y1)
-                                        u = (c_box[2]-c_box[0])*(c_box[3]-c_box[1]) + (s_box[2]-s_box[0])*(s_box[3]-s_box[1]) - inter
-                                        iou_val = inter / u if u > 0 else 0
-                                        if iou_val > max_iou:
-                                            max_iou = iou_val
-                                            best_cand_idx = c_i
-
-                                    if max_iou >= 0.25 and best_cand_idx >= 0:
-                                        seg_polys_dict[best_cand_idx] = s_poly
-                                    elif max_iou < 0.20 and s_conf >= 0.22:
-                                        new_idx = len(cand_boxes)
-                                        cand_boxes.append(s_box)
-                                        cand_confs.append(s_conf)
-                                        cand_clses.append(0.0)
-                                        cand_tids.append(None)
-                                        seg_polys_dict[new_idx] = s_poly
-                        except Exception as e:
-                            pass
-
-                    # --- Branch C: Convert to numpy arrays for Smart Duplicate Suppression ---
-                    if cand_boxes:
-                        all_b = np.array(cand_boxes, dtype=np.float32)
-                        all_c = np.array(cand_confs, dtype=np.float32)
-                        all_cl = np.array(cand_clses, dtype=np.float32)
-                        all_tid = np.array([t if t is not None else 0 for t in cand_tids], dtype=int)
-
-                        if config.enable_anti_duplicate:
-                            f_boxes, f_confs, f_clses, _, f_track_ids, _ = filter_duplicate_detections(
-                                all_b, all_c, all_cl, None, all_tid, None,
-                                iou_thresh=config.iou_filter_thresh,
-                                ios_thresh=config.ios_filter_thresh,
-                                center_thresh=config.center_ratio_thresh
-                            )
+                    if not skip_detect:
+                        # --- Branch A: High-Recall Detection (FP16 Accelerated) ---
+                        if config.enable_tracking and det_m is not None:
+                            det_res = det_m.track(
+                                frame, imgsz=config.imgsz, conf=config.conf, iou=config.iou,
+                                device=config.device, half=use_half, persist=True, tracker="bytetrack.yaml", verbose=False
+                            )[0]
+                        elif det_m is not None:
+                            det_res = det_m.predict(
+                                frame, imgsz=config.imgsz, conf=config.conf, iou=config.iou,
+                                device=config.device, half=use_half, verbose=False
+                            )[0]
                         else:
-                            f_boxes, f_confs, f_clses, f_track_ids = all_b, all_c, all_cl, all_tid
-                    else:
-                        f_boxes = np.empty((0, 4))
-                        f_confs = np.empty((0,))
-                        f_clses = np.empty((0,))
-                        f_track_ids = np.empty((0,))
+                            det_res = None
 
-                    # --- Step 3: Multi-Frame Persistent Tracker Step ---
-                    if config.enable_tracking:
-                        active_tracks = self.persistent_tracker.step(f_boxes, f_confs, f_clses, f_track_ids)
+                        cand_boxes = []
+                        cand_confs = []
+                        cand_clses = []
+                        cand_tids = []
+
+                        if det_res is not None and det_res.boxes is not None and len(det_res.boxes) > 0:
+                            raw_boxes = det_res.boxes.xyxy.cpu().numpy()
+                            raw_confs = det_res.boxes.conf.cpu().numpy()
+                            raw_clses = det_res.boxes.cls.cpu().numpy() if det_res.boxes.cls is not None else np.zeros(len(raw_boxes))
+                            raw_track_ids = det_res.boxes.id.int().cpu().numpy() if hasattr(det_res.boxes, "id") and det_res.boxes.id is not None else np.arange(1, len(raw_boxes) + 1)
+                            for b, c, cl, tid in zip(raw_boxes, raw_confs, raw_clses, raw_track_ids):
+                                cand_boxes.append(b)
+                                cand_confs.append(float(c))
+                                cand_clses.append(float(cl))
+                                cand_tids.append(int(tid))
+
+                        # --- Branch B: Instance Segmentation (Only when layer_mask is ON) ---
+                        seg_polys_dict = {}
+                        if seg_m is not None and config.layer_mask:
+                            try:
+                                seg_conf = max(0.18, config.conf - 0.04)
+                                seg_res = seg_m(frame, imgsz=config.imgsz, conf=seg_conf, classes=[19], device=config.device, half=use_half, verbose=False)[0]
+                                if seg_res.masks is not None and len(seg_res.masks) > 0:
+                                    s_boxes = seg_res.boxes.xyxy.cpu().numpy()
+                                    s_confs = seg_res.boxes.conf.cpu().numpy()
+                                    s_polys = seg_res.masks.xy
+
+                                    for s_i, s_box in enumerate(s_boxes):
+                                        s_conf = float(s_confs[s_i])
+                                        s_poly = s_polys[s_i]
+
+                                        max_iou = 0.0
+                                        best_cand_idx = -1
+                                        for c_i, c_box in enumerate(cand_boxes):
+                                            x1 = max(c_box[0], s_box[0]); y1 = max(c_box[1], s_box[1])
+                                            x2 = min(c_box[2], s_box[2]); y2 = min(c_box[3], s_box[3])
+                                            inter = max(0.0, x2 - x1) * max(0.0, y2 - y1)
+                                            u = (c_box[2]-c_box[0])*(c_box[3]-c_box[1]) + (s_box[2]-s_box[0])*(s_box[3]-s_box[1]) - inter
+                                            iou_val = inter / u if u > 0 else 0
+                                            if iou_val > max_iou:
+                                                max_iou = iou_val
+                                                best_cand_idx = c_i
+
+                                        if max_iou >= 0.25 and best_cand_idx >= 0:
+                                            seg_polys_dict[best_cand_idx] = s_poly
+                                        elif max_iou < 0.20 and s_conf >= 0.22:
+                                            new_idx = len(cand_boxes)
+                                            cand_boxes.append(s_box)
+                                            cand_confs.append(s_conf)
+                                            cand_clses.append(0.0)
+                                            cand_tids.append(None)
+                                            seg_polys_dict[new_idx] = s_poly
+                            except Exception as e:
+                                pass
+
+                        # --- Branch C: Convert to numpy arrays for Smart Duplicate Suppression ---
+                        if cand_boxes:
+                            all_b = np.array(cand_boxes, dtype=np.float32)
+                            all_c = np.array(cand_confs, dtype=np.float32)
+                            all_cl = np.array(cand_clses, dtype=np.float32)
+                            all_tid = np.array([t if t is not None else 0 for t in cand_tids], dtype=int)
+
+                            if config.enable_anti_duplicate:
+                                f_boxes, f_confs, f_clses, _, f_track_ids, _ = filter_duplicate_detections(
+                                    all_b, all_c, all_cl, None, all_tid, None,
+                                    iou_thresh=config.iou_filter_thresh,
+                                    ios_thresh=config.ios_filter_thresh,
+                                    center_thresh=config.center_ratio_thresh
+                                )
+                            else:
+                                f_boxes, f_confs, f_clses, f_track_ids = all_b, all_c, all_cl, all_tid
+                        else:
+                            f_boxes = np.empty((0, 4))
+                            f_confs = np.empty((0,))
+                            f_clses = np.empty((0,))
+                            f_track_ids = np.empty((0,))
+
+                        # --- Step 3: Multi-Frame Persistent Tracker Step ---
+                        if config.enable_tracking:
+                            active_tracks = self.persistent_tracker.step(f_boxes, f_confs, f_clses, f_track_ids)
+                        else:
+                            active_tracks = [CowTrack(i + 1, b, c, int(cl)) for i, (b, c, cl) in enumerate(zip(f_boxes, f_confs, f_clses))]
+                            for track in active_tracks:
+                                track.set_environment(
+                                    config.ambient_temperature_c if config.heat_stress_enabled else None,
+                                    config.ambient_humidity_pct if config.heat_stress_enabled else None,
+                                )
                     else:
-                        active_tracks = [CowTrack(i + 1, b, c, int(cl)) for i, (b, c, cl) in enumerate(zip(f_boxes, f_confs, f_clses))]
-                        for track in active_tracks:
-                            track.set_environment(
-                                config.ambient_temperature_c if config.heat_stress_enabled else None,
-                                config.ambient_humidity_pct if config.heat_stress_enabled else None,
-                            )
+                        # Fast Path Turbo: Reuse active tracks seamlessly
+                        active_tracks = [t for t in self.persistent_tracker.tracks.values() if t.missed_frames == 0]
+                        seg_polys_dict = {}
 
                     if active_tracks:
                         boxes = np.array([t.box for t in active_tracks], dtype=np.float32)
@@ -415,8 +424,8 @@ class InferencePipeline:
                     # --- Step 7: 🏷️ Realtime Cow Ear Tag Detection (If layer_eartag is toggled) ---
                     eartags_list = []
                     if getattr(config, "layer_eartag", True):
-                        # Smart Frame-Skipping: Run Ear Tag detector every 4 frames or when cache is empty (saves 75% GPU compute)
-                        should_detect_tags = (self._frame_count % 4 == 0) or not self._cached_eartags
+                        # Smart Frame-Skipping: Run Ear Tag detector every 8 frames or when cache is empty (saves 87.5% GPU compute)
+                        should_detect_tags = (self._frame_count % 8 == 0) or not self._cached_eartags
                         if should_detect_tags:
                             try:
                                 eartag_m = self.model_manager.get_eartag_model()

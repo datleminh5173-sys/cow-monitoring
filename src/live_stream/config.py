@@ -153,11 +153,11 @@ class LiveConfig:
     # Image Enhancement Filters
     image_filter: str = "normal"  # "normal", "clahe", "sharpen", "night"
     
-    # Video Playback & Frame Rate
+    turbo_mode: bool = True       # Turbo High-FPS Mode: Interleaved inference for 45-60+ FPS
     current_video_path: str | None = None
     loop: bool = True
     enable_tracking: bool = True
-    target_fps: int = 30          # Target stream FPS (30, 60, 120, 999=Max)
+    target_fps: int = 60          # Target stream FPS (30, 60, 120, 999=Max)
     
     # Metrics
     current_cow_count: int = 0

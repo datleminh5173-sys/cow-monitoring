@@ -130,13 +130,12 @@ class Visualizer:
                                 cv2.line(canvas, (int(pt1_x), int(pt1_y)), (int(pt2_x), int(pt2_y)), (bone_col[0]//3, bone_col[1]//3, bone_col[2]//3), 6, cv2.LINE_AA)
                             cv2.line(canvas, (int(pt1_x), int(pt1_y)), (int(pt2_x), int(pt2_y)), bone_col, 3, cv2.LINE_AA)
 
-                # Draw 16 Joint Dots
+                # Draw 16 Joint Dots (Fast Sleek Glowing Nodes)
                 for j_idx, (kx, ky, kc) in enumerate(cow_kpts):
                     if kc >= eff_kpt_thresh:
                         j_color = JOINT_PALETTE[j_idx % len(JOINT_PALETTE)]
-                        cv2.circle(canvas, (int(kx), int(ky)), 6, (0, 0, 0) if not on_black_bg else (40, 40, 40), -1, cv2.LINE_AA)
-                        cv2.circle(canvas, (int(kx), int(ky)), 4, j_color, -1, cv2.LINE_AA)
-                        cv2.circle(canvas, (int(kx), int(ky)), 5, (255, 255, 255), 1, cv2.LINE_AA)
+                        cv2.circle(canvas, (int(kx), int(ky)), 5, j_color, -1, cv2.LINE_AA)
+                        cv2.circle(canvas, (int(kx), int(ky)), 2, (255, 255, 255), -1, cv2.LINE_AA)
 
         # 3. LAYER 3: CLEAN TECH BOUNDING BOX, ID TAG, AND HEALTH HUD
         is_obb_mode = getattr(config, "layer_obb", False)

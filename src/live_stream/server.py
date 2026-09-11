@@ -193,6 +193,7 @@ class SettingsPayload(BaseModel):
     eartag_conf: float | None = None
     crop_zoom_pose: bool | None = None
     crop_imgsz: int | None = None
+    turbo_mode: bool | None = None
     engine_type: str | None = None
     enable_tta: bool | None = None
     focused_cow_id: int | None = None
@@ -289,6 +290,7 @@ def get_state():
         "eartag_conf": getattr(config, "eartag_conf", 0.28),
         "crop_zoom_pose": getattr(config, "crop_zoom_pose", True),
         "crop_imgsz": getattr(config, "crop_imgsz", 640),
+        "turbo_mode": getattr(config, "turbo_mode", True),
         "engine_type": getattr(config, "engine_type", "pytorch"),
         "enable_tta": getattr(config, "enable_tta", False),
         "focused_cow_id": getattr(config, "focused_cow_id", None),
@@ -355,6 +357,7 @@ def update_settings(payload: SettingsPayload):
     if payload.eartag_conf is not None: config.eartag_conf = max(0.01, min(1.0, payload.eartag_conf))
     if payload.crop_zoom_pose is not None: config.crop_zoom_pose = payload.crop_zoom_pose
     if payload.crop_imgsz is not None: config.crop_imgsz = payload.crop_imgsz
+    if payload.turbo_mode is not None: config.turbo_mode = payload.turbo_mode
     if payload.engine_type is not None:
         eng_res = model_manager.set_engine(payload.engine_type)
         config.engine_type = model_manager._active_engine
