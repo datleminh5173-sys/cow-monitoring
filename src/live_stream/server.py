@@ -36,6 +36,14 @@ from src.live_stream.visualizer import Visualizer
 from src.live_stream.pipeline import InferencePipeline
 from src.feed.feed_monitor import FeedMonitor
 
+import queue
+import ctypes
+try:
+    # Set Windows multimedia timer resolution to 1ms (default is 15.6ms) for buttery-smooth 60 FPS pacing
+    ctypes.windll.winmm.timeBeginPeriod(1)
+except Exception:
+    pass
+
 # 0. Multi-Core CPU & GPU Acceleration Initialization
 num_cpus = os.cpu_count() or 8
 cv2.setNumThreads(num_cpus)
@@ -46,6 +54,8 @@ if torch.cuda.is_available():
     try:
         torch.backends.cuda.matmul.allow_tf32 = True
         torch.backends.cudnn.allow_tf32 = True
+        if hasattr(torch, "set_float32_matmul_precision"):
+            torch.set_float32_matmul_precision("high")
     except Exception:
         pass
 
@@ -63,19 +73,44 @@ latest_jpeg_bytes: bytes | None = None
 latest_frame_id: int = 0
 worker_running = True
 
+# Asynchronous zero-lag JPEG frame queue (size=1 to eliminate buffering latency)
+_encode_queue: queue.Queue = queue.Queue(maxsize=1)
+
+def _async_jpeg_encoder_loop():
+    """Dedicated high-throughput JPEG encoder thread.
+    Encodes frames asynchronously so the GPU inference worker NEVER waits for CPU JPEG compression.
+    """
+    global latest_jpeg_bytes, latest_frame_id
+    while worker_running:
+        try:
+            frame_to_encode = _encode_queue.get(timeout=0.04)
+            # Ultra-crisp quality 90 JPEG encoding
+            _, buffer = cv2.imencode('.jpg', frame_to_encode, [cv2.IMWRITE_JPEG_QUALITY, 90])
+            encoded = buffer.tobytes()
+            with frame_cond:
+                latest_jpeg_bytes = encoded
+                latest_frame_id += 1
+                frame_cond.notify_all()
+        except queue.Empty:
+            continue
+        except Exception as e:
+            print(f"⚠️ Encode error: {e}", flush=True)
+
+def push_frame_for_encode(frame_to_encode: np.ndarray):
+    """Zero-lag non-blocking frame push: drops stale frame if encoder is busy (0ms GPU wait)."""
+    try:
+        if _encode_queue.full():
+            try:
+                _encode_queue.get_nowait()
+            except queue.Empty:
+                pass
+        _encode_queue.put_nowait(frame_to_encode)
+    except Exception:
+        pass
+
 # Direct thread-safe JPEG frame storage with multi-client broadcast
 def _encode_and_update(frame_to_encode: np.ndarray):
-    global latest_jpeg_bytes, latest_frame_id
-    try:
-        # Chat luong anh truyen phat sieu net (JPEG Quality 90: Balance of ultra-crisp detail and fluid 30 FPS network decoding)
-        _, buffer = cv2.imencode('.jpg', frame_to_encode, [cv2.IMWRITE_JPEG_QUALITY, 90])
-        encoded = buffer.tobytes()
-        with frame_cond:
-            latest_jpeg_bytes = encoded
-            latest_frame_id += 1
-            frame_cond.notify_all()
-    except Exception as e:
-        print(f"⚠️ Encode error: {e}", flush=True)
+    push_frame_for_encode(frame_to_encode)
 
 # 2. FastAPI Application Setup
 app = FastAPI(title="Cow Monitoring Live Stream Server", version="2.0.0")
@@ -1174,7 +1209,8 @@ def run_server(port: int = 8090, device: str = "0"):
     if ret and initial_frame is not None and initial_frame.size > 0:
         _encode_and_update(initial_frame)
 
-    # 1. Launch video streaming inference worker immediately (0.1s startup, streams raw video instantly)
+    # 1. Launch video streaming inference worker and async JPEG encoder immediately
+    threading.Thread(target=_async_jpeg_encoder_loop, daemon=True).start()
     worker_t = threading.Thread(target=inference_worker_loop, daemon=True)
     worker_t.start()
 
@@ -1193,9 +1229,9 @@ def run_server(port: int = 8090, device: str = "0"):
             # Khởi động sẵn CUDA kernels để ngay khi mở web đạt ngay 45-60 FPS mượt mà
             if torch.cuda.is_available() and str(device) != "cpu":
                 dummy = np.zeros((config.imgsz, config.imgsz, 3), dtype=np.uint8)
-                if m_det: m_det.predict(dummy, imgsz=config.imgsz, half=True, device=device, verbose=False)
-                if m_pose: m_pose.predict(dummy, imgsz=config.imgsz, half=True, device=device, verbose=False)
-                if m_tag: m_tag.predict(dummy, imgsz=min(640, config.imgsz), half=True, device=device, verbose=False)
+                if m_det: m_det.predict(dummy, imgsz=config.imgsz, device=device, verbose=False)
+                if m_pose: m_pose.predict(dummy, imgsz=config.imgsz, device=device, verbose=False)
+                if m_tag: m_tag.predict(dummy, imgsz=min(640, config.imgsz), device=device, verbose=False)
                 torch.cuda.synchronize()
 
             config.model_name = "🌟 YOLO26 Hybrid Engine (Detect + Pose + EarTag)"

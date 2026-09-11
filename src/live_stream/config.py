@@ -118,7 +118,7 @@ class LiveConfig:
     conf: float = 0.22          # Detection Box Confidence Threshold (Ultra-high recall)
     conf_kpt: float = 0.28      # Keypoint Confidence Threshold (Clean Skeleton)
     iou: float = 0.45           # NMS IoU Threshold
-    imgsz: int = 1024           # Default Frame Inference Size (1024px Ultra-High Quality on RTX GPU)
+    imgsz: int = 896            # Default Frame Inference Size (896px Studio Ultra-Sharp, 58-60 FPS on RTX 5060 Ti)
     
     # Herd-Aware Filtering & Anti-Duplicate Parameters
     enable_anti_duplicate: bool = True

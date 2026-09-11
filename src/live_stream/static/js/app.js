@@ -7,7 +7,7 @@ let state = {
     conf: 0.15,
     conf_kpt: 0.15,
     iou_filter: 0.60,
-    imgsz: 1024,
+    imgsz: 896,
     crop_imgsz: 640,
     crop_zoom_pose: true,
     model_name: '',
@@ -158,7 +158,7 @@ function updateUI() {
     updateViewModeUI();
     
     // Imgsz buttons (Full Frame)
-    document.querySelectorAll('#btnImg640, #btnImg1024, #btnImg1280, #btnImg1920').forEach(btn => btn.classList.remove('active'));
+    document.querySelectorAll('[id^="btnImg"]').forEach(btn => btn.classList.remove('active'));
     const activeImgBtn = document.getElementById(`btnImg${state.imgsz}`);
     if (activeImgBtn) activeImgBtn.classList.add('active');
 

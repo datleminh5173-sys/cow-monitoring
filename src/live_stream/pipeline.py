@@ -70,6 +70,7 @@ class InferencePipeline:
         self.latest_health_summaries: list[dict] = []
         self._frame_count: int = 0
         self._cached_eartags: list[dict] = []
+        self._last_tag_frame: int = -999
 
     def get_kinematics_summary(self) -> dict:
         """Returns herd health and live biomechanics metrics."""
@@ -107,6 +108,7 @@ class InferencePipeline:
         self.latest_health_summaries.clear()
         self._frame_count = 0
         self._cached_eartags.clear()
+        self._last_tag_frame = -999
 
     def process_frame(self, frame: np.ndarray, config: LiveConfig) -> np.ndarray:
         """Runs end-to-end multi-model inference and renders visual layers under torch.inference_mode()."""
@@ -424,15 +426,16 @@ class InferencePipeline:
                     # --- Step 7: 🏷️ Realtime Cow Ear Tag Detection (If layer_eartag is toggled) ---
                     eartags_list = []
                     if getattr(config, "layer_eartag", True):
-                        # Smart Frame-Skipping: Run Ear Tag detector every 8 frames or when cache is empty (saves 87.5% GPU compute)
-                        should_detect_tags = (self._frame_count % 8 == 0) or not self._cached_eartags
+                        # Smart Frame-Skipping: Run Ear Tag detector every 8 frames and only when cows are present (saves 87.5% GPU compute)
+                        should_detect_tags = (self._frame_count - self._last_tag_frame >= 8) and len(active_tracks) > 0
                         if should_detect_tags:
+                            self._last_tag_frame = self._frame_count
                             try:
                                 eartag_m = self.model_manager.get_eartag_model()
                                 if eartag_m is not None:
                                     tag_conf = getattr(config, "eartag_conf", 0.28)
                                     tag_imgsz = min(640, config.imgsz)
-                                    tag_res = eartag_m.predict(frame, imgsz=tag_imgsz, conf=tag_conf, device=config.device, half=use_half, verbose=False)[0]
+                                    tag_res = eartag_m.predict(frame, imgsz=tag_imgsz, conf=tag_conf, device=config.device, verbose=False)[0]
                                     new_tags = []
                                     if tag_res.boxes is not None and len(tag_res.boxes) > 0:
                                         t_boxes = tag_res.boxes.xyxy.cpu().numpy()
