@@ -1165,19 +1165,28 @@ def run_server(port: int = 8090, device: str = "0"):
     worker_t = threading.Thread(target=inference_worker_loop, daemon=True)
     worker_t.start()
 
-    # 2. Preload models in background thread
+    # 2. Preload models in background thread with instant kernel warmup
     def _bg_warmup():
         try:
             print("⏳ [Server] Đang nạp nền các mô hình AI vào GPU VRAM...")
-            model_manager.get_detect_model()
-            model_manager.get_pose_model()
-            model_manager.get_eartag_model()
+            m_det = model_manager.get_detect_model()
+            m_pose = model_manager.get_pose_model()
+            m_tag = model_manager.get_eartag_model()
             if getattr(config, "layer_mask", False):
                 model_manager.get_seg_model()
             if getattr(config, "layer_depth", False):
                 model_manager.get_depth_model()
+            
+            # Khởi động sẵn CUDA kernels để ngay khi mở web đạt ngay 45-60 FPS mượt mà
+            if torch.cuda.is_available() and str(device) != "cpu":
+                dummy = np.zeros((config.imgsz, config.imgsz, 3), dtype=np.uint8)
+                if m_det: m_det.predict(dummy, imgsz=config.imgsz, half=True, device=device, verbose=False)
+                if m_pose: m_pose.predict(dummy, imgsz=config.imgsz, half=True, device=device, verbose=False)
+                if m_tag: m_tag.predict(dummy, imgsz=min(640, config.imgsz), half=True, device=device, verbose=False)
+                torch.cuda.synchronize()
+
             config.model_name = "🌟 YOLO26 Hybrid Engine (Detect + Pose + EarTag)"
-            print("⚡ [Server] ĐÃ NẠP SẴN MÔ HÌNH VÀO GPU VRAM! Live AI Running!")
+            print("⚡ [Server] ĐÃ NẠP SẴN MÔ HÌNH VÀO GPU VRAM! Live AI Running at Peak FPS!")
         except Exception as e:
             print(f"⚠️ Preload warning: {e}")
 

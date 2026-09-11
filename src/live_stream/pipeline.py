@@ -68,6 +68,8 @@ class InferencePipeline:
         self.activity_tracker = ActivityBaselineTracker()
         self.health_calculator = HealthScoreCalculator()
         self.latest_health_summaries: list[dict] = []
+        self._frame_count: int = 0
+        self._cached_eartags: list[dict] = []
 
     def get_kinematics_summary(self) -> dict:
         """Returns herd health and live biomechanics metrics."""
@@ -103,6 +105,8 @@ class InferencePipeline:
         self.persistent_tracker.reset()
         self.kinematics_engine.reset()
         self.latest_health_summaries.clear()
+        self._frame_count = 0
+        self._cached_eartags.clear()
 
     def process_frame(self, frame: np.ndarray, config: LiveConfig) -> np.ndarray:
         """Runs end-to-end multi-model inference and renders visual layers under torch.inference_mode()."""
@@ -115,6 +119,8 @@ class InferencePipeline:
 
         h_f, w_f = frame.shape[:2]
         is_cuda = str(config.device) != "cpu" and torch.cuda.is_available()
+        use_half = is_cuda and getattr(config, "use_half", True)
+        self._frame_count += 1
 
         with torch.inference_mode():
             # =========================================================================
@@ -131,12 +137,12 @@ class InferencePipeline:
                     if config.enable_tracking and det_m is not None:
                         det_res = det_m.track(
                             frame, imgsz=config.imgsz, conf=config.conf, iou=config.iou,
-                            device=config.device, persist=True, tracker="bytetrack.yaml", verbose=False
+                            device=config.device, half=use_half, persist=True, tracker="bytetrack.yaml", verbose=False
                         )[0]
                     elif det_m is not None:
                         det_res = det_m.predict(
                             frame, imgsz=config.imgsz, conf=config.conf, iou=config.iou,
-                            device=config.device, verbose=False
+                            device=config.device, half=use_half, verbose=False
                         )[0]
                     else:
                         det_res = None
@@ -162,7 +168,7 @@ class InferencePipeline:
                     if seg_m is not None and config.layer_mask:
                         try:
                             seg_conf = max(0.18, config.conf - 0.04)
-                            seg_res = seg_m(frame, imgsz=config.imgsz, conf=seg_conf, classes=[19], device=config.device, verbose=False)[0]
+                            seg_res = seg_m(frame, imgsz=config.imgsz, conf=seg_conf, classes=[19], device=config.device, half=use_half, verbose=False)[0]
                             if seg_res.masks is not None and len(seg_res.masks) > 0:
                                 s_boxes = seg_res.boxes.xyxy.cpu().numpy()
                                 s_confs = seg_res.boxes.conf.cpu().numpy()
@@ -279,12 +285,12 @@ class InferencePipeline:
                                 for c_idx in range(0, len(crops_batch), chunk_size):
                                     chunk = crops_batch[c_idx:c_idx + chunk_size]
                                     try:
-                                        chunk_res = pose_m(chunk, imgsz=crop_size, conf=max(0.08, config.conf - 0.12), device=config.device, verbose=False)
+                                        chunk_res = pose_m(chunk, imgsz=crop_size, conf=max(0.08, config.conf - 0.12), device=config.device, half=use_half, verbose=False)
                                         pose_batch_res.extend(chunk_res)
                                     except Exception:
                                         for single_c in chunk:
                                             try:
-                                                s_res = pose_m(single_c, imgsz=crop_size, conf=max(0.08, config.conf - 0.12), device=config.device, verbose=False)[0]
+                                                s_res = pose_m(single_c, imgsz=crop_size, conf=max(0.08, config.conf - 0.12), device=config.device, half=use_half, verbose=False)[0]
                                                 pose_batch_res.append(s_res)
                                             except Exception:
                                                 pass
@@ -307,7 +313,7 @@ class InferencePipeline:
                                 kpts_mapped.append(trk.kpts if trk.kpts is not None else np.zeros((16, 3), dtype=np.float32))
                         else:
                             # Fast single pass on full frame (scales to 30+ cows in 35ms)
-                            pose_full_res = pose_m(frame, imgsz=config.imgsz, conf=max(0.10, config.conf - 0.10), device=config.device, verbose=False)[0]
+                            pose_full_res = pose_m(frame, imgsz=config.imgsz, conf=max(0.10, config.conf - 0.10), device=config.device, half=use_half, verbose=False)[0]
                             
                             p_boxes = pose_full_res.boxes.xyxy.cpu().numpy() if pose_full_res.boxes is not None else np.empty((0, 4))
                             p_kpts = pose_full_res.keypoints.data.cpu().numpy() if (pose_full_res.keypoints is not None and len(pose_full_res.keypoints) > 0) else np.empty((0, 16, 3))
@@ -348,14 +354,16 @@ class InferencePipeline:
                         # Auto-log activity and generate clinical alerts
                         for trk in active_tracks:
                             dt_step = 0.04  # ~25 FPS
-                            self.activity_tracker.record_seconds(trk.track_id, trk.behavior_code, dt_step)
+                            self.activity_tracker.update_speed(trk.track_id, trk.velocity, dt_step)
+                            self.health_calculator.update_activity_duration(trk.track_id, trk.is_lying, dt_step)
 
+                            # Trigger real-time clinical warnings
                             if trk.health_status == "ALERT_LAMENESS_SEVERE":
                                 self.alert_generator.generate(
                                     cow_id=trk.track_id,
                                     alert_type="lameness",
-                                    severity="urgent_check",
-                                    message=f"Bò #{trk.track_id}: Què nặng (Sprecher {trk.locomotion_score}, góc lưng {trk.back_arch_angle}°)",
+                                    severity="critical",
+                                    message=f"Bò #{trk.track_id}: Phát hiện què nặng (Sprecher {trk.locomotion_score})",
                                     confidence=0.90,
                                     health_score=trk.health_score,
                                     recommendation=trk.recommendation,
@@ -397,7 +405,7 @@ class InferencePipeline:
                     # --- Step 6: Monocular Depth 3D Relief Overlay (If layer_depth is toggled) ---
                     if config.layer_depth and depth_m is not None:
                         try:
-                            d_res = depth_m.predict(frame, imgsz=384, device=config.device, verbose=False)[0]
+                            d_res = depth_m.predict(frame, imgsz=384, device=config.device, half=use_half, verbose=False)[0]
                             d_colored = d_res.plot()
                             frame = cv2.addWeighted(frame, 0.70, cv2.resize(d_colored, (w_f, h_f)), 0.30, 0)
                         except Exception as e:
@@ -406,31 +414,37 @@ class InferencePipeline:
                     # --- Step 7: 🏷️ Realtime Cow Ear Tag Detection (If layer_eartag is toggled) ---
                     eartags_list = []
                     if getattr(config, "layer_eartag", True):
-                        try:
-                            eartag_m = self.model_manager.get_eartag_model()
-                            if eartag_m is not None:
-                                tag_conf = getattr(config, "eartag_conf", 0.28)
-                                tag_imgsz = min(896, config.imgsz)
-                                tag_res = eartag_m.predict(frame, imgsz=tag_imgsz, conf=tag_conf, device=config.device, verbose=False)[0]
-                                if tag_res.boxes is not None and len(tag_res.boxes) > 0:
-                                    t_boxes = tag_res.boxes.xyxy.cpu().numpy()
-                                    t_confs = tag_res.boxes.conf.cpu().numpy()
-                                    for tb, tc in zip(t_boxes, t_confs):
-                                        matched_tid = None
-                                        tx_c = (tb[0] + tb[2]) / 2.0
-                                        ty_c = (tb[1] + tb[3]) / 2.0
-                                        for trk in active_tracks:
-                                            cb = trk.box
-                                            if cb[0] <= tx_c <= cb[2] and cb[1] <= ty_c <= cb[3]:
-                                                matched_tid = trk.track_id
-                                                break
-                                        eartags_list.append({
-                                            "box": tb,
-                                            "conf": float(tc),
-                                            "cow_id": matched_tid
-                                        })
-                        except Exception as e:
-                            pass
+                        # Smart Frame-Skipping: Run Ear Tag detector every 4 frames or when cache is empty (saves 75% GPU compute)
+                        should_detect_tags = (self._frame_count % 4 == 0) or not self._cached_eartags
+                        if should_detect_tags:
+                            try:
+                                eartag_m = self.model_manager.get_eartag_model()
+                                if eartag_m is not None:
+                                    tag_conf = getattr(config, "eartag_conf", 0.28)
+                                    tag_imgsz = min(640, config.imgsz)
+                                    tag_res = eartag_m.predict(frame, imgsz=tag_imgsz, conf=tag_conf, device=config.device, half=use_half, verbose=False)[0]
+                                    new_tags = []
+                                    if tag_res.boxes is not None and len(tag_res.boxes) > 0:
+                                        t_boxes = tag_res.boxes.xyxy.cpu().numpy()
+                                        t_confs = tag_res.boxes.conf.cpu().numpy()
+                                        for tb, tc in zip(t_boxes, t_confs):
+                                            matched_tid = None
+                                            tx_c = (tb[0] + tb[2]) / 2.0
+                                            ty_c = (tb[1] + tb[3]) / 2.0
+                                            for trk in active_tracks:
+                                                cb = trk.box
+                                                if cb[0] <= tx_c <= cb[2] and cb[1] <= ty_c <= cb[3]:
+                                                    matched_tid = trk.track_id
+                                                    break
+                                            new_tags.append({
+                                                "box": tb,
+                                                "conf": float(tc),
+                                                "cow_id": matched_tid
+                                            })
+                                    self._cached_eartags = new_tags
+                            except Exception:
+                                pass
+                        eartags_list = self._cached_eartags
 
                     kpts_arr = np.array(kpts_mapped, dtype=np.float32) if (kpts_mapped and len(kpts_mapped) > 0) else None
 

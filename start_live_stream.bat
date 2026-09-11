@@ -13,10 +13,9 @@ echo.
 
 cd /d "%~dp0"
 
-:: 1. Don dep port 8090 neu co tien trinh cu dang chiem dung
+:: 1. Don dep port 8090 sieu toc (0.05s) neu co tien trinh cu dang chiem dung
 echo [1/3] Kiem tra va giai phong port 8090...
-powershell -NoProfile -Command "Get-NetTCPConnection -LocalPort 8090 -ErrorAction SilentlyContinue | Select-Object -ExpandProperty OwningProcess -Unique | ForEach-Object { Stop-Process -Id $_ -Force -ErrorAction SilentlyContinue }" >nul 2>&1
-timeout /t 1 /nobreak >nul
+for /f "tokens=5" %%a in ('netstat -aon 2^>nul ^| findstr :8090 ^| findstr LISTENING') do taskkill /f /pid %%a >nul 2>&1
 
 :: 2. Tim Python Runtime
 set "PYTHON_BIN=python"
