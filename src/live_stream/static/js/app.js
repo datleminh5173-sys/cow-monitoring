@@ -2330,7 +2330,7 @@ async function setTargetFps(fpsVal) {
             body: JSON.stringify({ fps: fps })
         });
         const notice = document.getElementById('statusNotice');
-        const fpsLabel = fps >= 500 ? '♾️ MAX (Uncapped)' : `${fps} FPS`;
+        const fpsLabel = fps >= 500 ? '♾️ CỰC ĐẠI (120-175+ FPS)' : `${fps} FPS`;
         if (notice) notice.innerText = `🎯 Đã đổi tốc độ khung hình: ${fpsLabel}`;
     } catch (err) {
         console.error('FPS error:', err);

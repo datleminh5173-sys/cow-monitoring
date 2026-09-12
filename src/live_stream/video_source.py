@@ -33,7 +33,7 @@ class VideoSource:
         self.worker_thread: threading.Thread | None = None
         
         self.fps: float = 30.0
-        self.target_fps: float = 30.0
+        self.target_fps: float = 999.0
         self.frame_count: int = 0
         self.current_frame_idx: int = 0
         self.loop: bool = True

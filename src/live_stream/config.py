@@ -157,7 +157,7 @@ class LiveConfig:
     current_video_path: str | None = None
     loop: bool = True
     enable_tracking: bool = True
-    target_fps: int = 60          # Target stream FPS (30, 60, 120, 999=Max)
+    target_fps: int = 999         # Target stream FPS (30, 60, 90, 120, 999=Max Uncapped)
     
     # Metrics
     current_cow_count: int = 0

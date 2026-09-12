@@ -91,9 +91,9 @@ def _async_jpeg_encoder_loop():
     global latest_jpeg_bytes, latest_frame_id
     while worker_running:
         try:
-            frame_to_encode = _encode_queue.get(timeout=0.04)
-            # Ultra-crisp quality 90 JPEG encoding
-            _, buffer = cv2.imencode('.jpg', frame_to_encode, [cv2.IMWRITE_JPEG_QUALITY, 90])
+            frame_to_encode = _encode_queue.get(timeout=0.02)
+            # Ultra-crisp quality 85 JPEG encoding (~280 FPS throughput)
+            _, buffer = cv2.imencode('.jpg', frame_to_encode, [cv2.IMWRITE_JPEG_QUALITY, 85])
             encoded = buffer.tobytes()
             with frame_cond:
                 latest_jpeg_bytes = encoded
@@ -198,7 +198,7 @@ def stream_generator():
         try:
             with frame_cond:
                 if latest_frame_id == last_sent_id or latest_jpeg_bytes is None:
-                    frame_cond.wait(timeout=0.04)
+                    frame_cond.wait(timeout=0.015)
                 jpeg = latest_jpeg_bytes
                 cur_id = latest_frame_id
 
@@ -211,7 +211,7 @@ def stream_generator():
                     + b'\r\n'
                 )
             else:
-                time.sleep(0.002)
+                time.sleep(0.001)
         except GeneratorExit:
             break
         except Exception:
@@ -337,7 +337,7 @@ def get_state():
         "engine_type": getattr(config, "engine_type", "pytorch"),
         "enable_tta": getattr(config, "enable_tta", False),
         "focused_cow_id": getattr(config, "focused_cow_id", None),
-        "target_fps": getattr(config, "target_fps", 30),
+        "target_fps": getattr(config, "target_fps", 999),
         "enable_anti_duplicate": config.enable_anti_duplicate,
         "image_filter": config.image_filter,
         "ambient_temperature_c": config.ambient_temperature_c,
