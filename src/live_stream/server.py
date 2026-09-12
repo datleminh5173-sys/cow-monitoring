@@ -1207,10 +1207,10 @@ def download_raw_video():
     )
 
 # 8. Launcher Entry Point
-def run_server(port: int = 8090, device: str = "0"):
+def run_server(port: int = 8090, device: str = "0", video: str | None = None):
     import webbrowser
     config.device = device
-    video_source.start()
+    video_source.start(video)
 
     # Pre-encode first frame immediately so stream never starts empty/black
     ret, initial_frame = video_source.read()
@@ -1273,5 +1273,6 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description="Cow Monitoring Live Stream Server")
     parser.add_argument("--port", type=int, default=8090, help="Web server port")
     parser.add_argument("--device", default="0", help="CUDA device")
+    parser.add_argument("--video", default=None, help="Initial video path to stream (e.g. 56-minute full cow video)")
     args = parser.parse_args()
-    run_server(port=args.port, device=args.device)
+    run_server(port=args.port, device=args.device, video=args.video)

@@ -46,9 +46,14 @@ class VideoSource:
         if initial_video_path:
             self.set_video_path(initial_video_path)
         elif not self.current_video_path:
-            vids = self.get_discovered_videos()
-            if vids:
-                self.set_video_path(vids[0]["path"])
+            # Default to primary 56.5-minute calf monitoring video if available
+            fav_path = self.workspace / "data" / "sources" / "8_calves" / "video" / "pmfeed_4_3_16.mp4"
+            if fav_path.exists():
+                self.set_video_path(str(fav_path.resolve()))
+            else:
+                vids = self.get_discovered_videos()
+                if vids:
+                    self.set_video_path(vids[0]["path"])
 
         self.is_running = True
         print("🎬 [VideoSource] VideoSource initialized in synchronous sequential mode.")
@@ -315,10 +320,13 @@ class VideoSource:
             return self._cached_videos
 
         search_dirs = [
-            self.workspace / "runs" / "detect_demo_test",
+            self.workspace / "data" / "sources" / "8_calves" / "video",
+            self.workspace / "data" / "sources" / "8_calves",
             self.workspace / "data" / "sources" / "videos" / "all",
             self.workspace / "data" / "sources" / "videos" / "external_commons",
             self.workspace / "data" / "sources" / "videos",
+            self.workspace / "runs" / "pipeline" / "realtime_anti_jump",
+            self.workspace / "runs" / "detect_demo_test",
             self.workspace / "runs" / "realtime_demo_output",
             self.workspace / "runs" / "pose_test_outputs",
             self.workspace / "data" / "videos",
@@ -333,14 +341,43 @@ class VideoSource:
             for ext in ("*.mp4", "*.avi", "*.mov", "*.mkv"):
                 for p in s_dir.glob(ext):
                     if p.name not in found_map and p.is_file() and p.stat().st_size > 1024 * 100:
-                        size_mb = p.stat().st_size / (1024 * 1024)
+                        size_mb = round(p.stat().st_size / (1024 * 1024), 1)
+                        is_long = False
+                        duration_str = ""
+                        
+                        # Identify long videos & durations
+                        if "pmfeed_4_3_16" in p.name:
+                            is_long = True
+                            duration_str = "56.5 phút (67k frames)"
+                        elif "zenodo_barn" in p.name:
+                            is_long = True
+                            duration_str = "60 phút (72k frames)"
+                        elif size_mb >= 50.0:
+                            is_long = True
+                            duration_str = f"Video lớn ({size_mb} MB)"
+
                         found_map[p.name] = {
                             "name": p.name,
                             "path": str(p.resolve()),
-                            "size_mb": round(size_mb, 1),
-                            "folder": p.parent.name
+                            "size_mb": size_mb,
+                            "folder": p.parent.name,
+                            "is_long": is_long,
+                            "duration_str": duration_str,
                         }
 
-        self._cached_videos = list(found_map.values())
+        # Priority sort:
+        # 1. pmfeed_4_3_16.mp4 (master calf video)
+        # 2. Long videos (zenodo 1-hour videos, >50MB) sorted by size descending
+        # 3. Other videos
+        def sort_priority(item: dict):
+            name = item["name"]
+            if name == "pmfeed_4_3_16.mp4":
+                return (0, -item["size_mb"])
+            if item.get("is_long", False):
+                return (1, -item["size_mb"])
+            return (2, -item["size_mb"])
+
+        vids_sorted = sorted(found_map.values(), key=sort_priority)
+        self._cached_videos = vids_sorted
         self._last_video_scan_time = time.time()
         return self._cached_videos

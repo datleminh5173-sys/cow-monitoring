@@ -28,10 +28,16 @@ echo [2/3] Dang khoi chay Live Stream Server tren port 8090...
 echo [3/3] Trinh duyet se tu dong mo tai: http://localhost:8090
 echo.
 echo =======================================================================
+echo  Mac dinh: Phat video giam sat chuong dai 56.5 phut (67,760 khung hinh)
 echo  Nhan Ctrl+C de dung server bat ky luc nao.
 echo =======================================================================
 echo.
 
-%PYTHON_BIN% -m src.live_stream.server --port 8090
+if not "%~1"=="" (
+    echo [*] Phat video duoc chon: "%~1"
+    %PYTHON_BIN% -m src.live_stream.server --port 8090 --video "%~1"
+) else (
+    %PYTHON_BIN% -m src.live_stream.server --port 8090
+)
 
 pause

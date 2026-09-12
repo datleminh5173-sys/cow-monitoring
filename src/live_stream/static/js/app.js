@@ -792,13 +792,19 @@ function renderVideoList() {
 
     container.innerHTML = state.videos.map(v => {
         const isActive = state.current_video_path && state.current_video_path.includes(v.name);
+        const isLong = v.is_long || v.size_mb >= 50;
+        const durText = v.duration_str ? ` • ⏱️ ${v.duration_str}` : '';
+        const badge = isLong ? `<span class="tag" style="background:rgba(255, 170, 0, 0.2); color:#ffaa00; border:1px solid rgba(255,170,0,0.4); font-weight:700; margin-right:6px">🔥 VIDEO DÀI</span>` : '';
         return `
             <div class="card-item ${isActive ? 'active' : ''}" onclick="selectVideo('${v.path.replace(/\\/g, '\\\\')}')">
                 <div>
                     <div style="font-weight:700">${v.name}</div>
-                    <div style="color:var(--text-muted); font-size:0.65rem">${v.folder} • ${v.size_mb} MB</div>
+                    <div style="color:var(--text-muted); font-size:0.65rem">${v.folder} • ${v.size_mb} MB${durText}</div>
                 </div>
-                <span class="tag" style="background:rgba(0, 242, 254, 0.15); color:var(--accent-cyan)">▶ PHÁT</span>
+                <div style="display:flex; align-items:center">
+                    ${badge}
+                    <span class="tag" style="background:rgba(0, 242, 254, 0.15); color:var(--accent-cyan)">▶ PHÁT</span>
+                </div>
             </div>
         `;
     }).join('');
