@@ -37,6 +37,9 @@ from src.live_stream.pipeline import InferencePipeline
 from src.feed.feed_monitor import FeedMonitor
 
 import queue
+import os
+os.environ["PYTORCH_CUDA_ALLOC_CONF"] = "expandable_segments:True"
+
 import ctypes
 try:
     # Set Windows multimedia timer resolution to 1ms (default is 15.6ms) for buttery-smooth 60 FPS pacing
@@ -50,6 +53,11 @@ cv2.setNumThreads(num_cpus)
 cv2.setUseOptimized(True)
 torch.set_num_threads(num_cpus)
 if torch.cuda.is_available():
+    try:
+        # Unleash up to 95% of RTX GPU VRAM for high-speed tensor buffers
+        torch.cuda.set_per_process_memory_fraction(0.95, 0)
+    except Exception:
+        pass
     torch.backends.cudnn.benchmark = True
     try:
         torch.backends.cuda.matmul.allow_tf32 = True
@@ -1217,14 +1225,13 @@ def run_server(port: int = 8090, device: str = "0"):
     # 2. Preload models in background thread with instant kernel warmup
     def _bg_warmup():
         try:
-            print("⏳ [Server] Đang nạp nền các mô hình AI vào GPU VRAM...")
+            print("⏳ [Server] Đang nạp toàn bộ các mô hình AI vào GPU VRAM...")
             m_det = model_manager.get_detect_model()
             m_pose = model_manager.get_pose_model()
             m_tag = model_manager.get_eartag_model()
-            if getattr(config, "layer_mask", False):
-                model_manager.get_seg_model()
-            if getattr(config, "layer_depth", False):
-                model_manager.get_depth_model()
+            m_seg = model_manager.get_seg_model()
+            m_depth = model_manager.get_depth_model()
+            m_beh = model_manager.get_behavior_model()
             
             # Khởi động sẵn CUDA kernels để ngay khi mở web đạt ngay 45-60 FPS mượt mà
             if torch.cuda.is_available() and str(device) != "cpu":
@@ -1232,10 +1239,14 @@ def run_server(port: int = 8090, device: str = "0"):
                 if m_det: m_det.predict(dummy, imgsz=config.imgsz, device=device, verbose=False)
                 if m_pose: m_pose.predict(dummy, imgsz=config.imgsz, device=device, verbose=False)
                 if m_tag: m_tag.predict(dummy, imgsz=min(640, config.imgsz), device=device, verbose=False)
+                if m_seg: m_seg.predict(dummy, imgsz=config.imgsz, device=device, verbose=False)
+                if m_depth: m_depth.predict(dummy, imgsz=384, device=device, verbose=False)
+                if m_beh: m_beh.predict(dummy, imgsz=640, device=device, verbose=False)
                 torch.cuda.synchronize()
 
             config.model_name = "🌟 YOLO26 Hybrid Engine (Detect + Pose + EarTag)"
-            print("⚡ [Server] ĐÃ NẠP SẴN MÔ HÌNH VÀO GPU VRAM! Live AI Running at Peak FPS!")
+            vram_used = torch.cuda.memory_allocated() / (1024**3) if torch.cuda.is_available() else 0.0
+            print(f"⚡ [Server] ĐÃ NẠP SẴN TOÀN BỘ MÔ HÌNH VÀO GPU VRAM ({vram_used:.2f} GB)! Peak 60+ FPS Ready!")
         except Exception as e:
             print(f"⚠️ Preload warning: {e}")
 

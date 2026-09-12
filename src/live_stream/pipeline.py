@@ -135,116 +135,143 @@ class InferencePipeline:
                     seg_m = self.model_manager.get_seg_model() if config.layer_mask else None
                     depth_m = self.model_manager.get_depth_model() if config.layer_depth else None
 
-                    # --- Turbo High-FPS Mode: Interleave detection on odd frames for 45-60+ FPS ---
+                    # --- Turbo High-FPS Mode: 60+ FPS Single-Pass Engine OR Interleaved Dual Engine ---
                     is_turbo = getattr(config, "turbo_mode", True)
-                    skip_detect = is_turbo and (self._frame_count % 2 == 1) and len(self.persistent_tracker.tracks) > 0
+                    use_crop_zoom = getattr(config, "crop_zoom_pose", False)
+                    single_pass_turbo = is_turbo and (pose_m is not None) and not use_crop_zoom and not config.layer_mask
 
-                    if not skip_detect:
-                        # --- Branch A: High-Recall Detection (FP16 Accelerated) ---
-                        if config.enable_tracking and det_m is not None:
-                            det_res = det_m.track(
-                                frame, imgsz=config.imgsz, conf=config.conf, iou=config.iou,
-                                device=config.device, half=use_half, persist=True, tracker="bytetrack.yaml", verbose=False
-                            )[0]
-                        elif det_m is not None:
-                            det_res = det_m.predict(
-                                frame, imgsz=config.imgsz, conf=config.conf, iou=config.iou,
-                                device=config.device, half=use_half, verbose=False
-                            )[0]
-                        else:
-                            det_res = None
-
-                        cand_boxes = []
-                        cand_confs = []
-                        cand_clses = []
-                        cand_tids = []
-
-                        if det_res is not None and det_res.boxes is not None and len(det_res.boxes) > 0:
-                            raw_boxes = det_res.boxes.xyxy.cpu().numpy()
-                            raw_confs = det_res.boxes.conf.cpu().numpy()
-                            raw_clses = det_res.boxes.cls.cpu().numpy() if det_res.boxes.cls is not None else np.zeros(len(raw_boxes))
-                            raw_track_ids = det_res.boxes.id.int().cpu().numpy() if hasattr(det_res.boxes, "id") and det_res.boxes.id is not None else np.arange(1, len(raw_boxes) + 1)
-                            for b, c, cl, tid in zip(raw_boxes, raw_confs, raw_clses, raw_track_ids):
-                                cand_boxes.append(b)
-                                cand_confs.append(float(c))
-                                cand_clses.append(float(cl))
-                                cand_tids.append(int(tid))
-
-                        # --- Branch B: Instance Segmentation (Only when layer_mask is ON) ---
+                    p_kpts_single = None
+                    if single_pass_turbo:
+                        # ⚡ 60+ FPS SINGLE-PASS HYBRID ENGINE: Pose Model produces Detect + Pose in 1 forward pass
+                        pose_full_res = pose_m(frame, imgsz=config.imgsz, conf=config.conf, device=config.device, verbose=False)[0]
+                        raw_boxes = pose_full_res.boxes.xyxy.cpu().numpy() if pose_full_res.boxes is not None and len(pose_full_res.boxes) > 0 else np.empty((0, 4))
+                        raw_confs = pose_full_res.boxes.conf.cpu().numpy() if pose_full_res.boxes is not None and len(pose_full_res.boxes) > 0 else np.empty((0,))
+                        raw_clses = np.zeros(len(raw_boxes), dtype=np.float32)
+                        p_kpts_single = pose_full_res.keypoints.data.cpu().numpy() if (pose_full_res.keypoints is not None and len(pose_full_res.keypoints) > 0) else np.empty((0, 16, 3))
+                        cand_boxes = list(raw_boxes)
+                        cand_confs = list(raw_confs)
+                        cand_clses = list(raw_clses)
+                        cand_tids = [None] * len(raw_boxes)
                         seg_polys_dict = {}
-                        if seg_m is not None and config.layer_mask:
-                            try:
-                                seg_conf = max(0.18, config.conf - 0.04)
-                                seg_res = seg_m(frame, imgsz=config.imgsz, conf=seg_conf, classes=[19], device=config.device, half=use_half, verbose=False)[0]
-                                if seg_res.masks is not None and len(seg_res.masks) > 0:
-                                    s_boxes = seg_res.boxes.xyxy.cpu().numpy()
-                                    s_confs = seg_res.boxes.conf.cpu().numpy()
-                                    s_polys = seg_res.masks.xy
 
-                                    for s_i, s_box in enumerate(s_boxes):
-                                        s_conf = float(s_confs[s_i])
-                                        s_poly = s_polys[s_i]
-
-                                        max_iou = 0.0
-                                        best_cand_idx = -1
-                                        for c_i, c_box in enumerate(cand_boxes):
-                                            x1 = max(c_box[0], s_box[0]); y1 = max(c_box[1], s_box[1])
-                                            x2 = min(c_box[2], s_box[2]); y2 = min(c_box[3], s_box[3])
-                                            inter = max(0.0, x2 - x1) * max(0.0, y2 - y1)
-                                            u = (c_box[2]-c_box[0])*(c_box[3]-c_box[1]) + (s_box[2]-s_box[0])*(s_box[3]-s_box[1]) - inter
-                                            iou_val = inter / u if u > 0 else 0
-                                            if iou_val > max_iou:
-                                                max_iou = iou_val
-                                                best_cand_idx = c_i
-
-                                        if max_iou >= 0.25 and best_cand_idx >= 0:
-                                            seg_polys_dict[best_cand_idx] = s_poly
-                                        elif max_iou < 0.20 and s_conf >= 0.22:
-                                            new_idx = len(cand_boxes)
-                                            cand_boxes.append(s_box)
-                                            cand_confs.append(s_conf)
-                                            cand_clses.append(0.0)
-                                            cand_tids.append(None)
-                                            seg_polys_dict[new_idx] = s_poly
-                            except Exception as e:
-                                pass
-
-                        # --- Branch C: Convert to numpy arrays for Smart Duplicate Suppression ---
-                        if cand_boxes:
-                            all_b = np.array(cand_boxes, dtype=np.float32)
-                            all_c = np.array(cand_confs, dtype=np.float32)
-                            all_cl = np.array(cand_clses, dtype=np.float32)
-                            all_tid = np.array([t if t is not None else 0 for t in cand_tids], dtype=int)
-
-                            if config.enable_anti_duplicate:
-                                f_boxes, f_confs, f_clses, _, f_track_ids, _ = filter_duplicate_detections(
-                                    all_b, all_c, all_cl, None, all_tid, None,
-                                    iou_thresh=config.iou_filter_thresh,
-                                    ios_thresh=config.ios_filter_thresh,
-                                    center_thresh=config.center_ratio_thresh
-                                )
-                            else:
-                                f_boxes, f_confs, f_clses, f_track_ids = all_b, all_c, all_cl, all_tid
-                        else:
-                            f_boxes = np.empty((0, 4))
-                            f_confs = np.empty((0,))
-                            f_clses = np.empty((0,))
-                            f_track_ids = np.empty((0,))
-
-                        # --- Step 3: Multi-Frame Persistent Tracker Step ---
                         if config.enable_tracking:
-                            active_tracks = self.persistent_tracker.step(f_boxes, f_confs, f_clses, f_track_ids)
+                            active_tracks = self.persistent_tracker.step(raw_boxes, raw_confs, raw_clses)
                         else:
-                            active_tracks = [CowTrack(i + 1, b, c, int(cl)) for i, (b, c, cl) in enumerate(zip(f_boxes, f_confs, f_clses))]
+                            active_tracks = [CowTrack(i + 1, b, c, int(cl)) for i, (b, c, cl) in enumerate(zip(raw_boxes, raw_confs, raw_clses))]
                             for track in active_tracks:
                                 track.set_environment(
                                     config.ambient_temperature_c if config.heat_stress_enabled else None,
                                     config.ambient_humidity_pct if config.heat_stress_enabled else None,
                                 )
                     else:
-                        # Fast Path Turbo: Reuse active tracks seamlessly
-                        active_tracks = [t for t in self.persistent_tracker.tracks.values() if t.missed_frames == 0]
-                        seg_polys_dict = {}
+                        skip_detect = is_turbo and (self._frame_count % 2 == 1) and len(self.persistent_tracker.tracks) > 0
+
+                        if not skip_detect:
+                            # --- Branch A: High-Recall Detection (FP16 Accelerated) ---
+                            if config.enable_tracking and det_m is not None:
+                                det_res = det_m.track(
+                                    frame, imgsz=config.imgsz, conf=config.conf, iou=config.iou,
+                                    device=config.device, persist=True, tracker="bytetrack.yaml", verbose=False
+                                )[0]
+                            elif det_m is not None:
+                                det_res = det_m.predict(
+                                    frame, imgsz=config.imgsz, conf=config.conf, iou=config.iou,
+                                    device=config.device, verbose=False
+                                )[0]
+                            else:
+                                det_res = None
+
+                            cand_boxes = []
+                            cand_confs = []
+                            cand_clses = []
+                            cand_tids = []
+
+                            if det_res is not None and det_res.boxes is not None and len(det_res.boxes) > 0:
+                                raw_boxes = det_res.boxes.xyxy.cpu().numpy()
+                                raw_confs = det_res.boxes.conf.cpu().numpy()
+                                raw_clses = det_res.boxes.cls.cpu().numpy() if det_res.boxes.cls is not None else np.zeros(len(raw_boxes))
+                                raw_track_ids = det_res.boxes.id.int().cpu().numpy() if hasattr(det_res.boxes, "id") and det_res.boxes.id is not None else np.arange(1, len(raw_boxes) + 1)
+                                for b, c, cl, tid in zip(raw_boxes, raw_confs, raw_clses, raw_track_ids):
+                                    cand_boxes.append(b)
+                                    cand_confs.append(float(c))
+                                    cand_clses.append(float(cl))
+                                    cand_tids.append(int(tid))
+
+                            # --- Branch B: Instance Segmentation (Only when layer_mask is ON) ---
+                            seg_polys_dict = {}
+                            if seg_m is not None and config.layer_mask:
+                                try:
+                                    seg_conf = max(0.18, config.conf - 0.04)
+                                    seg_res = seg_m(frame, imgsz=config.imgsz, conf=seg_conf, classes=[19], device=config.device, verbose=False)[0]
+                                    if seg_res.masks is not None and len(seg_res.masks) > 0:
+                                        s_boxes = seg_res.boxes.xyxy.cpu().numpy()
+                                        s_confs = seg_res.boxes.conf.cpu().numpy()
+                                        s_polys = seg_res.masks.xy
+
+                                        for s_i, s_box in enumerate(s_boxes):
+                                            s_conf = float(s_confs[s_i])
+                                            s_poly = s_polys[s_i]
+
+                                            max_iou = 0.0
+                                            best_cand_idx = -1
+                                            for c_i, c_box in enumerate(cand_boxes):
+                                                x1 = max(c_box[0], s_box[0]); y1 = max(c_box[1], s_box[1])
+                                                x2 = min(c_box[2], s_box[2]); y2 = min(c_box[3], s_box[3])
+                                                inter = max(0.0, x2 - x1) * max(0.0, y2 - y1)
+                                                u = (c_box[2]-c_box[0])*(c_box[3]-c_box[1]) + (s_box[2]-s_box[0])*(s_box[3]-s_box[1]) - inter
+                                                iou_val = inter / u if u > 0 else 0
+                                                if iou_val > max_iou:
+                                                    max_iou = iou_val
+                                                    best_cand_idx = c_i
+
+                                            if max_iou >= 0.25 and best_cand_idx >= 0:
+                                                seg_polys_dict[best_cand_idx] = s_poly
+                                            elif max_iou < 0.20 and s_conf >= 0.22:
+                                                new_idx = len(cand_boxes)
+                                                cand_boxes.append(s_box)
+                                                cand_confs.append(s_conf)
+                                                cand_clses.append(0.0)
+                                                cand_tids.append(None)
+                                                seg_polys_dict[new_idx] = s_poly
+                                except Exception as e:
+                                    pass
+
+                            # --- Branch C: Convert to numpy arrays for Smart Duplicate Suppression ---
+                            if cand_boxes:
+                                all_b = np.array(cand_boxes, dtype=np.float32)
+                                all_c = np.array(cand_confs, dtype=np.float32)
+                                all_cl = np.array(cand_clses, dtype=np.float32)
+                                all_tid = np.array([t if t is not None else 0 for t in cand_tids], dtype=int)
+
+                                if config.enable_anti_duplicate:
+                                    f_boxes, f_confs, f_clses, _, f_track_ids, _ = filter_duplicate_detections(
+                                        all_b, all_c, all_cl, None, all_tid, None,
+                                        iou_thresh=config.iou_filter_thresh,
+                                        ios_thresh=config.ios_filter_thresh,
+                                        center_thresh=config.center_ratio_thresh
+                                    )
+                                else:
+                                    f_boxes, f_confs, f_clses, f_track_ids = all_b, all_c, all_cl, all_tid
+                            else:
+                                f_boxes = np.empty((0, 4))
+                                f_confs = np.empty((0,))
+                                f_clses = np.empty((0,))
+                                f_track_ids = np.empty((0,))
+
+                            # --- Step 3: Multi-Frame Persistent Tracker Step ---
+                            if config.enable_tracking:
+                                active_tracks = self.persistent_tracker.step(f_boxes, f_confs, f_clses, f_track_ids)
+                            else:
+                                active_tracks = [CowTrack(i + 1, b, c, int(cl)) for i, (b, c, cl) in enumerate(zip(f_boxes, f_confs, f_clses))]
+                                for track in active_tracks:
+                                    track.set_environment(
+                                        config.ambient_temperature_c if config.heat_stress_enabled else None,
+                                        config.ambient_humidity_pct if config.heat_stress_enabled else None,
+                                    )
+                        else:
+                            # Fast Path Turbo: Reuse active tracks seamlessly
+                            active_tracks = [t for t in self.persistent_tracker.tracks.values() if t.missed_frames == 0]
+                            seg_polys_dict = {}
 
                     if active_tracks:
                         boxes = np.array([t.box for t in active_tracks], dtype=np.float32)
@@ -322,9 +349,13 @@ class InferencePipeline:
 
                             for trk in active_tracks:
                                 kpts_mapped.append(trk.kpts if trk.kpts is not None else np.zeros((16, 3), dtype=np.float32))
+                        elif single_pass_turbo and p_kpts_single is not None:
+                            # ⚡ Re-use p_kpts directly from single-pass forward pass (0ms additional GPU inference!)
+                            p_boxes = raw_boxes
+                            p_kpts = p_kpts_single
                         else:
-                            # Fast single pass on full frame (scales to 30+ cows in 35ms)
-                            pose_full_res = pose_m(frame, imgsz=config.imgsz, conf=max(0.10, config.conf - 0.10), device=config.device, half=use_half, verbose=False)[0]
+                            # Dual-model second pass on full frame
+                            pose_full_res = pose_m(frame, imgsz=config.imgsz, conf=max(0.10, config.conf - 0.10), device=config.device, verbose=False)[0]
                             
                             p_boxes = pose_full_res.boxes.xyxy.cpu().numpy() if pose_full_res.boxes is not None else np.empty((0, 4))
                             p_kpts = pose_full_res.keypoints.data.cpu().numpy() if (pose_full_res.keypoints is not None and len(pose_full_res.keypoints) > 0) else np.empty((0, 16, 3))
