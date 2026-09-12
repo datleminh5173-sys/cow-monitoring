@@ -244,9 +244,9 @@ function updateUI() {
         }
     }
 
-    // Sync FPS Selector
+    // Sync FPS Selector (DO NOT overwrite if user is actively interacting with dropdown)
     const fpsSel = document.getElementById('fpsSelect');
-    if (fpsSel && state.target_fps) {
+    if (fpsSel && state.target_fps && document.activeElement !== fpsSel) {
         fpsSel.value = String(state.target_fps);
     }
 
@@ -2324,10 +2324,27 @@ async function playerSetSpeed(speedVal) {
 }
 
 async function setTargetFps(fpsVal) {
-    const fps = parseInt(fpsVal) || 30;
+    const fps = parseInt(fpsVal) || 999;
     state.target_fps = fps;
     const fpsSel = document.getElementById('fpsSelect');
-    if (fpsSel) fpsSel.value = String(fps);
+    if (fpsSel) {
+        fpsSel.value = String(fps);
+        fpsSel.blur(); // Release focus to avoid browser lock
+    }
+
+    const fpsBadge = document.getElementById('fpsBadge');
+    if (fpsBadge) {
+        fpsBadge.style.transition = 'all 0.3s ease';
+        fpsBadge.style.transform = 'scale(1.2)';
+        fpsBadge.style.color = '#00f2fe';
+        setTimeout(() => {
+            if (fpsBadge) fpsBadge.style.transform = 'scale(1)';
+        }, 300);
+    }
+
+    const fpsLabel = fps >= 500 ? '♾️ CỰC ĐẠI (120-175+ FPS)' : `${fps} FPS`;
+    const notice = document.getElementById('statusNotice');
+    if (notice) notice.innerText = `🎯 Đã đổi tốc độ khung hình: ${fpsLabel}`;
 
     try {
         await fetch('/api/player_fps', {
@@ -2335,9 +2352,12 @@ async function setTargetFps(fpsVal) {
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({ fps: fps })
         });
-        const notice = document.getElementById('statusNotice');
-        const fpsLabel = fps >= 500 ? '♾️ CỰC ĐẠI (120-175+ FPS)' : `${fps} FPS`;
-        if (notice) notice.innerText = `🎯 Đã đổi tốc độ khung hình: ${fpsLabel}`;
+        await fetch('/api/settings', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ target_fps: fps })
+        });
+        setTimeout(fetchState, 300);
     } catch (err) {
         console.error('FPS error:', err);
     }
