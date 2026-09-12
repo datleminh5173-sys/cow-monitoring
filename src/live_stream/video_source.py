@@ -38,6 +38,8 @@ class VideoSource:
         self.current_frame_idx: int = 0
         self.loop: bool = True
         self.playback_speed: float = 1.0
+        self._frame_accum: float = 0.0
+        self._last_read_time: float = 0.0
         self._cached_videos: list[dict] = []
         self._last_video_scan_time: float = 0.0
 
@@ -123,8 +125,12 @@ class VideoSource:
         self.target_fps = max(1.0, float(fps))
 
     def set_playback_speed(self, speed: float) -> None:
-        """Sets playback speed multiplier (e.g. 0.25, 0.5, 1.0, 1.5, 2.0)."""
-        self.playback_speed = max(0.1, min(4.0, float(speed)))
+        """Sets playback speed multiplier (e.g. 0.25, 0.5, 0.75, 1.0, 1.25, 1.5, 2.0)."""
+        with self.lock:
+            self.playback_speed = max(0.1, min(4.0, float(speed)))
+            self._frame_accum = 0.0
+            self._last_read_time = time.perf_counter()
+            print(f"⏩ [VideoSource] Đã đổi tốc độ phát: {self.playback_speed}x")
 
     def set_loop(self, enabled: bool) -> None:
         """Toggles automatic loop rewind on EOF."""
@@ -199,7 +205,7 @@ class VideoSource:
                 return False
 
     def read_next_frame(self) -> tuple[bool, np.ndarray | None]:
-        """Reads and advances to the next sequential video frame with seamless loop & pause support."""
+        """Reads and advances video frames accurately synchronized to real-world playback speed (0.25x - 2.0x)."""
         with self.lock:
             if self.is_paused:
                 if self.latest_frame is not None:
@@ -212,12 +218,44 @@ class VideoSource:
                 if self.cap is None or not self.cap.isOpened():
                     return False, None
 
+            now = time.perf_counter()
+            if self._last_read_time <= 0.0:
+                dt = 1.0 / max(10.0, self.fps)
+            else:
+                dt = now - self._last_read_time
+            self._last_read_time = now
+
+            # Clamp dt to avoid huge jumps on temporary system lag (max 0.25s)
+            dt = min(0.25, max(0.0005, dt))
+
+            # Accumulate fractional video frames: dt * (fps * speed)
+            # e.g., 20 FPS video:
+            # At 1.0x speed: advances 20 video frames / real sec
+            # At 2.0x speed: advances 40 video frames / real sec (2x fast forward)
+            # At 0.5x speed: advances 10 video frames / real sec (slow motion)
+            self._frame_accum += dt * (self.fps * self.playback_speed)
+
+            if self._frame_accum < 1.0 and self.latest_frame is not None:
+                # Fractional step: output previous frame to keep stream ultra-smooth at 60-120 FPS
+                return True, self.latest_frame
+
+            # Step 1 or more video frames
+            frames_to_advance = int(self._frame_accum)
+            self._frame_accum -= frames_to_advance
+
+            # If fast-forwarding (> 1 frame elapsed in dt), skip intermediate frames efficiently with grab()
+            if frames_to_advance > 1:
+                for _ in range(frames_to_advance - 1):
+                    if not self.cap.grab():
+                        break
+
             ret, frame = self.cap.read()
             if not ret or frame is None or frame.size == 0:
                 if self.loop and self.current_video_path:
                     self.cap.set(cv2.CAP_PROP_POS_FRAMES, 0)
                     ret, frame = self.cap.read()
                     self.current_frame_idx = 0
+                    self._frame_accum = 0.0
                 else:
                     self.is_paused = True
                     return True, self.latest_frame
@@ -228,7 +266,7 @@ class VideoSource:
                 if pos > 0:
                     self.current_frame_idx = int(pos)
                 else:
-                    self.current_frame_idx = (self.current_frame_idx + 1) % max(1, self.frame_count)
+                    self.current_frame_idx = (self.current_frame_idx + frames_to_advance) % max(1, self.frame_count)
                 return True, frame
 
             return False, None

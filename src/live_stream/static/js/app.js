@@ -2309,15 +2309,23 @@ async function playerJump(deltaSeconds) {
 
 async function playerSetSpeed(speedVal) {
     const spd = parseFloat(speedVal) || 1.0;
+    const speedSel = document.getElementById('speedSelect');
+    if (speedSel) {
+        speedSel.value = String(spd);
+        speedSel.blur();
+    }
+    player.playback_speed = spd;
+
+    const notice = document.getElementById('statusNotice');
+    if (notice) notice.innerText = `⏩ ĐÃ ĐỔI TỐC ĐỘ PHÁT: ${spd}x (${spd < 1.0 ? 'Chậm' : (spd > 1.0 ? 'Nhanh' : 'Chuẩn')})`;
+
     try {
         await fetch('/api/player_speed', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({ speed: spd })
         });
-        player.playback_speed = spd;
-        const notice = document.getElementById('statusNotice');
-        if (notice) notice.innerText = `⚡ Tốc độ phát: ${spd}x`;
+        setTimeout(fetchPlayerState, 150);
     } catch (err) {
         console.error('Speed error:', err);
     }

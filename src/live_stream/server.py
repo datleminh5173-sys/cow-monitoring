@@ -175,8 +175,8 @@ def inference_worker_loop():
             # Encode frame directly and broadcast to stream generator
             _encode_and_update(annotated)
 
-            # Precise FPS pacing matching target playback speed smoothly
-            eff_fps = config.target_fps * video_source.playback_speed if config.target_fps < 500 else 999.0
+            # Precise stream framerate pacing matching target_fps
+            eff_fps = float(config.target_fps) if config.target_fps < 500 else 999.0
             if eff_fps < 500:
                 target_frame_time = 1.0 / max(5.0, eff_fps)
                 work_time = time.perf_counter() - t_frame_start
@@ -700,7 +700,8 @@ def player_step(payload: StepPayload):
 @app.post("/api/player_speed")
 def player_speed(payload: SpeedPayload):
     video_source.set_playback_speed(payload.speed)
-    return JSONResponse({"status": "success", "playback_speed": video_source.playback_speed})
+    config.playback_speed = video_source.playback_speed
+    return JSONResponse({"status": "success", "playback_speed": video_source.playback_speed, "state": video_source.get_player_state()})
 
 class FpsPayload(BaseModel):
     fps: int

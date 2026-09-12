@@ -403,7 +403,9 @@ class Visualizer:
         
         focus_id = getattr(config, "focused_cow_id", None)
         focus_tag = f" | 🎯 FOCUS COW #{focus_id}" if focus_id is not None else ""
-        top_banner = f"VIEW: {view_tag} | {mode_tag} | {m_name_clean} | FPS: {config.current_fps:.1f} | NMS: {filter_status}{focus_tag}"
+        spd_val = getattr(config, "playback_speed", 1.0)
+        spd_tag = f" | ⚡ SPEED: {spd_val:.2f}x" if spd_val != 1.0 else ""
+        top_banner = f"VIEW: {view_tag} | {mode_tag} | {m_name_clean} | FPS: {config.current_fps:.1f}{spd_tag} | NMS: {filter_status}{focus_tag}"
         b_len = len(top_banner) * 9 + 18
         
         # Center or right aligned banner

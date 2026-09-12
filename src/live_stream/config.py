@@ -158,6 +158,7 @@ class LiveConfig:
     loop: bool = True
     enable_tracking: bool = True
     target_fps: int = 999         # Target stream FPS (30, 60, 90, 120, 999=Max Uncapped)
+    playback_speed: float = 1.0   # Video playback speed multiplier (0.25x - 2.0x)
     
     # Metrics
     current_cow_count: int = 0
