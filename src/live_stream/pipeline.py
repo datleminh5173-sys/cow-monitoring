@@ -349,16 +349,17 @@ class InferencePipeline:
 
                             for trk in active_tracks:
                                 kpts_mapped.append(trk.kpts if trk.kpts is not None else np.zeros((16, 3), dtype=np.float32))
-                        elif single_pass_turbo and p_kpts_single is not None:
-                            # ⚡ Re-use p_kpts directly from single-pass forward pass (0ms additional GPU inference!)
-                            p_boxes = raw_boxes
-                            p_kpts = p_kpts_single
                         else:
-                            # Dual-model second pass on full frame
-                            pose_full_res = pose_m(frame, imgsz=config.imgsz, conf=max(0.10, config.conf - 0.10), device=config.device, verbose=False)[0]
-                            
-                            p_boxes = pose_full_res.boxes.xyxy.cpu().numpy() if pose_full_res.boxes is not None else np.empty((0, 4))
-                            p_kpts = pose_full_res.keypoints.data.cpu().numpy() if (pose_full_res.keypoints is not None and len(pose_full_res.keypoints) > 0) else np.empty((0, 16, 3))
+                            # Full frame pose (Single-Pass Turbo OR Dual-Model)
+                            if single_pass_turbo and p_kpts_single is not None:
+                                # ⚡ Re-use p_kpts directly from single-pass forward pass (0ms additional GPU inference!)
+                                p_boxes = raw_boxes
+                                p_kpts = p_kpts_single
+                            else:
+                                # Dual-model second pass on full frame
+                                pose_full_res = pose_m(frame, imgsz=config.imgsz, conf=max(0.10, config.conf - 0.10), device=config.device, verbose=False)[0]
+                                p_boxes = pose_full_res.boxes.xyxy.cpu().numpy() if pose_full_res.boxes is not None else np.empty((0, 4))
+                                p_kpts = pose_full_res.keypoints.data.cpu().numpy() if (pose_full_res.keypoints is not None and len(pose_full_res.keypoints) > 0) else np.empty((0, 16, 3))
 
                             # Match each active tracked cow to the closest pose skeleton
                             for trk in active_tracks:
