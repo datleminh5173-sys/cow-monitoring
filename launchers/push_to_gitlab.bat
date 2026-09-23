@@ -31,9 +31,11 @@ if %errorlevel% neq 0 (
 )
 
 echo.
-echo [*] Dang tien hanh commit va push ma nguon len GitLab...
+echo [*] Dang dong bo va day ma nguon len GitLab...
 git add .
 git commit -m "feat: Synchronize Cow Monitoring suite to GitLab" >nul 2>&1
+git fetch gitlab main >nul 2>&1
+git merge gitlab/main --allow-unrelated-histories -X ours -m "Merge GitLab remote" >nul 2>&1
 git push -u gitlab main
 
 if %errorlevel% equ 0 (
