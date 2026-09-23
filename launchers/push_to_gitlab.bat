@@ -34,9 +34,31 @@ echo.
 echo [*] Dang dong bo va day ma nguon len GitLab...
 git add .
 git commit -m "feat: Synchronize Cow Monitoring suite to GitLab" >nul 2>&1
-git fetch gitlab main >nul 2>&1
+
+:: Buoc 1: Dong bo ref moi nhat tu GitLab (tranh loi stale ref / cannot lock ref)
+echo [*] Dang cap nhat trang thai moi nhat tu GitLab...
+git fetch gitlab --prune
+if %errorlevel% neq 0 (
+    echo.
+    echo [X] Khong the ket noi toi GitLab. Kiem tra mang / quyen truy cap / Token.
+    pause
+    exit /b 1
+)
+
+:: Buoc 2: Merge thay doi tu remote neu co (bo qua neu da dong bo)
 git merge gitlab/main --allow-unrelated-histories -X ours -m "Merge GitLab remote" >nul 2>&1
+
+:: Buoc 3: Push len GitLab
 git push -u gitlab main
+
+:: Buoc 4: Neu push that bai do ref remote vua thay doi -> dong bo lai va thu push lan 2
+if %errorlevel% neq 0 (
+    echo.
+    echo [!] Push lan 1 chua thanh cong. Dang dong bo lai ref va thu lai...
+    git fetch gitlab --prune
+    git merge gitlab/main --allow-unrelated-histories -X ours -m "Merge GitLab remote" >nul 2>&1
+    git push -u gitlab main
+)
 
 if %errorlevel% equ 0 (
     echo.
@@ -45,7 +67,9 @@ if %errorlevel% equ 0 (
     echo =======================================================================
 ) else (
     echo.
-    echo [!] Push chua thanh cong. Vui long kiem tra lai quyen truy cap / Token tren GitLab.
+    echo [!] Push chua thanh cong.
+    echo     - Neu loi 403/Authentication: kiem tra lai quyen truy cap / Token tren GitLab.
+    echo     - Neu loi "cannot lock ref": chay lai script nay (remote vua bi thay doi).
 )
 
 pause
