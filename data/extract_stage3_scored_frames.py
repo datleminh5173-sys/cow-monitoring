@@ -55,8 +55,8 @@ COW16_KEYPOINTS = [
 # Skeleton connections for visual overlay
 COW16_SKELETON = [
     (0, 1), (1, 2), (2, 9),         # Spine: Head -> Neck -> Spine -> Coccyx
-    (1, 3), (3, 4), (4, 5),         # Right Front Leg: Neck -> Root -> Knee -> Hoof
-    (1, 6), (6, 7), (7, 8),         # Left Front Leg: Neck -> Root -> Knee -> Hoof
+    (2, 3), (3, 4), (4, 5),         # Right Front Leg: Spine -> Root -> Knee -> Hoof
+    (2, 6), (6, 7), (7, 8),         # Left Front Leg: Spine -> Root -> Knee -> Hoof
     (9, 10), (10, 11), (11, 12),    # Right Hind Leg: Coccyx -> Root -> Knee -> Hoof
     (9, 13), (13, 14), (14, 15),    # Left Hind Leg: Coccyx -> Root -> Knee -> Hoof
 ]

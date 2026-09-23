@@ -69,6 +69,24 @@ DATASETS = {
             "tu_the_phuc_tap_occluded": "TƯ THẾ PHỨC TẠP"
         }
     },
+    "healthycows": {
+        "name": "Healthy Cows (515 ảnh)",
+        "root": Path(r"C:\Users\ADMIN\Downloads\archive\healthycows"),
+        "splits": ["all"],
+        "display_names": {
+            "all": "TẤT CẢ (515 ảnh)"
+        }
+    },
+    "cow_v1i_yolo26": {
+        "name": "Cow YOLO26 v1i (130 ảnh)",
+        "root": Path(r"C:\Users\ADMIN\Downloads\cow.v1i.yolo26"),
+        "splits": ["train", "valid", "test"],
+        "display_names": {
+            "train": "TRAIN (91 ảnh)",
+            "valid": "VALID (26 ảnh)",
+            "test": "TEST (13 ảnh)"
+        }
+    },
     "stage1_v7": {
         "name": "Stage 1 v7",
         "root": WORKSPACE / "data/active/stage1_v7",
@@ -167,6 +185,76 @@ def get_dataset_config(dataset_key):
     if dataset_key in DATASETS:
         return DATASETS[dataset_key]
     return DATASETS["hard_poses_review"]
+
+
+def resolve_image_path(ds_root: Path, rel_path: str) -> Path:
+    """Find the full absolute Path of an image given dataset root and relative path."""
+    p_rel = Path(rel_path)
+    parts = p_rel.parts
+
+    # 1. Direct path
+    candidates = [
+        ds_root / rel_path,
+        ds_root / "images" / rel_path,
+    ]
+    # 2. If rel_path is "train/xyz.jpg" -> "train/images/xyz.jpg"
+    if len(parts) >= 2:
+        candidates.append(ds_root / parts[0] / "images" / Path(*parts[1:]))
+        candidates.append(ds_root / "images" / parts[0] / Path(*parts[1:]))
+    # 3. If rel_path is flat "xyz.jpg" -> check root or images/
+    elif len(parts) == 1:
+        candidates.append(ds_root / parts[0])
+        candidates.append(ds_root / "images" / parts[0])
+
+    for c in candidates:
+        if c.exists() and c.is_file():
+            return c
+
+    # Fallback to WORKSPACE / rel_path
+    if (WORKSPACE / rel_path).exists():
+        return WORKSPACE / rel_path
+
+    return candidates[0]
+
+
+def resolve_label_path(ds_root: Path, rel_path: str, for_write: bool = False) -> Path:
+    """Find or create the full Path of a label file corresponding to an image."""
+    img_path = Path(rel_path)
+    stem = img_path.stem
+    parts = img_path.parts
+
+    # If reading, check all existing candidates
+    if not for_write:
+        candidates = [
+            ds_root / "labels" / img_path.parent / f"{stem}.txt",
+            ds_root / img_path.parent / "labels" / f"{stem}.txt",
+            ds_root / img_path.parent / f"{stem}.txt",
+            ds_root / "labels" / f"{stem}.txt",
+            ds_root / f"{stem}.txt"
+        ]
+        if len(parts) >= 2:
+            candidates.append(ds_root / parts[0] / "labels" / f"{stem}.txt")
+
+        for c in candidates:
+            if c.exists() and c.is_file():
+                return c
+
+    # If writing or creating
+    if len(parts) >= 2 and (ds_root / parts[0] / "labels").exists():
+        target_dir = ds_root / parts[0] / "labels"
+    elif (ds_root / "labels").exists():
+        if img_path.parent != Path("."):
+            target_dir = ds_root / "labels" / img_path.parent
+        else:
+            target_dir = ds_root / "labels"
+    elif (ds_root / img_path.parent).exists() and img_path.parent != Path("."):
+        target_dir = ds_root / img_path.parent / "labels" if (ds_root / img_path.parent / "images").exists() else ds_root / img_path.parent
+    else:
+        target_dir = ds_root / "labels"
+
+    target_dir.mkdir(parents=True, exist_ok=True)
+    return target_dir / f"{stem}.txt"
+
 
 def box_iou(box1, box2):
     x1_a, y1_a = box1[0] - box1[2] / 2.0, box1[1] - box1[3] / 2.0
@@ -466,27 +554,40 @@ class AnnotationRequestHandler(BaseHTTPRequestHandler):
 
             images = []
             for s in splits_to_scan:
-                img_dir = ds_root / "images" / s
-                if not img_dir.exists():
-                    img_dir = ds_root / s
-                lbl_dir = ds_root / "labels" / s
-                if not lbl_dir.exists():
-                    lbl_dir = ds_root / s
-                if img_dir.exists():
+                img_dirs_to_try = [
+                    ds_root / "images" / s,
+                    ds_root / s / "images",
+                    ds_root / s,
+                ]
+                if s in ("all", "default"):
+                    img_dirs_to_try.extend([ds_root / "images", ds_root])
+
+                img_dir = None
+                for d in img_dirs_to_try:
+                    if d.exists() and d.is_dir():
+                        has_imgs = any(f.suffix.lower() in ('.jpg', '.jpeg', '.png', '.bmp', '.webp') for f in d.glob("*") if f.is_file())
+                        if has_imgs:
+                            img_dir = d
+                            break
+
+                if img_dir and img_dir.exists():
                     try:
                         with os.scandir(img_dir) as entries:
                             valid_files = [
                                 e for e in entries
-                                if e.is_file() and e.name.lower().endswith(('.jpg', '.jpeg', '.png'))
+                                if e.is_file() and e.name.lower().endswith(('.jpg', '.jpeg', '.png', '.bmp', '.webp'))
                             ]
                             for entry in sorted(valid_files, key=lambda e: e.name):
-                                stem = entry.name.rsplit('.', 1)[0]
-                                rel_path = f"{s}/{entry.name}"
-                                lbl_file = lbl_dir / f"{stem}.txt"
+                                if s not in ("all", "default") and (ds_root / s).exists():
+                                    rel_path = f"{s}/{entry.name}"
+                                else:
+                                    rel_path = entry.name
+
+                                lbl_file = resolve_label_path(ds_root, rel_path, for_write=False)
                                 annotation = get_annotation_status(lbl_file)
 
                                 disp_prefix = ds["display_names"].get(s, s.upper())
-                                display_name = f"[{disp_prefix}] {entry.name}" if split == 'all' else entry.name
+                                display_name = f"[{disp_prefix}] {entry.name}" if (split == 'all' and len(all_splits) > 1) else entry.name
                                 images.append({
                                     "name": display_name,
                                     "filename": entry.name,
@@ -516,11 +617,7 @@ class AnnotationRequestHandler(BaseHTTPRequestHandler):
             ds = get_dataset_config(dataset_key)
             rel_path = params.get('path', [''])[0]
             
-            full_img_path = ds["root"] / "images" / rel_path
-            if not full_img_path.exists():
-                full_img_path = ds["root"] / rel_path
-            if not full_img_path.exists():
-                full_img_path = WORKSPACE / rel_path
+            full_img_path = resolve_image_path(ds["root"], rel_path)
 
             if not full_img_path.exists():
                 self.send_error(404, "Image Not Found")
@@ -536,11 +633,8 @@ class AnnotationRequestHandler(BaseHTTPRequestHandler):
             dataset_key = params.get('dataset', ['hard_poses_review'])[0]
             ds = get_dataset_config(dataset_key)
             rel_path = params.get('path', [''])[0]
-            img_path = Path(rel_path)
             
-            lbl_file = ds["root"] / "labels" / img_path.parent / f"{img_path.stem}.txt"
-            if not lbl_file.exists():
-                lbl_file = ds["root"] / img_path.parent / f"{img_path.stem}.txt"
+            lbl_file = resolve_label_path(ds["root"], rel_path, for_write=False)
 
             instances = []
             annotation = get_annotation_status(lbl_file)
@@ -602,13 +696,7 @@ class AnnotationRequestHandler(BaseHTTPRequestHandler):
                 self.send_json({"success": False, "error": "Invalid path"}, 400)
                 return
 
-            img_path = Path(rel_path)
-            if (ds["root"] / "labels").exists():
-                lbl_dir = ds["root"] / "labels" / img_path.parent
-            else:
-                lbl_dir = ds["root"] / img_path.parent
-            lbl_dir.mkdir(parents=True, exist_ok=True)
-            lbl_file = lbl_dir / f"{img_path.stem}.txt"
+            lbl_file = resolve_label_path(ds["root"], rel_path, for_write=True)
 
             rows = []
             for inst in instances:
@@ -649,7 +737,7 @@ class AnnotationRequestHandler(BaseHTTPRequestHandler):
             dataset_key = data.get('dataset', 'hard_poses_review')
             ds = get_dataset_config(dataset_key)
             rel_path = data.get('path', '')
-            full_img_path = ds["root"] / "images" / rel_path
+            full_img_path = resolve_image_path(ds["root"], rel_path)
 
             if not full_img_path.exists():
                 self.send_json({"success": False, "error": "Image not found"}, 404)
@@ -718,61 +806,85 @@ def get_lan_ip():
     except Exception:
         return "127.0.0.1"
 
+def ensure_cloudflared():
+    # Check in workspace
+    cf_candidates = [
+        WORKSPACE / "cloudflared.exe",
+        WORKSPACE.parent / "cloudflared.exe",
+        Path(sys.executable).parent / "cloudflared.exe"
+    ]
+    for c in cf_candidates:
+        if c.exists():
+            return str(c)
+    
+    import shutil
+    which_cf = shutil.which("cloudflared")
+    if which_cf:
+        return which_cf
+    
+    # Auto-download if missing
+    target = WORKSPACE / "cloudflared.exe"
+    print("  ⬇️  Chưa có cloudflared.exe, đang tự động tải về từ Cloudflare...")
+    try:
+        import urllib.request
+        url = "https://github.com/cloudflare/cloudflared/releases/latest/download/cloudflared-windows-amd64.exe"
+        urllib.request.urlretrieve(url, str(target))
+        print("  ✅ Tải thành công cloudflared.exe!")
+        return str(target)
+    except Exception as e:
+        print(f"  ❌ Không thể tự tải cloudflared: {e}")
+        return None
+
 def start_tunnel(port):
-    # 1. Cloudflare Tunnel
-    exe_path = WORKSPACE / "cloudflared.exe"
-    if not exe_path.exists():
-        import shutil
-        which_cf = shutil.which("cloudflared")
-        if which_cf:
-            exe_path = which_cf
+    exe_path = ensure_cloudflared()
+    if not exe_path:
+        print("  ⚠️ Không tìm thấy cloudflared.exe. Bỏ qua tạo link Online khác mạng.")
+        return None
 
-    if exe_path and (Path(exe_path).exists() or isinstance(exe_path, str)):
-        cmd = [str(exe_path), "tunnel", "--url", f"http://127.0.0.1:{port}"]
-        try:
-            proc = subprocess.Popen(
-                cmd,
-                stdout=subprocess.PIPE,
-                stderr=subprocess.STDOUT,
-                text=True,
-                bufsize=1,
-                encoding="utf-8",
-                errors="ignore"
-            )
-            def monitor_output():
-                url_found = False
-                for line in proc.stdout:
-                    if not url_found:
-                        match = re.search(r"https://[a-zA-Z0-9-]+\.trycloudflare\.com", line)
-                        if match:
-                            url_found = True
-                            public_url = match.group(0)
-                            print("\n" + "=" * 68)
-                            print(" 🌐 LINK CHẤM TỪ XA ONLINE (Cloudflare Tunnel):")
-                            print(f"    👉 {public_url}")
-                            print("    (Lưu ý: Link này chỉ tồn tại khi cửa sổ này còn mở!)")
-                            print("=" * 68 + "\n")
-            t = threading.Thread(target=monitor_output, daemon=True)
-            t.start()
-            return proc
-        except Exception as e:
-            print(f"[Cloudflare Error] {e}")
-
-    return None
+    cmd = [str(exe_path), "tunnel", "--url", f"http://127.0.0.1:{port}"]
+    try:
+        proc = subprocess.Popen(
+            cmd,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.STDOUT,
+            text=True,
+            bufsize=1,
+            encoding="utf-8",
+            errors="ignore"
+        )
+        def monitor_output():
+            url_found = False
+            for line in proc.stdout:
+                if not url_found:
+                    match = re.search(r"https://[a-zA-Z0-9-]+\.trycloudflare\.com", line)
+                    if match:
+                        url_found = True
+                        public_url = match.group(0)
+                        print("\n" + "=" * 68, flush=True)
+                        print(" 🌐 LINK CHẤM TỪ XA ONLINE (Khác mạng Wi-Fi / 4G / Internet):", flush=True)
+                        print(f"    👉 {public_url}", flush=True)
+                        print("    (Lưu ý: Link này truy cập từ bất kỳ thiết bị nào qua Internet!)", flush=True)
+                        print("=" * 68 + "\n", flush=True)
+        t = threading.Thread(target=monitor_output, daemon=True)
+        t.start()
+        return proc
+    except Exception as e:
+        print(f"  [Cloudflare Error] {e}", flush=True)
+        return None
 
 def run_server(port=5001, enable_tunnel=True):
     server_address = ('', port)
     httpd = ThreadingHTTPServer(server_address, AnnotationRequestHandler)
     lan_ip = get_lan_ip()
-    print(f"===========================================================")
-    print(f"  COW 16-KEYPOINT WEB ANNOTATOR SERVER")
-    print(f"  👉 [1] May nay:  http://localhost:{port}")
-    print(f"  👉 [2] Cung Wi-Fi: http://{lan_ip}:{port}")
-    print(f"===========================================================")
+    print(f"===========================================================", flush=True)
+    print(f"  COW 16-KEYPOINT WEB ANNOTATOR SERVER", flush=True)
+    print(f"  👉 [1] May nay:  http://localhost:{port}", flush=True)
+    print(f"  👉 [2] Cung Wi-Fi: http://{lan_ip}:{port}", flush=True)
+    print(f"===========================================================", flush=True)
 
     tunnel_proc = None
     if enable_tunnel:
-        print("  ⏳ Dang ket noi Cloudflare de tao link Online tu xa...")
+        print("  ⏳ Dang ket noi Cloudflare de tao link Online tu xa...", flush=True)
         tunnel_proc = start_tunnel(port)
 
     try:

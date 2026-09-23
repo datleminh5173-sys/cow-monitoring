@@ -125,6 +125,9 @@ def main() -> None:
         hsv_h=args.hsv_h,
         hsv_s=args.hsv_s,
         hsv_v=args.hsv_v,
+        patience=15,
+        save=True,
+        plots=True,
         verbose=True,
     )
 
@@ -138,6 +141,13 @@ def main() -> None:
         import shutil
         shutil.copy2(best_weights, target_dest)
         print(f"-> 🎯 Đã đồng bộ trọng số chuẩn về: {target_dest}")
+
+    stage4_dest = Path("models/stage4/behavior_best.pt")
+    if best_weights.exists():
+        stage4_dest.parent.mkdir(parents=True, exist_ok=True)
+        import shutil
+        shutil.copy2(best_weights, stage4_dest)
+        print(f"-> 🎯 Đã đồng bộ vào ModelManager: {stage4_dest}")
 
     print("\n" + "=" * 71)
     print(" 🎉 HUẤN LUYỆN HOÀN TẤT THÀNH CÔNG!")

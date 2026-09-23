@@ -1,11 +1,10 @@
 """Classify lameness severity from gait kinematics and keypoint features.
 
-Supports the international 5-point Sprecher Locomotion Scoring system:
-- Score 1: Normal (Flat back standing & walking, symmetric gait)
-- Score 2: Mildly Lame (Flat back standing, slightly arched walking)
-- Score 3: Moderately Lame (Arched back standing & walking, short strides)
-- Score 4: Lame (Obvious arch, limping, reluctant to bear weight on limb)
-- Score 5: Severely Lame (Extreme pain, refusing to bear weight, severe distress)
+Supports the official 4-level Bovine Mobility Scoring System (Score 0 to 3):
+- Điểm 0 (Màu Xanh): Bình thường (Normal)
+- Điểm 1 (Màu Vàng): Khập khiễng nhẹ (Walks unevenly)
+- Điểm 2 (Màu Cam): Què rõ rệt (Lame)
+- Điểm 3 (Màu Đỏ): Què rất nặng (Very lame)
 
 IMPORTANT: All predictions carry a 'clinically_validated=False' flag to indicate
 they are computer-vision risk indicators and require on-farm veterinary verification.
@@ -24,7 +23,7 @@ import numpy as np
 @dataclass
 class LamenessPrediction:
     track_id: int
-    locomotion_score: int  # 1 to 5 (Sprecher Scale)
+    locomotion_score: int  # 0 to 3 (Official Mobility Standard)
     label: str  # 'normal', 'mild', 'moderate', 'severe', 'extreme'
     vietnamese_label: str
     score_normalized: float  # 0.0 (healthy) to 1.0 (most severe)
@@ -39,11 +38,10 @@ class LamenessClassifier:
     """Classifies locomotion score (1-5) and lameness risk."""
 
     LOCOMOTION_LABELS = {
-        1: ("normal", "🟢 Bình thường (Dáng đi chuẩn)", "Khỏe mạnh, di chuyển đều đặn"),
-        2: ("mild", "🟡 Nghi ngờ què nhẹ (Lưng hơi cong)", "Theo dõi dáng đi và bề mặt nền chuồng trong 24h"),
-        3: ("moderate", "🟠 Què vừa (Lưng cong, bước chân ngắn)", "Kiểm tra móng và khớp; bổ sung đệm lót"),
-        4: ("severe", "🔴 Què nặng (Đi cà nhắc rõ rệt)", "Cần bác sĩ thú y gọt móng/điều trị giảm đau ngay"),
-        5: ("extreme", "⛔ Rất nặng (Không thể tì chân/Nằm liệt)", "Can thiệp khẩn cấp; cách ly ô chuồng bệnh"),
+        0: ("normal", "🟢 Điểm 0: Bình thường (Normal)", "Không cần can thiệp, theo dõi định kỳ."),
+        1: ("mild", "🟡 Điểm 1: Khập khiễng nhẹ (Walks unevenly)", "Ghi lại số tai/số hiệu bò, theo dõi sát và kiểm tra móng."),
+        2: ("lame", "🟠 Điểm 2: Què rõ rệt (Lame)", "Bắt buộc tách đàn kiểm tra và điều trị trong vòng 24 giờ."),
+        3: ("very_lame", "🔴 Điểm 3: Què rất nặng (Very lame)", "Can thiệp khẩn cấp ngay lập tức (gọi bác sĩ thú y), giữ bò ở gần chuồng/khu vắt sữa, không bắt đi xa."),
     }
 
     def __init__(self, model_path: Optional[str | Path] = None) -> None:
@@ -64,41 +62,35 @@ class LamenessClassifier:
         velocity: float = 1.5,
         track_id: int = 0,
     ) -> LamenessPrediction:
-        """Evaluates lameness locomotion score (1-5) from kinematic gait parameters."""
-        score = 1
-        conf = 0.85
+        """Evaluates 4-level bovine mobility score (0-3) from kinematic gait parameters."""
+        score = 0
+        conf = 0.88
 
         if posture == "walking":
-            if back_arch_angle < 145.0 or (step_asymmetry > 0.48 and arch_height > 15.0):
-                score = 5 if back_arch_angle < 138.0 else 4
-                conf = 0.90
-            elif back_arch_angle < 155.0 or step_asymmetry > 0.38 or arch_height > 10.0:
+            if back_arch_angle < 130.0 or step_asymmetry >= 0.38:
                 score = 3
-                conf = 0.85
-            elif back_arch_angle < 165.0 or step_asymmetry > 0.25:
+                conf = 0.90
+            elif back_arch_angle < 136.0 or step_asymmetry >= 0.26:
                 score = 2
-                conf = 0.80
-            else:
+                conf = 0.85
+            elif back_arch_angle < 140.0 or step_asymmetry >= 0.18:
                 score = 1
-                conf = 0.92
+                conf = 0.82
+            else:
+                score = 0
+                conf = 0.94
 
         elif posture == "standing":
-            if back_arch_angle < 142.0 and arch_height > 16.0:
-                score = 4
-                conf = 0.80
-            elif back_arch_angle < 152.0 and arch_height > 10.0:
-                score = 3
-                conf = 0.75
-            else:
-                score = 1
-                conf = 0.88
+            # Bò đứng im: Tiêu chuẩn thú y chỉ chấm điểm di chuyển khi bò đang bước đi. Khi đứng yên luôn là Score 0 (Bình thường).
+            score = 0
+            conf = 0.95
 
         elif posture == "lying":
-            score = 1
-            conf = 0.60
+            score = 0
+            conf = 0.70
 
-        label, vi_label, rec = self.LOCOMOTION_LABELS[score]
-        norm_score = (score - 1) / 4.0
+        label, vi_label, rec = self.LOCOMOTION_LABELS.get(score, self.LOCOMOTION_LABELS[0])
+        norm_score = score / 3.0
 
         return LamenessPrediction(
             track_id=track_id,

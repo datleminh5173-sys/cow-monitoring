@@ -24,10 +24,13 @@ class Visualizer:
 
     def __init__(self, smoother: TrackSmoother | None = None):
         self.smoother = smoother or TrackSmoother(alpha=0.40)
-        self.all_tracked_ids: set[int] = set()
+        self.confirmed_herd_size: int = 0
+        self._count_history: list[int] = []
+        self._confirm_window_size: int = 12
 
     def reset_counter(self) -> None:
-        self.all_tracked_ids.clear()
+        self.confirmed_herd_size = 0
+        self._count_history.clear()
     def _render_ai_elements(
         self,
         canvas: np.ndarray,
@@ -61,15 +64,22 @@ class Visualizer:
                 h_sum = health_summaries[idx]
 
             if is_health_mode and h_sum is not None:
+                loco_score = h_sum.get("locomotion_score", 0)
                 h_status = h_sum.get("health_status", "HEALTHY")
-                if "ALERT" in h_status:
-                    # 🚨 BÒ BỆNH / QUÈ NẶNG: MÀU ĐỎ (NEON RED)
+                if loco_score == 3 or h_status == "ALERT_LAMENESS_SEVERE":
+                    # 🔴 Điểm 3: Què rất nặng (Màu Đỏ)
                     return (40, 40, 255), (60, 60, 255), h_sum
-                elif "WARN" in h_status:
-                    # ⚠️ BÒ NGUY CƠ / LƯNG CONG NHẸ: MÀU VÀNG (VIBRANT GOLD/YELLOW)
+                elif loco_score == 2:
+                    # 🟠 Điểm 2: Què rõ rệt (Màu Cam)
+                    return (0, 140, 255), (0, 165, 255), h_sum
+                elif loco_score == 1 or "WARN" in h_status:
+                    # 🟡 Điểm 1: Khập khiễng nhẹ (Màu Vàng)
                     return (0, 215, 255), (0, 230, 255), h_sum
+                elif "ALERT" in h_status:
+                    # 🚨 Cảnh báo khác (nằm lâu/sốc nhiệt)
+                    return (40, 40, 255), (60, 60, 255), h_sum
                 else:
-                    # 🟢 BÒ KHỎE MẠNH: MÀU XANH LÁ (NEON GREEN)
+                    # 🟢 Điểm 0: Bình thường (Màu Xanh)
                     return (50, 255, 120), (80, 255, 140), h_sum
 
             # Default tracking identity color
@@ -203,18 +213,37 @@ class Visualizer:
                     cv2.rectangle(canvas, (x1, fb_y - 16), (x1 + 220, fb_y + 4), (0, 242, 254), 1)
                     cv2.putText(canvas, focus_banner, (x1 + 6, fb_y - 3), cv2.FONT_HERSHEY_SIMPLEX, 0.44, (0, 242, 254), 1, cv2.LINE_AA)
 
-                # ID Tag with OBB Angle Readout
+                # ID Tag with OBB Angle Readout & Ear Tag ID
                 tag_y1 = max(0, y1 - 22) if focus_id != t_id else max(0, y1 - 4)
                 tag_y2 = tag_y1 + 20
                 if config.layer_id:
+                    cow_tag = h_sum.get("eartag") if (h_sum and isinstance(h_sum, dict)) else None
+                    is_tag_locked = bool(h_sum.get("is_eartag_locked", False)) if (h_sum and isinstance(h_sum, dict)) else False
                     obb_str = f" [{abs(obb_angle_deg):.0f}°]" if is_obb_mode and abs(obb_angle_deg) > 0.5 else ""
-                    tag_text = f"Cow #{t_id} ({b_conf:.2f}){obb_str}" if config.enable_tracking else f"Cow ({b_conf:.2f}){obb_str}"
-                    (tw, th), _ = cv2.getTextSize(tag_text, cv2.FONT_HERSHEY_SIMPLEX, 0.42, 1)
-                    tag_x2 = min(w - 1, x1 + tw + 10)
 
-                    cv2.rectangle(canvas, (x1, tag_y1), (tag_x2, tag_y2), (15, 20, 30), -1)
-                    cv2.rectangle(canvas, (x1, tag_y1), (tag_x2, tag_y2), cow_color, 1)
-                    cv2.putText(canvas, tag_text, (x1 + 5, tag_y1 + 14), cv2.FONT_HERSHEY_SIMPLEX, 0.40, (255, 255, 255), 1, cv2.LINE_AA)
+                    if cow_tag and is_tag_locked:
+                        tag_text = f"Bò #{cow_tag} [🏷️ LOCKED] ({b_conf:.2f}){obb_str}"
+                        tag_border_color = (0, 230, 255)  # Gold border
+                        tag_bg_color = (15, 25, 40)
+                    elif cow_tag:
+                        tag_text = f"Cow #{t_id} [TAG #{cow_tag}] ({b_conf:.2f}){obb_str}" if config.enable_tracking else f"Cow [TAG #{cow_tag}] ({b_conf:.2f}){obb_str}"
+                        tag_border_color = cow_color
+                        tag_bg_color = (15, 20, 30)
+                    else:
+                        tag_text = f"Cow #{t_id} ({b_conf:.2f}){obb_str}" if config.enable_tracking else f"Cow ({b_conf:.2f}){obb_str}"
+                        tag_border_color = cow_color
+                        tag_bg_color = (15, 20, 30)
+
+                    (tw, th), _ = cv2.getTextSize(tag_text, cv2.FONT_HERSHEY_SIMPLEX, 0.42, 1)
+                    tag_x2 = min(w - 1, x1 + tw + 12)
+
+                    cv2.rectangle(canvas, (x1, tag_y1), (tag_x2, tag_y2), tag_bg_color, -1)
+                    cv2.rectangle(canvas, (x1, tag_y1), (tag_x2, tag_y2), tag_border_color, 1)
+                    if cow_tag and is_tag_locked:
+                        cv2.circle(canvas, (x1 + 6, tag_y1 + 10), 3, (50, 255, 120), -1, cv2.LINE_AA)
+                        cv2.putText(canvas, tag_text, (x1 + 12, tag_y1 + 14), cv2.FONT_HERSHEY_SIMPLEX, 0.40, (255, 255, 255), 1, cv2.LINE_AA)
+                    else:
+                        cv2.putText(canvas, tag_text, (x1 + 5, tag_y1 + 14), cv2.FONT_HERSHEY_SIMPLEX, 0.40, (255, 255, 255), 1, cv2.LINE_AA)
 
                 # Realtime Health & Disease Diagnostic HUD Badge
                 if is_health_mode and h_sum is not None:
@@ -223,31 +252,71 @@ class Visualizer:
                     h_behavior = h_sum.get("behavior", "Standing").split("(")[0].strip()
                     back_angle = h_sum.get("back_arch_angle", 170.0)
 
-                    if h_status == "ALERT_LAMENESS_SEVERE":
-                        badge_bg = (20, 20, 180)  # Red
-                        badge_txt = f"🚨 QUE NANG ({back_angle:.0f}') | {h_behavior} | {h_score:.0f}pts"
+                    loco_score = h_sum.get("locomotion_score", 0)
+                    limp_leg = h_sum.get("limping_leg", "none")
+                    limp_str = f" [{limp_leg}]" if limp_leg != "none" else ""
+                    stance_asym = h_sum.get("stance_asymmetry", 0.0)
+                    is_jerky = h_sum.get("is_jerky_gait", False)
+                    jerk_str = " | Ca giat" if is_jerky else ""
+                    asym_str = f" (Lech {stance_asym*100:.0f}%){jerk_str}" if (stance_asym > 0.18 or is_jerky) else ""
+
+                    if loco_score == 3 or h_status == "ALERT_LAMENESS_SEVERE":
+                        badge_bg = (20, 20, 180)  # Red BGR
+                        badge_txt = f"🔴 DIEM 3: QUE RAT NANG{limp_str}{asym_str} | {h_score:.0f}pts"
                         badge_border = (50, 50, 255)
-                    elif h_status == "WARN_LAMENESS_MILD":
-                        badge_bg = (10, 100, 180)  # Orange/Gold
-                        badge_txt = f"⚠️ LUNG CONG ({back_angle:.0f}') | {h_behavior} | {h_score:.0f}pts"
+                    elif loco_score == 2:
+                        badge_bg = (10, 80, 180)  # Orange BGR
+                        badge_txt = f"🟠 DIEM 2: QUE RO RET{limp_str}{asym_str} | {h_score:.0f}pts"
+                        badge_border = (0, 140, 255)
+                    elif loco_score == 1 or h_status == "WARN_LAMENESS_MILD":
+                        badge_bg = (10, 110, 140)  # Dark Gold BGR
+                        badge_txt = f"🟡 DIEM 1: KHAP KHIENG NHE ({back_angle:.0f} deg) | {h_score:.0f}pts"
                         badge_border = (0, 215, 255)
                     elif h_status == "ALERT_LETHARGY_LYING":
                         badge_bg = (120, 40, 20)  # Dark Amber
                         badge_txt = f"🚨 NAM BAT THUONG | {h_score:.0f}pts"
                         badge_border = (0, 165, 255)
                     else:
-                        badge_bg = (12, 50, 25)  # Dark Green
-                        badge_txt = f"KHOE MANH | {h_behavior} | {h_score:.0f}pts"
-                        badge_border = (50, 255, 120)
+                        is_decisive = h_sum.get("is_decisive_walk", False)
+                        if is_decisive:
+                            badge_bg = (12, 65, 25)  # Vibrant Forest Green
+                            badge_txt = f"🟢 DIEM 0: DI DUT KHOAT | {back_angle:.0f} deg | {h_score:.0f}pts"
+                            badge_border = (50, 255, 120)
+                        else:
+                            badge_bg = (12, 50, 25)  # Dark Green
+                            badge_txt = f"🟢 DIEM 0: BINH THUONG | {h_behavior} | {h_score:.0f}pts"
+                            badge_border = (50, 255, 120)
 
                     (htw, hth), _ = cv2.getTextSize(badge_txt, cv2.FONT_HERSHEY_SIMPLEX, 0.38, 1)
-                    badge_y1 = min(h - 22, y2 + 4)
+                    badge_y1 = min(h - 42, y2 + 4)
                     badge_y2 = badge_y1 + 18
                     badge_x2 = min(w - 1, x1 + htw + 12)
 
                     cv2.rectangle(canvas, (x1, badge_y1), (badge_x2, badge_y2), badge_bg, -1)
                     cv2.rectangle(canvas, (x1, badge_y1), (badge_x2, badge_y2), badge_border, 1)
                     cv2.putText(canvas, badge_txt, (x1 + 6, badge_y1 + 13), cv2.FONT_HERSHEY_SIMPLEX, 0.38, (255, 255, 255), 1, cv2.LINE_AA)
+
+                    # Sub-badge: Mastitis & Milk Yield HUD (If layer_mastitis is enabled)
+                    if getattr(config, "layer_mastitis", True):
+                        milk_val = float(h_sum.get("est_milk_yield_liters", 28.5))
+                        mastitis_st = h_sum.get("mastitis_status", "healthy")
+                        if mastitis_st == "mastitis":
+                            m_bg = (20, 20, 160)
+                            m_border = (50, 50, 255)
+                            m_txt = f"WARN VIEM VU | Sua: {milk_val:.1f}L/d (-40%)"
+                        else:
+                            m_bg = (30, 50, 20)
+                            m_border = (80, 220, 100)
+                            m_txt = f"MILK: {milk_val:.1f}L/d | Vu: Khoe manh"
+
+                        (mtw, mth), _ = cv2.getTextSize(m_txt, cv2.FONT_HERSHEY_SIMPLEX, 0.35, 1)
+                        m_y1 = badge_y2 + 2
+                        m_y2 = m_y1 + 16
+                        m_x2 = min(w - 1, x1 + mtw + 10)
+                        if m_y2 < h:
+                            cv2.rectangle(canvas, (x1, m_y1), (m_x2, m_y2), m_bg, -1)
+                            cv2.rectangle(canvas, (x1, m_y1), (m_x2, m_y2), m_border, 1)
+                            cv2.putText(canvas, m_txt, (x1 + 5, m_y1 + 12), cv2.FONT_HERSHEY_SIMPLEX, 0.35, (255, 255, 255), 1, cv2.LINE_AA)
 
         # 5. LAYER 5 (NEW): COW EAR TAG DETECTION BOXES & HUD BADGES
         if getattr(config, "layer_eartag", True) and eartags:
@@ -271,21 +340,52 @@ class Visualizer:
 
                 # Vibrant Gold / Amber Tag Box (BGR: 0, 215, 255)
                 tag_color = (0, 230, 255)
-                tag_bg = (10, 25, 40)
+                tag_bg = (10, 20, 35)
 
-                # Crisp bounding box
+                # 🏷️ Check if ear tag ID was successfully recognized by OCR
+                tag_text = str(tag_info.get("tag_text", "")).strip() if isinstance(tag_info, dict) else ""
+                ocr_conf = float(tag_info.get("ocr_conf", 0.0)) if isinstance(tag_info, dict) else 0.0
+                is_locked = bool(tag_info.get("is_locked", False)) if isinstance(tag_info, dict) else False
+
+                if is_locked and tag_text:
+                    tag_color = (0, 242, 254)  # Cyan/Gold for locked verified ear tags
+                    tag_bg = (10, 30, 25)
+                elif tag_text:
+                    tag_color = (0, 230, 255)
+                    tag_bg = (10, 20, 35)
+                else:
+                    tag_color = (0, 180, 240)
+                    tag_bg = (15, 20, 30)
+
+                # High-contrast border with outer dark outline
+                cv2.rectangle(canvas, (tx1 - 1, ty1 - 1), (tx2 + 1, ty2 + 1), (0, 0, 0), 1, cv2.LINE_AA)
                 cv2.rectangle(canvas, (tx1, ty1), (tx2, ty2), tag_color, 2, cv2.LINE_AA)
 
-                # Tag badge
-                tag_label = f"TAG {t_conf:.0%}" if t_conf > 0 else "TAG"
-                (ttw, tth), _ = cv2.getTextSize(tag_label, cv2.FONT_HERSHEY_SIMPLEX, 0.36, 1)
-                tb_y1 = max(0, ty1 - 15)
-                tb_y2 = tb_y1 + 14
-                tb_x2 = min(w - 1, tx1 + ttw + 8)
+                # Tag badge label: Show actual recognized number
+                if tag_text:
+                    conf_str = f" {ocr_conf:.0%}" if ocr_conf > 0 else ""
+                    lock_str = " 🔒" if is_locked else ""
+                    tag_label = f"TAG #{tag_text}{conf_str}{lock_str}"
+                    font_scale = 0.38
+                else:
+                    tag_label = f"TAG {t_conf:.0%}" if t_conf > 0 else "TAG"
+                    font_scale = 0.34
+
+                (ttw, tth), _ = cv2.getTextSize(tag_label, cv2.FONT_HERSHEY_SIMPLEX, font_scale, 1)
+                tb_y1 = max(0, ty1 - 18)
+                tb_y2 = tb_y1 + 16
+                tb_x2 = min(w - 1, tx1 + ttw + (16 if tag_text else 10))
 
                 cv2.rectangle(canvas, (tx1, tb_y1), (tb_x2, tb_y2), tag_bg, -1)
                 cv2.rectangle(canvas, (tx1, tb_y1), (tb_x2, tb_y2), tag_color, 1)
-                cv2.putText(canvas, tag_label, (tx1 + 4, tb_y1 + 10), cv2.FONT_HERSHEY_SIMPLEX, 0.34, (255, 255, 255), 1, cv2.LINE_AA)
+
+                # If OCR read succeeded, render glowing status indicator + text
+                if tag_text:
+                    dot_color = (50, 255, 120) if is_locked else (0, 230, 255)
+                    cv2.circle(canvas, (tx1 + 6, tb_y1 + 8), 3, dot_color, -1, cv2.LINE_AA)
+                    cv2.putText(canvas, tag_label, (tx1 + 13, tb_y1 + 12), cv2.FONT_HERSHEY_SIMPLEX, font_scale, (255, 255, 255), 1, cv2.LINE_AA)
+                else:
+                    cv2.putText(canvas, tag_label, (tx1 + 5, tb_y1 + 12), cv2.FONT_HERSHEY_SIMPLEX, font_scale, (240, 240, 240), 1, cv2.LINE_AA)
 
         return canvas
 
@@ -307,11 +407,24 @@ class Visualizer:
         current_count = len(boxes)
         config.current_cow_count = current_count
 
-        if track_ids is not None:
-            for tid in track_ids:
-                if tid > 0:
-                    self.all_tracked_ids.add(int(tid))
-        config.total_unique_cows = len(self.all_tracked_ids)
+        # Stable Herd Size Estimation:
+        # Instead of accumulating track IDs indefinitely (which causes false counts up to 100+),
+        # estimate confirmed herd size based on maximum sustained concurrent cow detections.
+        if current_count > 0:
+            self._count_history.append(current_count)
+            if len(self._count_history) > 30:
+                self._count_history.pop(0)
+
+            for cand in range(current_count, self.confirmed_herd_size, -1):
+                sustained = sum(1 for c in self._count_history if c >= cand)
+                req_frames = min(len(self._count_history), self._confirm_window_size)
+                if sustained >= req_frames:
+                    self.confirmed_herd_size = max(self.confirmed_herd_size, cand)
+                    break
+            if self.confirmed_herd_size == 0:
+                self.confirmed_herd_size = current_count
+
+        config.total_unique_cows = max(current_count, self.confirmed_herd_size)
 
         view_mode = getattr(config, "view_mode", "overlay")
 
@@ -425,7 +538,7 @@ class Visualizer:
 
         cv2.putText(canvas, "COW MONITORING AI", (c_card_x1 + 10, c_card_y1 + 20), cv2.FONT_HERSHEY_SIMPLEX, 0.44, (0, 242, 254), 1, cv2.LINE_AA)
         cv2.putText(canvas, f"In Frame: {current_count} cows", (c_card_x1 + 10, c_card_y1 + 43), cv2.FONT_HERSHEY_SIMPLEX, 0.54, (50, 255, 120), 2, cv2.LINE_AA)
-        cv2.putText(canvas, f"Total Counted: {max(current_count, config.total_unique_cows)}", (c_card_x1 + 10, c_card_y1 + 62), cv2.FONT_HERSHEY_SIMPLEX, 0.44, (255, 220, 0), 1, cv2.LINE_AA)
+        cv2.putText(canvas, f"Herd Size: {config.total_unique_cows} cows", (c_card_x1 + 10, c_card_y1 + 62), cv2.FONT_HERSHEY_SIMPLEX, 0.44, (0, 242, 254), 1, cv2.LINE_AA)
 
         if health_summaries:
             healthy_c = sum(1 for h in health_summaries if h.get("health_status") == "HEALTHY")

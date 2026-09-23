@@ -1,0 +1,9 @@
+# Master Cow Detection Dataset v6.3.3 (v6.3.2 + Cow-Zeroshot)
+path: D:/cow-monitoring/data/active/detect_v6_3_3_yolo26m
+train: images/train
+val: images/val
+test: images/test
+
+# Classes
+names:
+  0: cow

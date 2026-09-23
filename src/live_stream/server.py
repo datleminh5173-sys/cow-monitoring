@@ -15,6 +15,12 @@ warnings.filterwarnings("ignore")
 import argparse
 from pathlib import Path
 import shutil
+
+# Ensure workspace root is in sys.path when executed directly as a script
+_WORKSPACE_ROOT = Path(__file__).resolve().parent.parent.parent
+if str(_WORKSPACE_ROOT) not in sys.path:
+    sys.path.insert(0, str(_WORKSPACE_ROOT))
+
 import threading
 import time
 import os
@@ -125,6 +131,22 @@ app = FastAPI(title="Cow Monitoring Live Stream Server", version="2.0.0")
 static_dir = Path(__file__).resolve().parent / "static"
 app.mount("/static", StaticFiles(directory=str(static_dir)), name="static")
 
+def process_single_frame_now():
+    """Immediately processes and updates the latest frame into the live MJPEG stream with 0ms latency."""
+    ret, frame = video_source.get_current_raw_frame()
+    if ret and frame is not None and frame.size > 0:
+        if getattr(video_source, "discontinuity_flag", False):
+            video_source.discontinuity_flag = False
+            pipeline.reset()
+        if pipeline.is_ready():
+            try:
+                annotated = pipeline.process_frame(frame, config)
+            except Exception:
+                annotated = frame
+        else:
+            annotated = frame
+        _encode_and_update(annotated)
+
 # 3. Background Inference Worker Loop
 def inference_worker_loop():
     """Continuous high-throughput thread reading from VideoSource and running InferencePipeline with smooth pacing."""
@@ -139,7 +161,10 @@ def inference_worker_loop():
             t_frame_start = time.perf_counter()
 
             if video_source.is_paused:
-                time.sleep(0.03)
+                if getattr(video_source, "needs_frame_process", False):
+                    video_source.needs_frame_process = False
+                    process_single_frame_now()
+                time.sleep(0.02)
                 continue
 
             ret, frame = video_source.read_next_frame()
@@ -156,6 +181,10 @@ def inference_worker_loop():
                 print(f"⚡ [Live Stream] {status_ready} | {config.current_fps:.1f} FPS (Xử lý {fps_counter} frames/giây) | Tổng: {total_frames_processed} frames", flush=True)
                 fps_counter = 0
                 t_start = time.time()
+
+            if getattr(video_source, "discontinuity_flag", False):
+                video_source.discontinuity_flag = False
+                pipeline.reset()
 
             # If AI models are ready, run full inference. If still loading, stream pristine raw video instantly!
             if pipeline.is_ready():
@@ -234,6 +263,7 @@ class SettingsPayload(BaseModel):
     layer_depth: bool | None = None
     layer_eartag: bool | None = None
     eartag_conf: float | None = None
+    layer_mastitis: bool | None = None
     crop_zoom_pose: bool | None = None
     crop_imgsz: int | None = None
     turbo_mode: bool | None = None
@@ -318,6 +348,8 @@ def get_state():
         "depth_model_path": config.depth_model_path or model_manager.active_depth_path,
         "eartag_model_name": config.eartag_model_name or model_manager.active_eartag_name,
         "eartag_model_path": config.eartag_model_path or model_manager.active_eartag_path,
+        "ocr_model_name": getattr(config, "ocr_model_name", "🏷️ CRNN Ear Tag OCR v1") or model_manager.active_ocr_name,
+        "ocr_model_path": getattr(config, "ocr_model_path", "") or model_manager.active_ocr_path,
         "conf": config.conf,
         "conf_kpt": config.conf_kpt,
         "iou_filter_thresh": config.iou_filter_thresh,
@@ -383,8 +415,28 @@ def export_openvino(payload: dict = None):
 @app.post("/api/settings")
 @app.post("/api/config")
 def update_settings(payload: SettingsPayload):
-    if payload.mode is not None: config.mode = payload.mode
-    if payload.view_mode is not None: config.view_mode = payload.view_mode
+    if payload.mode is not None and payload.mode != config.mode:
+        old_mode = config.mode
+        config.mode = payload.mode
+        print(f"\n🔄 [Server] Chuyển chế độ hoạt động: [{old_mode.upper()}] ➔ [{config.mode.upper()}]", flush=True)
+
+        if config.mode == "all_in_one":
+            config.model_name = "🌟 YOLO26 Hybrid Engine (4-in-1 Detect + Pose + EarTag)"
+        elif config.mode == "pose":
+            config.model_name = f"🦴 {model_manager.active_pose_name or 'YOLO26 Pose'}"
+        elif config.mode == "detect":
+            config.model_name = f"🎯 {model_manager.active_detect_name or 'YOLO26 Detect'}"
+        elif config.mode == "seg":
+            config.model_name = f"🔮 {model_manager.active_seg_name or 'YOLO26 Seg'}"
+        elif config.mode == "depth":
+            config.model_name = f"🌊 {model_manager.active_depth_name or 'YOLO26 Depth'}"
+
+        pipeline.reset()
+        print(f"✅ [Server] Chế độ [{config.mode.upper()}] ({config.model_name}) đã kích hoạt sẵn sàng!", flush=True)
+
+    if payload.view_mode is not None and payload.view_mode != config.view_mode:
+        config.view_mode = payload.view_mode
+        print(f"📺 [Server] Chuyển chế độ hiển thị: {config.view_mode.upper()}", flush=True)
     if payload.conf is not None: config.conf = max(0.01, min(1.0, payload.conf))
     if payload.conf_kpt is not None: config.conf_kpt = max(0.01, min(1.0, payload.conf_kpt))
     if payload.iou_filter_thresh is not None: config.iou_filter_thresh = max(0.05, min(1.0, payload.iou_filter_thresh))
@@ -398,14 +450,18 @@ def update_settings(payload: SettingsPayload):
     if payload.layer_depth is not None: config.layer_depth = payload.layer_depth
     if payload.layer_eartag is not None: config.layer_eartag = payload.layer_eartag
     if payload.eartag_conf is not None: config.eartag_conf = max(0.01, min(1.0, payload.eartag_conf))
+    if payload.layer_mastitis is not None: config.layer_mastitis = payload.layer_mastitis
     if payload.crop_zoom_pose is not None: config.crop_zoom_pose = payload.crop_zoom_pose
     if payload.crop_imgsz is not None: config.crop_imgsz = payload.crop_imgsz
     if payload.turbo_mode is not None: config.turbo_mode = payload.turbo_mode
     if payload.engine_type is not None:
+        print(f"⚙️ [Server] Đang nạp engine: {payload.engine_type.upper()}...", flush=True)
         eng_res = model_manager.set_engine(payload.engine_type)
         config.engine_type = model_manager._active_engine
         if eng_res.get("status") == "error":
+            print(f"❌ [Server] Lỗi nạp engine: {eng_res.get('message')}", flush=True)
             return JSONResponse({"status": "error", "message": eng_res.get("message"), "engine_type": config.engine_type}, status_code=400)
+        print(f"✅ [Server] Đã kích hoạt engine: {config.engine_type.upper()}", flush=True)
     if payload.enable_tta is not None: config.enable_tta = payload.enable_tta
     if payload.clear_focus:
         config.focused_cow_id = None
@@ -449,6 +505,10 @@ def select_model(payload: SelectModelPayload):
             model = model_manager.load_eartag_model(payload.path)
             config.eartag_model_name = model_manager.active_eartag_name
             config.eartag_model_path = model_manager.active_eartag_path
+        elif m_type == "ocr" or "ocr" in payload.path.lower():
+            model = model_manager.load_ocr_model(payload.path)
+            config.ocr_model_name = model_manager.active_ocr_name
+            config.ocr_model_path = model_manager.active_ocr_path
         else:
             model = model_manager.load_custom_model(payload.path, mode=payload.mode, model_type=payload.model_type)
 
@@ -485,6 +545,7 @@ def select_video(payload: SelectVideoPayload):
     success = video_source.set_video_path(payload.path)
     if success:
         visualizer.reset_counter()
+        config.total_unique_cows = 0
         pipeline.reset()
         export_state = {
             "active": False,
@@ -569,6 +630,7 @@ async def upload_video(file: UploadFile = File(...)):
 @app.post("/api/reset_counter")
 def reset_counter():
     visualizer.reset_counter()
+    config.total_unique_cows = 0
     pipeline.reset()
     return JSONResponse({"status": "success"})
 
@@ -654,6 +716,9 @@ class SeekPayload(BaseModel):
 class StepPayload(BaseModel):
     delta: int = 1
 
+class JumpPayload(BaseModel):
+    delta: float = 5.0
+
 class SpeedPayload(BaseModel):
     speed: float = 1.0
 
@@ -667,21 +732,25 @@ def get_player_state():
 @app.post("/api/player_play")
 def player_play():
     video_source.play()
+    process_single_frame_now()
     return JSONResponse({"status": "success", "state": video_source.get_player_state()})
 
 @app.post("/api/player_pause")
 def player_pause():
     video_source.pause()
+    process_single_frame_now()
     return JSONResponse({"status": "success", "state": video_source.get_player_state()})
 
 @app.post("/api/player_toggle")
 def player_toggle():
     is_paused = video_source.toggle_pause()
+    process_single_frame_now()
     return JSONResponse({"status": "success", "is_paused": is_paused, "state": video_source.get_player_state()})
 
 @app.post("/api/player_replay")
 def player_replay():
     video_source.replay()
+    process_single_frame_now()
     return JSONResponse({"status": "success", "state": video_source.get_player_state()})
 
 @app.post("/api/player_seek")
@@ -690,11 +759,19 @@ def player_seek(payload: SeekPayload):
         video_source.seek_frame(payload.frame)
     elif payload.percent is not None:
         video_source.seek_percent(payload.percent)
+    process_single_frame_now()
     return JSONResponse({"status": "success", "state": video_source.get_player_state()})
 
 @app.post("/api/player_step")
 def player_step(payload: StepPayload):
     video_source.step_frame(payload.delta)
+    process_single_frame_now()
+    return JSONResponse({"status": "success", "state": video_source.get_player_state()})
+
+@app.post("/api/player_jump")
+def player_jump(payload: JumpPayload):
+    video_source.jump_seconds(payload.delta)
+    process_single_frame_now()
     return JSONResponse({"status": "success", "state": video_source.get_player_state()})
 
 @app.post("/api/player_speed")
@@ -745,8 +822,8 @@ SKELETON_EDGES_16 = [
     (0, 1, (255, 200, 0)),    # Head -> Neck
     (1, 2, (0, 255, 255)),    # Neck -> Spine
     (2, 9, (0, 200, 255)),    # Spine -> Coccyx
-    (1, 3, (255, 100, 0)), (3, 4, (255, 150, 0)), (4, 5, (255, 220, 0)),     # Front Right
-    (1, 6, (0, 255, 100)), (6, 7, (0, 220, 150)), (7, 8, (0, 255, 220)),     # Front Left
+    (2, 3, (255, 100, 0)), (3, 4, (255, 150, 0)), (4, 5, (255, 220, 0)),     # Front Right (Spine -> Root)
+    (2, 6, (0, 255, 100)), (6, 7, (0, 220, 150)), (7, 8, (0, 255, 220)),     # Front Left (Spine -> Root)
     (9, 10, (200, 0, 255)), (10, 11, (220, 50, 255)), (11, 12, (255, 100, 255)), # Hind Right
     (9, 13, (0, 100, 255)), (13, 14, (0, 150, 255)), (14, 15, (50, 200, 255)),   # Hind Left
 ]

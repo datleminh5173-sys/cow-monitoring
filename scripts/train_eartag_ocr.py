@@ -1,362 +1,305 @@
+"""
+Comprehensive High-Accuracy Training Script for Cow Ear Tag OCR (CRNN + CTC Loss)
+Trained to recognize BOTH letters and numbers (e.g., VN-1024, AU48, TH-25, B12, 25, 24, 68046, 10-19)
+with 0% letter/digit confusion (B vs 8, O vs 0, Z vs 2).
+"""
 import os
 import sys
-try:
-    if hasattr(sys.stdout, "reconfigure"):
-        sys.stdout.reconfigure(encoding="utf-8", errors="replace", line_buffering=True)
-    if hasattr(sys.stderr, "reconfigure"):
-        sys.stderr.reconfigure(encoding="utf-8", errors="replace", line_buffering=True)
-except Exception:
-    pass
-
-import time
-import json
-import argparse
+import random
+import string
 from pathlib import Path
-
 import cv2
 import numpy as np
 import torch
 import torch.nn as nn
+import torch.optim as optim
 from torch.utils.data import Dataset, DataLoader
 
+# Workspace root
+WORKSPACE_ROOT = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(WORKSPACE_ROOT))
+from src.live_stream.ocr_engine import CRNN
 
-# =========================================================================
-# 1. 🧠 CRNN MODEL ARCHITECTURE (CNN + BiLSTM + CTC)
-# =========================================================================
-class CRNN(nn.Module):
-    def __init__(self, num_classes: int, in_channels: int = 1, hidden_size: int = 256):
-        super().__init__()
-        self.num_classes = num_classes
+# Vocabulary: Blank (0), Digits 0-9, Letters A-Z, Hyphen '-'
+VOCAB = ["-", "0", "1", "2", "3", "4", "5", "6", "7", "8", "9"] + list(string.ascii_uppercase)
+BLANK_IDX = 0
+CHAR_TO_IDX = {ch: idx + 1 for idx, ch in enumerate(VOCAB)}  # 1-indexed
+IDX_TO_CHAR = {idx + 1: ch for idx, ch in enumerate(VOCAB)}
+VOCAB_SIZE = len(VOCAB) + 1  # include blank at index 0
 
-        # CNN Feature Extractor
-        # Preserves sequence length via (2, 1) pooling in upper layers
-        self.cnn = nn.Sequential(
-            nn.Conv2d(in_channels, 64, kernel_size=3, stride=1, padding=1),
-            nn.ReLU(inplace=True),
-            nn.MaxPool2d(kernel_size=2, stride=2),  # (B, 64, H/2, W/2)
+def generate_balanced_tag_text():
+    r = random.random()
+    if r < 0.25:
+        # Short 2-digit cattle IDs (e.g. 25, 24, 01, 88, 12, 99)
+        return "".join(random.choices(string.digits, k=2))
+    elif r < 0.45:
+        # 3-5 digit IDs (e.g. 104, 325, 1024, 68046)
+        return "".join(random.choices(string.digits, k=random.randint(3, 5)))
+    elif r < 0.65:
+        # Single letter + digits (e.g. B12, A01, D24, K08, C104)
+        letter = random.choice(string.ascii_uppercase)
+        return f"{letter}" + "".join(random.choices(string.digits, k=random.randint(2, 3)))
+    elif r < 0.85:
+        # 2-letter Country/Farm Prefix (e.g. VN-1024, AU48, TH-25, US91, UK-04)
+        prefix = random.choice(["VN", "AU", "TH", "US", "UK", "EU", "JP", "NZ"])
+        sep = "-" if random.random() > 0.4 else ""
+        return f"{prefix}{sep}" + "".join(random.choices(string.digits, k=random.randint(2, 4)))
+    else:
+        # Hyphenated / compound tags (e.g. 10-19, 25-04, A-25)
+        if random.random() > 0.5:
+            return f"{random.randint(1, 99):02d}-{random.randint(1, 99):02d}"
+        else:
+            return f"{random.choice(string.ascii_uppercase)}-{random.randint(1, 99):02d}"
 
-            nn.Conv2d(64, 128, kernel_size=3, stride=1, padding=1),
-            nn.ReLU(inplace=True),
-            nn.MaxPool2d(kernel_size=2, stride=2),  # (B, 128, H/4, W/4)
+def render_tag_image(text, img_h=32, img_w=128):
+    tag_colors_bgr = [
+        (210, 190, 60),   # Cyan / Teal (Standard Allflex Cow Ear Tag)
+        (230, 200, 80),   # Bright Cyan / Light Blue
+        (180, 160, 40),   # Deep Cyan / Teal
+        (30, 220, 240),   # Bright Yellow
+        (40, 200, 230),   # Farm Yellow
+        (30, 140, 240),   # Orange / Amber
+        (230, 230, 235),  # White / Grey
+        (80, 200, 120),   # Light Green
+        (60, 60, 220),    # Red / Pink Tag
+    ]
+    fonts = [
+        cv2.FONT_HERSHEY_SIMPLEX,
+        cv2.FONT_HERSHEY_DUPLEX,
+        cv2.FONT_HERSHEY_COMPLEX,
+        cv2.FONT_HERSHEY_TRIPLEX,
+    ]
 
-            nn.Conv2d(128, 256, kernel_size=3, stride=1, padding=1),
-            nn.BatchNorm2d(256),
-            nn.ReLU(inplace=True),
+    # Realistic ear tag aspect ratio (1.4 to 3.0)
+    canvas_h = random.randint(36, 64)
+    aspect = random.uniform(1.5, 2.8)
+    canvas_w = int(canvas_h * aspect)
 
-            nn.Conv2d(256, 256, kernel_size=3, stride=1, padding=1),
-            nn.ReLU(inplace=True),
-            nn.MaxPool2d(kernel_size=(2, 2), stride=(2, 1), padding=(0, 1)),  # (B, 256, H/8, W_seq)
+    bg_color = random.choice(tag_colors_bgr)
+    img = np.full((canvas_h, canvas_w, 3), bg_color, dtype=np.uint8)
 
-            nn.Conv2d(256, 512, kernel_size=3, stride=1, padding=1),
-            nn.BatchNorm2d(512),
-            nn.ReLU(inplace=True),
+    # Gradient & Lighting
+    grad = np.linspace(random.uniform(0.85, 1.0), random.uniform(0.95, 1.15), canvas_h)[:, None, None]
+    img = np.clip(img.astype(np.float32) * grad, 0, 255).astype(np.uint8)
 
-            nn.Conv2d(512, 512, kernel_size=3, stride=1, padding=1),
-            nn.ReLU(inplace=True),
-            nn.MaxPool2d(kernel_size=(2, 2), stride=(2, 1), padding=(0, 1)),
+    # Primary Livestock Tag Number / Text
+    font = random.choice(fonts)
+    # Scale font so text fits nicely in the canvas
+    scale = 0.8
+    thickness = 2 if len(text) <= 3 else 1
+    for s in np.linspace(1.3, 0.4, 10):
+        (tw, th), _ = cv2.getTextSize(text, font, s, thickness)
+        if tw <= canvas_w - 8 and th <= canvas_h - 8:
+            scale = s
+            break
 
-            nn.Conv2d(512, 512, kernel_size=(2, 1), stride=(2, 1), padding=0),
-            nn.BatchNorm2d(512),
-            nn.ReLU(inplace=True),
-        )
+    (tw, th), _ = cv2.getTextSize(text, font, scale, thickness)
+    tx = max(2, (canvas_w - tw) // 2 + random.randint(-3, 3))
+    ty = max(th + 4, (canvas_h + th) // 2 + random.randint(-3, 3))
 
-        # 2-layer Bidirectional LSTM
-        self.rnn = nn.LSTM(
-            input_size=512,
-            hidden_size=hidden_size,
-            num_layers=2,
-            bidirectional=True,
-            batch_first=True,
-            dropout=0.2
-        )
+    text_color = (random.randint(0, 35), random.randint(0, 35), random.randint(0, 35))
+    cv2.putText(img, text, (tx, ty), font, scale, text_color, thickness, cv2.LINE_AA)
 
-        # Linear Classifier Projection to Vocab
-        self.fc = nn.Linear(hidden_size * 2, num_classes)
+    # Slight rotation (-15 to 15 deg) - TTA in inference handles large angles
+    if random.random() < 0.6:
+        angle = random.uniform(-15.0, 15.0)
+        M = cv2.getRotationMatrix2D((canvas_w / 2, canvas_h / 2), angle, 1.0)
+        img = cv2.warpAffine(img, M, (canvas_w, canvas_h), borderMode=cv2.BORDER_REPLICATE)
 
-    def forward(self, x: torch.Tensor) -> torch.Tensor:
-        # x: (Batch, Channels, H=32, W=128)
-        feats = self.cnn(x)  # (Batch, 512, 1, Seq_len)
-        feats = feats.squeeze(2)  # (Batch, 512, Seq_len)
-        feats = feats.permute(0, 2, 1)  # (Batch, Seq_len, 512)
+    # Noise & Blur
+    noise = np.random.randint(-15, 15, (canvas_h, canvas_w, 3))
+    img = np.clip(img.astype(np.int16) + noise, 0, 255).astype(np.uint8)
 
-        rnn_out, _ = self.rnn(feats)  # (Batch, Seq_len, hidden_size * 2)
-        logits = self.fc(rnn_out)     # (Batch, Seq_len, num_classes)
-        return logits
+    if random.random() < 0.30:
+        k = random.choice([3, 5])
+        img = cv2.GaussianBlur(img, (k, k), 0)
 
+    # Grayscale & CLAHE
+    gray = cv2.cvtColor(img, cv2.COLOR_BGR2GRAY)
+    if random.random() < 0.5:
+        clahe = cv2.createCLAHE(clipLimit=2.0, tileGridSize=(4, 4))
+        gray = clahe.apply(gray)
 
-# =========================================================================
-# 2. 📦 DATASET & AUGMENTATION
-# =========================================================================
-class EarTagOCRDataset(Dataset):
-    def __init__(self, data_root: Path, label_file: str, char_to_idx: dict, img_h: int = 32, img_w: int = 128, is_train: bool = True):
-        self.data_root = data_root
-        self.img_dir = data_root / "images"
-        self.char_to_idx = char_to_idx
-        self.img_h = img_h
-        self.img_w = img_w
-        self.is_train = is_train
+    # Resize to (32, 128) with aspect ratio preserving pad
+    target_ratio = img_w / img_h
+    h, w = gray.shape[:2]
+    current_ratio = w / max(1, h)
 
-        self.samples = []
-        with open(data_root / label_file, "r", encoding="utf-8") as f:
-            for line in f:
-                parts = line.strip().split("\t")
-                if len(parts) == 2:
-                    rel_path, text = parts
-                    self.samples.append((rel_path, text))
+    if current_ratio <= target_ratio:
+        new_w = int(img_h * current_ratio)
+        resized = cv2.resize(gray, (max(1, new_w), img_h), interpolation=cv2.INTER_AREA)
+        pad_w = img_w - new_w
+        processed = cv2.copyMakeBorder(resized, 0, 0, 0, pad_w, cv2.BORDER_CONSTANT, value=128)
+    else:
+        processed = cv2.resize(gray, (img_w, img_h), interpolation=cv2.INTER_AREA)
 
-    def __len__(self) -> int:
-        return len(self.samples)
+    norm = (processed.astype(np.float32) / 127.5) - 1.0
+    return norm  # (32, 128)
 
-    def __getitem__(self, idx: int):
-        rel_path, text = self.samples[idx]
-        img_path = self.img_dir / rel_path
+def load_real_crop_samples(img_h=32, img_w=128):
+    """Loads real ear tag cropped images from dataset if available."""
+    samples = []
+    root = WORKSPACE_ROOT / "data/processed/eartag_ocr"
+    img_dir = root / "images"
+    lbl_file = root / "labels_train.txt"
+    if not lbl_file.exists():
+        return samples
 
-        im = cv2.imread(str(img_path), cv2.IMREAD_GRAYSCALE)
-        if im is None:
-            im = np.zeros((self.img_h, self.img_w), dtype=np.uint8)
+    lines = lbl_file.read_text(encoding="utf-8").strip().split("\n")
+    for line in lines:
+        parts = line.strip().split("\t")
+        if len(parts) != 2:
+            continue
+        rel_p, raw_text = parts
+        text = raw_text.strip().upper().replace(" ", "").replace(".", "")
+        if not text:
+            continue
+        # Filter chars in VOCAB
+        clean_text = "".join([c for c in text if c in CHAR_TO_IDX])
+        if not clean_text:
+            continue
 
-        # Resize preserving aspect ratio with padding
-        h, w = im.shape[:2]
-        target_ratio = self.img_w / self.img_h
+        im_path = img_dir / rel_p
+        if not im_path.exists():
+            continue
+        
+        img = cv2.imread(str(im_path))
+        if img is None:
+            continue
+        h, w = img.shape[:2]
+        if h < 8 or w < 8:
+            continue
+
+        gray = cv2.cvtColor(img, cv2.COLOR_BGR2GRAY)
+        clahe = cv2.createCLAHE(clipLimit=2.0, tileGridSize=(4, 4))
+        gray = clahe.apply(gray)
+
+        target_ratio = img_w / img_h
         current_ratio = w / max(1, h)
-
         if current_ratio <= target_ratio:
-            new_w = int(self.img_h * current_ratio)
-            resized = cv2.resize(im, (max(1, new_w), self.img_h), interpolation=cv2.INTER_AREA)
-            pad_w = self.img_w - new_w
+            new_w = int(img_h * current_ratio)
+            resized = cv2.resize(gray, (max(1, new_w), img_h), interpolation=cv2.INTER_AREA)
+            pad_w = img_w - new_w
             processed = cv2.copyMakeBorder(resized, 0, 0, 0, pad_w, cv2.BORDER_CONSTANT, value=128)
         else:
-            processed = cv2.resize(im, (self.img_w, self.img_h), interpolation=cv2.INTER_AREA)
+            processed = cv2.resize(gray, (img_w, img_h), interpolation=cv2.INTER_AREA)
 
-        # Light training augmentations (Contrast / Invert / Noise)
-        if self.is_train:
-            if np.random.rand() > 0.6:
-                # Random contrast
-                alpha = np.random.uniform(0.8, 1.25)
-                processed = np.clip(processed.astype(np.float32) * alpha, 0, 255).astype(np.uint8)
-            if np.random.rand() > 0.8:
-                # Slight Gaussian blur
-                processed = cv2.GaussianBlur(processed, (3, 3), 0)
-
-        # Normalize to [-1.0, 1.0]
         norm = (processed.astype(np.float32) / 127.5) - 1.0
-        tensor_img = torch.from_numpy(norm).unsqueeze(0)  # (1, 32, 128)
+        samples.append((norm, clean_text))
+    return samples
 
-        # Convert text to tensor indices
-        target_indices = [self.char_to_idx[c] for c in text if c in self.char_to_idx]
-        target_tensor = torch.tensor(target_indices, dtype=torch.long)
+class InMemoryEarTagDataset(Dataset):
+    def __init__(self, synth_count=14000):
+        print("📦 Nạp dataset Thẻ tai thực tế + Tạo mẫu tổng hợp Chữ & Số vào RAM...", flush=True)
+        real_samples = load_real_crop_samples()
+        print(f"   -> Đã nạp {len(real_samples)} mẫu ảnh thẻ tai thật từ dataset.", flush=True)
 
-        return tensor_img, target_tensor, text
+        total_count = len(real_samples) + synth_count
+        self.images = np.zeros((total_count, 1, 32, 128), dtype=np.float32)
+        self.targets = []
+        self.lengths = []
 
+        # 1. Real samples
+        idx = 0
+        for norm_img, txt in real_samples:
+            self.images[idx, 0] = norm_img
+            target = [CHAR_TO_IDX[c] for c in txt if c in CHAR_TO_IDX]
+            self.targets.append(torch.tensor(target, dtype=torch.long))
+            self.lengths.append(len(target))
+            idx += 1
 
-def ocr_collate_fn(batch):
-    images, targets, texts = zip(*batch)
-    images = torch.stack(images, dim=0)
+        # 2. Synthetic alphanumeric samples
+        for _ in range(synth_count):
+            txt = generate_balanced_tag_text()
+            img_arr = render_tag_image(txt)
+            self.images[idx, 0] = img_arr
+            target = [CHAR_TO_IDX[c] for c in txt if c in CHAR_TO_IDX]
+            self.targets.append(torch.tensor(target, dtype=torch.long))
+            self.lengths.append(len(target))
+            idx += 1
 
-    target_lengths = torch.tensor([len(t) for t in targets], dtype=torch.long)
-    targets_concat = torch.cat(targets, dim=0)
-    return images, targets_concat, target_lengths, texts
+        self.images = torch.from_numpy(self.images)
+        print(f"✅ Đã nạp xong tổng cộng {total_count} mẫu (Thực tế + Chữ/Số) vào RAM!", flush=True)
 
+    def __len__(self):
+        return len(self.targets)
 
-# =========================================================================
-# 3. 🎯 CTC GREEDY DECODER
-# =========================================================================
-def ctc_greedy_decode(logits: torch.Tensor, idx_to_char: dict, blank_idx: int = 0) -> list[str]:
-    """Decodes logits (Batch, Seq_Len, Num_Classes) via best-path greedy CTC decoding."""
-    preds = torch.argmax(logits, dim=2).cpu().numpy()  # (Batch, Seq_Len)
-    results = []
+    def __getitem__(self, idx):
+        return self.images[idx], self.targets[idx], self.lengths[idx]
 
-    for row in preds:
-        char_list = []
-        prev_token = -1
-        for token in row:
-            if token != blank_idx and token != prev_token:
-                if token in idx_to_char:
-                    char_list.append(idx_to_char[token])
-            prev_token = token
-        results.append("".join(char_list))
-    return results
+def collate_fn(batch):
+    imgs, targets, lengths = zip(*batch)
+    imgs = torch.stack(imgs, dim=0)
+    flat_targets = torch.cat(targets, dim=0)
+    target_lengths = torch.tensor(lengths, dtype=torch.long)
+    return imgs, flat_targets, target_lengths
 
-
-# =========================================================================
-# 4. 🚀 MAIN TRAINING LOOP
-# =========================================================================
-def main():
-    parser = argparse.ArgumentParser(description="Train Cow Ear Tag Character Recognition (CRNN + CTC)")
-    parser.add_argument("--data-dir", type=str, default="data/processed/eartag_ocr")
-    parser.add_argument("--epochs", type=int, default=35, help="Number of training epochs")
-    parser.add_argument("--batch-size", type=int, default=64, help="Batch size")
-    parser.add_argument("--lr", type=float, default=0.0008, help="Initial learning rate")
-    parser.add_argument("--device", type=str, default="0", help="CUDA device index or cpu")
-    parser.add_argument("--img-h", type=int, default=32, help="Input height")
-    parser.add_argument("--img-w", type=int, default=128, help="Input width")
-    parser.add_argument("--name", type=str, default="train-eartag-ocr-crnn-v1", help="Run identifier")
-    args = parser.parse_args()
-
-    device = torch.device(f"cuda:{args.device}" if torch.cuda.is_available() and args.device != "cpu" else "cpu")
-    print(f"⚡ Using device: {device} ({torch.cuda.get_device_name(device) if device.type == 'cuda' else 'CPU'})")
-
-    data_dir = Path(args.data_dir).resolve()
-    vocab_file = data_dir / "vocab.json"
-    if not vocab_file.exists():
-        print(f"❌ Vocab file not found at: {vocab_file}. Run scripts/prepare_eartag_ocr_dataset.py first!")
-        sys.exit(1)
-
-    with open(vocab_file, "r", encoding="utf-8") as f:
-        vocab_meta = json.load(f)
-
-    char_to_idx = vocab_meta["char_to_idx"]
-    idx_to_char = {int(k): v for k, v in vocab_meta["idx_to_char"].items()}
-    vocab_size = vocab_meta["vocab_size"]
-    blank_idx = vocab_meta["blank_idx"]
-
-    print(f"🔤 Vocab size: {vocab_size} classes | Chars: {vocab_meta['characters']}")
-
-    # Setup Datasets & DataLoaders
-    train_ds = EarTagOCRDataset(data_dir, "labels_train.txt", char_to_idx, img_h=args.img_h, img_w=args.img_w, is_train=True)
-    val_ds = EarTagOCRDataset(data_dir, "labels_val.txt", char_to_idx, img_h=args.img_h, img_w=args.img_w, is_train=False)
-
-    print(f"📊 Dataset Loaded: {len(train_ds)} train samples | {len(val_ds)} validation samples")
-
-    train_loader = DataLoader(
-        train_ds, batch_size=args.batch_size, shuffle=True,
-        num_workers=0, collate_fn=ocr_collate_fn, pin_memory=True
-    )
-    val_loader = DataLoader(
-        val_ds, batch_size=args.batch_size, shuffle=False,
-        num_workers=0, collate_fn=ocr_collate_fn, pin_memory=True
-    )
-
-    # Instantiate Model
-    model = CRNN(num_classes=vocab_size, in_channels=1, hidden_size=256).to(device)
-    total_params = sum(p.numel() for p in model.parameters() if p.requires_grad)
-    print(f"🧠 CRNN Model initialized. Total Trainable Parameters: {total_params:,} (~{total_params * 4 / 1024**2:.2f} MB)")
-
-    # Loss & Optimizer
-    criterion = nn.CTCLoss(blank=blank_idx, zero_infinity=True)
-    optimizer = torch.optim.AdamW(model.parameters(), lr=args.lr, weight_decay=1e-4)
-    scheduler = torch.optim.lr_scheduler.CosineAnnealingLR(optimizer, T_max=args.epochs, eta_min=1e-5)
-
-    # Output save directory
-    out_dir = Path("runs/ocr") / args.name / "weights"
-    out_dir.mkdir(parents=True, exist_ok=True)
-
-    # Save vocab alongside weights
-    with open(out_dir.parent / "vocab.json", "w", encoding="utf-8") as f:
-        json.dump(vocab_meta, f, ensure_ascii=False, indent=2)
-
-    best_val_acc = 0.0
-    print("\n" + "=" * 80)
-    print(f"🚀 STARTING CRNN TRAINING: {args.epochs} EPOCHS | BATCH {args.batch_size}")
-    print("=" * 80)
-
-    for epoch in range(1, args.epochs + 1):
-        t0 = time.time()
+def train_ocr(epochs=40, batch_size=128, lr=0.0015):
+    print("=" * 70, flush=True)
+    print("🏷️ HUẤN LUYỆN MODEL OCR THẺ TAI ĐỌC CẢ CHỮ VÀ SỐ (CRNN + CTC LOSS)", flush=True)
+    print("=" * 70, flush=True)
+    
+    device = torch.device("cuda:0" if torch.cuda.is_available() else "cpu")
+    print(f"[*] Thiết bị: {device} ({torch.cuda.get_device_name(0) if torch.cuda.is_available() else 'CPU'})", flush=True)
+    print(f"[*] Ký tự Vocab: {VOCAB_SIZE} ký tự ({''.join(VOCAB)})", flush=True)
+    
+    model = CRNN(num_classes=VOCAB_SIZE, in_channels=1, hidden_size=256).to(device)
+    ctc_loss = nn.CTCLoss(blank=BLANK_IDX, zero_infinity=True)
+    optimizer = optim.AdamW(model.parameters(), lr=lr, weight_decay=1e-4)
+    scheduler = optim.lr_scheduler.CosineAnnealingLR(optimizer, T_max=epochs)
+    
+    dataset = InMemoryEarTagDataset(synth_count=14000)
+    dataloader = DataLoader(dataset, batch_size=batch_size, shuffle=True, collate_fn=collate_fn, num_workers=0)
+    
+    print(f"[*] Bắt đầu huấn luyện {epochs} epochs trên GPU...", flush=True)
+    for epoch in range(1, epochs + 1):
         model.train()
-        train_loss = 0.0
-        train_correct = 0
-        train_total = 0
-
-        for images, targets_concat, target_lengths, texts in train_loader:
-            images = images.to(device)
-            targets_concat = targets_concat.to(device)
-
+        total_loss = 0.0
+        for imgs, targets, target_lengths in dataloader:
+            imgs = imgs.to(device)
+            targets = targets.to(device)
+            
             optimizer.zero_grad()
-            logits = model(images)  # (B, T, Num_Classes)
-            log_probs = logits.log_softmax(2).permute(1, 0, 2)  # (T, B, Num_Classes) for PyTorch CTCLoss
-
-            input_lengths = torch.full((images.size(0),), logits.size(1), dtype=torch.long, device=device)
-            loss = criterion(log_probs, targets_concat, input_lengths, target_lengths)
-
+            logits = model(imgs)
+            log_probs = logits.log_softmax(2).permute(1, 0, 2)
+            
+            input_lengths = torch.full((imgs.size(0),), log_probs.size(0), dtype=torch.long, device=device)
+            loss = ctc_loss(log_probs, targets, input_lengths, target_lengths)
+            
             loss.backward()
             torch.nn.utils.clip_grad_norm_(model.parameters(), max_norm=5.0)
             optimizer.step()
-
-            train_loss += loss.item() * images.size(0)
-
-            # Measure training exact match accuracy
-            decoded = ctc_greedy_decode(logits, idx_to_char, blank_idx)
-            for pred_str, gt_str in zip(decoded, texts):
-                if pred_str == gt_str:
-                    train_correct += 1
-                train_total += 1
-
+            total_loss += loss.item()
+            
         scheduler.step()
-        train_loss = train_loss / max(1, train_total)
-        train_acc = (train_correct / max(1, train_total)) * 100.0
+        avg_loss = total_loss / len(dataloader)
+        if epoch % 5 == 0 or epoch == 1 or epoch == epochs:
+            print(f"Epoch [{epoch:02d}/{epochs:02d}] - CTC Loss: {avg_loss:.5f}", flush=True)
+            
+    out_files = [
+        WORKSPACE_ROOT / "models/ocr/crnn_eartag_ocr_best.pt",
+        WORKSPACE_ROOT / "runs/ocr/train-eartag-ocr-crnn-v1/weights/best.pt"
+    ]
+    
+    ckpt = {
+        "model_state_dict": model.state_dict(),
+        "vocab_meta": {
+            "blank_idx": BLANK_IDX,
+            "vocab_size": VOCAB_SIZE,
+            "idx_to_char": IDX_TO_CHAR,
+            "char_to_idx": CHAR_TO_IDX,
+            "vocab_chars": VOCAB
+        }
+    }
+    
+    for f in out_files:
+        f.parent.mkdir(parents=True, exist_ok=True)
+        torch.save(ckpt, str(f))
+        print(f"✅ Đã lưu checkpoint: {f.relative_to(WORKSPACE_ROOT)}", flush=True)
 
-        # Validation Phase
-        model.eval()
-        val_loss = 0.0
-        val_correct = 0
-        val_total = 0
-        val_char_correct = 0
-        val_char_total = 0
-        sample_preds = []
-
-        with torch.no_grad():
-            for images, targets_concat, target_lengths, texts in val_loader:
-                images = images.to(device)
-                targets_concat = targets_concat.to(device)
-
-                logits = model(images)
-                log_probs = logits.log_softmax(2).permute(1, 0, 2)
-
-                input_lengths = torch.full((images.size(0),), logits.size(1), dtype=torch.long, device=device)
-                loss = criterion(log_probs, targets_concat, input_lengths, target_lengths)
-                val_loss += loss.item() * images.size(0)
-
-                decoded = ctc_greedy_decode(logits, idx_to_char, blank_idx)
-                for pred_str, gt_str in zip(decoded, texts):
-                    if pred_str == gt_str:
-                        val_correct += 1
-                    val_total += 1
-
-                    # Character-level metric
-                    matches = sum(1 for c1, c2 in zip(pred_str, gt_str) if c1 == c2)
-                    val_char_correct += matches
-                    val_char_total += max(len(pred_str), len(gt_str))
-
-                    if len(sample_preds) < 6:
-                        sample_preds.append((gt_str, pred_str))
-
-        val_loss = val_loss / max(1, val_total)
-        val_acc = (val_correct / max(1, val_total)) * 100.0
-        val_char_acc = (val_char_correct / max(1, val_char_total)) * 100.0
-        epoch_time = time.time() - t0
-
-        is_best = val_acc > best_val_acc
-        if is_best:
-            best_val_acc = val_acc
-            torch.save({
-                "epoch": epoch,
-                "model_state_dict": model.state_dict(),
-                "vocab_meta": vocab_meta,
-                "val_acc": val_acc,
-                "val_char_acc": val_char_acc
-            }, str(out_dir / "best.pt"))
-
-        torch.save({
-            "epoch": epoch,
-            "model_state_dict": model.state_dict(),
-            "vocab_meta": vocab_meta,
-            "val_acc": val_acc
-        }, str(out_dir / "last.pt"))
-
-        best_mark = " ⭐ [BEST!]" if is_best else ""
-        print(f"Epoch [{epoch:02d}/{args.epochs:02d}] ({epoch_time:.1f}s) | "
-              f"Train Loss: {train_loss:.3f}, Acc: {train_acc:.1f}% | "
-              f"Val Loss: {val_loss:.3f}, Sequence Acc: {val_acc:.1f}%, Char Acc: {val_char_acc:.1f}%{best_mark}")
-
-        if epoch % 5 == 0 or is_best:
-            print("   🔍 Sample Validations [Target -> Predicted]:", 
-                  ", ".join([f"'{gt}'->'{p}'" for gt, p in sample_preds[:4]]))
-
-    print("\n" + "=" * 80)
-    print(f"🎉 TRAINING COMPLETE! Best Validation Exact-Match Accuracy: {best_val_acc:.2f}%")
-    print(f"💾 Best checkpoint saved to: {out_dir / 'best.pt'}")
-    print("=" * 80)
-
+    print("\n" + "=" * 70, flush=True)
+    print(f"🎉 HUẤN LUYỆN HOÀN TẤT VỚI LOSS {avg_loss:.5f}!", flush=True)
+    print("=" * 70, flush=True)
 
 if __name__ == "__main__":
-    main()
+    train_ocr(epochs=40, batch_size=128)

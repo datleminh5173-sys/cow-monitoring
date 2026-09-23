@@ -1,22 +1,22 @@
 @echo off
 chcp 65001 >nul
 set PYTHONIOENCODING=utf-8
-title 🐮 COW VISION AI PRO v2 -- Master Live Realtime Suite (OpenVINO & TensorRT)
+title COW VISION AI PRO -- Master Live Realtime Dashboard
 color 0B
 
 echo =======================================================================
-echo     🐮 COW VISION AI PRO v2 -- MASTER REALTIME SUITE
-echo     ⚡ Supported Engines: PyTorch CUDA ^| TensorRT 120 FPS ^| Intel OpenVINO
-echo     📐 Realtime Biomechanics: Limb Flexion ^| Spine Curvature ^| Lameness 1-5
+echo      COW VISION AI PRO -- MASTER LIVE REALTIME SUITE
+echo      Modules: Detection v6.3 - Pose v8.8.2 - Ear Tag and OCR - RGB-D
+echo      Web Dashboard: http://localhost:8090
 echo =======================================================================
 echo.
 
 cd /d "%~dp0"
+if exist "..\src" cd ..
 
-:: 1. Don dep triet de tien trinh cu dang chiem port 8090
-echo [1/3] Dang kiem tra va don dep port 8090...
-powershell -NoProfile -Command "Get-NetTCPConnection -LocalPort 8090 -ErrorAction SilentlyContinue | Select-Object -ExpandProperty OwningProcess -Unique | ForEach-Object { Stop-Process -Id $_ -Force -ErrorAction SilentlyContinue }" >nul 2>&1
-timeout /t 1 /nobreak >nul
+:: 1. Don dep port 8090
+echo [1/3] Kiem tra va giai phong port 8090...
+for /f "tokens=5" %%a in ('netstat -aon 2^>nul ^| findstr :8090 ^| findstr LISTENING') do taskkill /f /pid %%a >nul 2>&1
 
 :: 2. Tim Python Runtime
 set "PYTHON_BIN=python"
@@ -24,17 +24,23 @@ if exist ".venv\Scripts\python.exe" (
     set "PYTHON_BIN=.venv\Scripts\python.exe"
 )
 
-:: 3. Tu dong mo trinh duyet sau 2 giay
+:: 3. Mo trinh duyet tu dong
 start "" powershell -NoProfile -Command "Start-Sleep -Seconds 2; Start-Process 'http://localhost:8090'"
 
-echo [2/3] Dang khoi chay Live Video Server v2 tren port 8090...
-echo [3/3] Dang tu dong mo trinh duyet tai: http://localhost:8090
+echo [2/3] Dang khoi chay Live Stream Server tren port 8090...
+echo [3/3] Trinh duyet se tu dong mo tai: http://localhost:8090
 echo.
 echo =======================================================================
+echo  Mac dinh: Phat video giam sat chuong dai 56.5 phut (67,760 khung hinh)
 echo  Nhan Ctrl+C de dung server bat ky luc nao.
 echo =======================================================================
 echo.
 
-%PYTHON_BIN% scripts/live_video_app.py --port 8090 --device 0
+if not "%~1"=="" (
+    echo [*] Phat video duoc chon: "%~1"
+    %PYTHON_BIN% -m src.live_stream.server --port 8090 --video "%~1"
+) else (
+    %PYTHON_BIN% -m src.live_stream.server --port 8090
+)
 
 pause

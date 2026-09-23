@@ -158,8 +158,8 @@
                         <span class="stat-mini-label">TRONG KHUNG</span>
                         <span class="stat-mini-val" id="statCurrCows">0</span>
                     </div>
-                    <div class="stat-mini-card total-count">
-                        <span class="stat-mini-label">TỔNG ĐÃ QUA</span>
+                    <div class="stat-mini-card total-count" title="Tổng quy mô đàn xác nhận trong chuồng (chống tích lũy cộng dồn)">
+                        <span class="stat-mini-label">TỔNG ĐÀN</span>
                         <span class="stat-mini-val" id="statTotalCows">0</span>
                     </div>
                     <button class="btn-mini-reset" onclick="resetCowCounter()" title="Reset bộ đếm">
@@ -281,8 +281,12 @@
                                 <span class="chip-status" id="statusHealth">ON</span>
                             </div>
                             <div class="toggle-chip active" id="chipEartag" onclick="toggleLayer('layer_eartag')">
-                                <span class="chip-title">🏷️ Thẻ Tai (Ear Tag)</span>
+                                <span class="chip-title">🏷️ Thẻ Tai & Đọc Số OCR</span>
                                 <span class="chip-status" id="statusEartag">ON</span>
+                            </div>
+                            <div class="toggle-chip active" id="chipMastitis" onclick="toggleLayer('layer_mastitis')">
+                                <span class="chip-title">🥛 Bầu Vú & Dự Báo Sữa</span>
+                                <span class="chip-status" id="statusMastitis">ON</span>
                             </div>
                             <div class="toggle-chip" id="chipDepth" onclick="toggleLayer('layer_depth')">
                                 <span class="chip-title">Độ Sâu 3D Monocular</span>
@@ -453,6 +457,9 @@
                         <div class="panel-card-title">
                             <span>Danh Sách Bò Giám Sát</span>
                             <span id="activeCowsCountBadge" style="font-size:0.70rem; font-family:var(--font-mono); color:var(--cyan-400)">0 con</span>
+                        </div>
+                        <div style="margin: 4px 0 6px 0;">
+                            <input type="text" id="searchEarTagInput" placeholder="🔍 Tìm mã thẻ tai (vd: 68046, VN-1024)..." oninput="onSearchEarTag(this.value)" style="width:100%; padding:5px 8px; font-size:0.70rem; border-radius:var(--r-xs); border:1px solid var(--border-subtle); background:rgba(0,0,0,0.3); color:#fff; font-family:var(--font-mono)">
                         </div>
                         <div id="cowHealthListContainer" style="display:flex; flex-direction:column; gap:6px; max-height:280px; overflow-y:auto; padding-right:2px;">
                             <div style="text-align:center; color:var(--text-tertiary); font-size:0.75rem; padding:16px 0;">

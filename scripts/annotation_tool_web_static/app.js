@@ -123,6 +123,15 @@ const DATASET_SPLITS = {
     { value: "bo_nam", label: "2. Bò nằm (562 ảnh)" },
     { value: "tu_the_phuc_tap_occluded", label: "3. Tư thế phức tạp (375 ảnh)" }
   ],
+  healthycows: [
+    { value: "all", label: "Tất cả (515 ảnh)" }
+  ],
+  cow_v1i_yolo26: [
+    { value: "all", label: "Tất cả (130 ảnh)" },
+    { value: "train", label: "Train (91 ảnh)" },
+    { value: "valid", label: "Valid (26 ảnh)" },
+    { value: "test", label: "Test (13 ảnh)" }
+  ],
   stage1_v7: [
     { value: "val", label: "Val (2,246 ảnh - AI V7 đã chấm)" },
     { value: "train", label: "Train (19,508 ảnh)" },
@@ -1440,8 +1449,16 @@ function onKeyDown(evt) {
   }
 
   // Navigation Images
-  if (key === "P" || evt.key === "ArrowLeft") prevImage();
-  if (key === "N" || evt.key === "ArrowRight") nextImage();
+  if (evt.code === "Space" || evt.key === " " || evt.key === "Spacebar" || key === "N" || evt.key === "ArrowRight") {
+    evt.preventDefault();
+    nextImage();
+    return;
+  }
+  if (key === "P" || evt.key === "ArrowLeft") {
+    evt.preventDefault();
+    prevImage();
+    return;
+  }
 
   // Undo (Ctrl+Z)
   if (evt.ctrlKey && key === "Z") {
@@ -1475,13 +1492,14 @@ function onKeyDown(evt) {
     return;
   }
 
-  // Cycle visibility (Space or V)
-  if (evt.key === " " || key === "V") {
+  // Cycle visibility (V)
+  if (key === "V" && !evt.ctrlKey) {
     evt.preventDefault();
     const activeInst = getActiveInstance();
     const currentVis = activeInst.keypoints[appState.selectedKptIndex].v;
     const nextVis = (currentVis + 1) % 3;
     setVisibility(nextVis);
+    return;
   }
 
   // Reset View (R)

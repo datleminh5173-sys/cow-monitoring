@@ -56,7 +56,7 @@ class InferencePipeline:
         self.model_manager = model_manager
         self.visualizer = visualizer
         self.persistent_tracker = PersistentCowTracker(
-            max_missed_frames=8,
+            max_missed_frames=45,
             iou_match_thresh=0.28,
             center_dist_thresh=0.42,
             alpha_box=0.45,
@@ -442,7 +442,7 @@ class InferencePipeline:
                                     cow_id=trk.track_id,
                                     alert_type="lameness",
                                     severity="critical",
-                                    message=f"Bò #{trk.track_id}: Phát hiện què nặng (Sprecher {trk.locomotion_score})",
+                                    message=f"Bò #{trk.track_id}: {trk.locomotion_label}",
                                     confidence=0.90,
                                     health_score=trk.health_score,
                                     recommendation=trk.recommendation,
@@ -452,7 +452,7 @@ class InferencePipeline:
                                     cow_id=trk.track_id,
                                     alert_type="lameness",
                                     severity="check_required",
-                                    message=f"Bò #{trk.track_id}: Nghi ngờ què nhẹ (Sprecher {trk.locomotion_score})",
+                                    message=f"Bò #{trk.track_id}: {trk.locomotion_label}",
                                     confidence=0.75,
                                     health_score=trk.health_score,
                                     recommendation=trk.recommendation,
@@ -490,41 +490,136 @@ class InferencePipeline:
                         except Exception as e:
                             pass
 
-                    # --- Step 7: 🏷️ Realtime Cow Ear Tag Detection (If layer_eartag is toggled) ---
+                    # --- Step 7: 🏷️ Realtime Cow Ear Tag Detection & Batch OCR (If layer_eartag is toggled) ---
                     eartags_list = []
-                    if getattr(config, "layer_eartag", True):
-                        # Smart Frame-Skipping: Run Ear Tag detector every 8 frames and only when cows are present (saves 87.5% GPU compute)
-                        should_detect_tags = (self._frame_count - self._last_tag_frame >= 8) and len(active_tracks) > 0
+                    if getattr(config, "layer_eartag", True) and len(active_tracks) > 0:
+                        # Adaptive detection frequency: run every 6 frames or when new untagged cows enter
+                        has_untagged_cows = any(t.eartag is None for t in active_tracks)
+                        stride_tags = 4 if has_untagged_cows else 8
+                        should_detect_tags = (self._frame_count - self._last_tag_frame >= stride_tags)
+
                         if should_detect_tags:
                             self._last_tag_frame = self._frame_count
                             try:
                                 eartag_m = self.model_manager.get_eartag_model()
                                 if eartag_m is not None:
-                                    tag_conf = getattr(config, "eartag_conf", 0.28)
+                                    tag_conf = getattr(config, "eartag_conf", 0.25)
                                     tag_imgsz = min(640, config.imgsz)
                                     tag_res = eartag_m.predict(frame, imgsz=tag_imgsz, conf=tag_conf, device=config.device, verbose=False)[0]
                                     new_tags = []
+
                                     if tag_res.boxes is not None and len(tag_res.boxes) > 0:
                                         t_boxes = tag_res.boxes.xyxy.cpu().numpy()
                                         t_confs = tag_res.boxes.conf.cpu().numpy()
+                                        ocr_eng = self.model_manager.get_ocr_engine()
+                                        fh, fw = frame.shape[:2]
+
+                                        crops_to_ocr = []
+                                        tag_meta_list = []
+
                                         for tb, tc in zip(t_boxes, t_confs):
-                                            matched_tid = None
-                                            tx_c = (tb[0] + tb[2]) / 2.0
-                                            ty_c = (tb[1] + tb[3]) / 2.0
+                                            tx_c = float(tb[0] + tb[2]) * 0.5
+                                            ty_c = float(tb[1] + tb[3]) * 0.5
+
+                                            # Anatomical matching: Prioritize distance to Head Keypoint #0 or Neck #1
+                                            best_trk = None
+                                            best_dist = 999999.0
                                             for trk in active_tracks:
                                                 cb = trk.box
-                                                if cb[0] <= tx_c <= cb[2] and cb[1] <= ty_c <= cb[3]:
-                                                    matched_tid = trk.track_id
-                                                    break
-                                            new_tags.append({
+                                                # First check if inside cow bounding box (with slight 15% tolerance)
+                                                pw = (cb[2] - cb[0]) * 0.15
+                                                ph = (cb[3] - cb[1]) * 0.15
+                                                if (cb[0] - pw) <= tx_c <= (cb[2] + pw) and (cb[1] - ph) <= ty_c <= (cb[3] + ph):
+                                                    if trk.kpts is not None and len(trk.kpts) >= 2 and trk.kpts[0][2] >= 0.15:
+                                                        hx, hy = trk.kpts[0][0], trk.kpts[0][1]
+                                                        d = float(np.hypot(tx_c - hx, ty_c - hy))
+                                                    else:
+                                                        d = float(np.hypot(tx_c - (cb[0] + cb[2]) * 0.5, ty_c - (cb[1] + cb[3]) * 0.5))
+                                                    if d < best_dist:
+                                                        best_dist = d
+                                                        best_trk = trk
+
+                                            bx1 = max(0, min(fw - 1, int(tb[0])))
+                                            by1 = max(0, min(fh - 1, int(tb[1])))
+                                            bx2 = max(0, min(fw - 1, int(tb[2])))
+                                            by2 = max(0, min(fh - 1, int(tb[3])))
+
+                                            tag_meta = {
                                                 "box": tb,
                                                 "conf": float(tc),
-                                                "cow_id": matched_tid
-                                            })
-                                    self._cached_eartags = new_tags
+                                                "cow_id": best_trk.track_id if best_trk else None,
+                                                "trk": best_trk,
+                                                "tag_text": best_trk.eartag if (best_trk and best_trk.eartag) else "",
+                                                "ocr_conf": best_trk.eartag_conf if (best_trk and best_trk.eartag) else 0.0,
+                                                "is_locked": best_trk.is_eartag_locked if best_trk else False,
+                                            }
+
+                                            if (bx2 - bx1) >= 8 and (by2 - by1) >= 8:
+                                                tag_crop = frame[by1:by2, bx1:bx2]
+                                                crops_to_ocr.append(tag_crop)
+                                                tag_meta_list.append(tag_meta)
+                                            else:
+                                                tag_meta_list.append(tag_meta)
+
+                                        # Vectorized Batch OCR
+                                        if ocr_eng is not None and len(crops_to_ocr) > 0:
+                                            try:
+                                                ocr_results = ocr_eng.read_tags_batch(crops_to_ocr)
+                                                for meta, (read_text, r_conf) in zip(tag_meta_list, ocr_results):
+                                                    if read_text:
+                                                        meta["tag_text"] = read_text
+                                                        meta["ocr_conf"] = float(r_conf)
+                                                        if meta["trk"] is not None:
+                                                            meta["trk"].update_eartag(read_text, r_conf)
+                                                            meta["tag_text"] = meta["trk"].eartag or read_text
+                                                            meta["ocr_conf"] = meta["trk"].eartag_conf
+                                                            meta["is_locked"] = meta["trk"].is_eartag_locked
+                                            except Exception:
+                                                pass
+
+                                        self._cached_eartags = tag_meta_list
                             except Exception:
                                 pass
+
+                        # Keep tracked cows' verified tags synchronized in HUD
+                        for c_tag in self._cached_eartags:
+                            cid = c_tag.get("cow_id")
+                            if cid is not None:
+                                for trk in active_tracks:
+                                    if trk.track_id == cid and trk.eartag:
+                                        c_tag["tag_text"] = trk.eartag
+                                        c_tag["is_locked"] = trk.is_eartag_locked
+                                        break
                         eartags_list = self._cached_eartags
+
+                    # --- Step 8: 🥛 Realtime Cow Udder Health & Mastitis Classification ---
+                    if getattr(config, "layer_mastitis", True) and len(active_tracks) > 0 and (self._frame_count % 12 == 0):
+                        try:
+                            mastitis_m = self.model_manager.get_mastitis_model()
+                            if mastitis_m is not None:
+                                fh, fw = frame.shape[:2]
+                                for trk in active_tracks:
+                                    cb = trk.box
+                                    cw = cb[2] - cb[0]
+                                    ch = cb[3] - cb[1]
+                                    if cw >= 30 and ch >= 30:
+                                        # Crop lower-middle belly/udder zone (lower 40% height, middle 50% width)
+                                        ux1 = max(0, int(cb[0] + cw * 0.20))
+                                        ux2 = min(fw, int(cb[2] - cw * 0.15))
+                                        uy1 = max(0, int(cb[1] + ch * 0.45))
+                                        uy2 = min(fh, int(cb[3] - ch * 0.05))
+                                        if (ux2 - ux1) >= 20 and (uy2 - uy1) >= 20:
+                                            udder_crop = frame[uy1:uy2, ux1:ux2]
+                                            m_res = mastitis_m.predict(udder_crop, imgsz=224, device=config.device, verbose=False)[0]
+                                            top_cls = m_res.names[m_res.probs.top1]
+                                            top_conf = float(m_res.probs.top1conf.item())
+                                            is_mastitis = (top_cls == "mastitis_positive")
+                                            trk.update_mastitis(is_mastitis, top_conf)
+                        except Exception:
+                            pass
+
+                    # Refresh health summaries with latest mastitis & milk yield state
+                    health_summaries = [trk.get_health_summary() for trk in active_tracks]
 
                     kpts_arr = np.array(kpts_mapped, dtype=np.float32) if (kpts_mapped and len(kpts_mapped) > 0) else None
 
@@ -608,8 +703,8 @@ class InferencePipeline:
                         else:
                             boxes, confs, clses, kpts, track_ids, masks = raw_boxes, raw_confs, raw_clses, raw_kpts, raw_track_ids, raw_masks
 
-                        # 🚀 Fast Batch Pose Rescue: Ensure ALL cows get full 16-keypoint skeletons at 20+ FPS!
-                        if config.mode == "pose" and config.layer_skeleton and len(boxes) > 0:
+                        # 🚀 Fast Batch Pose Rescue: Only when crop_zoom_pose is explicitly enabled
+                        if getattr(config, "crop_zoom_pose", False) and config.mode == "pose" and config.layer_skeleton and len(boxes) > 0:
                             missing_indices = []
                             crops = []
                             crop_offsets = []
@@ -634,6 +729,8 @@ class InferencePipeline:
                                         crops.append(frame[cy1:cy2, cx1:cx2])
                                         crop_offsets.append((cx1, cy1))
                                         missing_indices.append(b_i)
+                                    if len(crops) >= 3:
+                                        break
 
                             if crops:
                                 try:
@@ -689,6 +786,9 @@ class InferencePipeline:
                                     if tag_res.boxes is not None and len(tag_res.boxes) > 0:
                                         t_boxes = tag_res.boxes.xyxy.cpu().numpy()
                                         t_confs = tag_res.boxes.conf.cpu().numpy()
+                                        ocr_eng = self.model_manager.get_ocr_engine()
+                                        fh, fw = frame.shape[:2]
+
                                         for tb, tc in zip(t_boxes, t_confs):
                                             matched_tid = None
                                             tx_c = (tb[0] + tb[2]) / 2.0
@@ -697,10 +797,24 @@ class InferencePipeline:
                                                 if cb[0] <= tx_c <= cb[2] and cb[1] <= ty_c <= cb[3]:
                                                     matched_tid = int(track_ids[b_idx]) if track_ids is not None and b_idx < len(track_ids) else (b_idx + 1)
                                                     break
+
+                                            tag_text = ""
+                                            ocr_conf = 0.0
+                                            bx1 = max(0, min(fw - 1, int(tb[0])))
+                                            by1 = max(0, min(fh - 1, int(tb[1])))
+                                            bx2 = max(0, min(fw - 1, int(tb[2])))
+                                            by2 = max(0, min(fh - 1, int(tb[3])))
+
+                                            if ocr_eng is not None and (bx2 - bx1) >= 8 and (by2 - by1) >= 8:
+                                                tag_crop = frame[by1:by2, bx1:bx2]
+                                                tag_text, ocr_conf = ocr_eng.read_tag(tag_crop)
+
                                             eartags_list.append({
                                                 "box": tb,
                                                 "conf": float(tc),
-                                                "cow_id": matched_tid
+                                                "cow_id": matched_tid,
+                                                "tag_text": tag_text,
+                                                "ocr_conf": float(ocr_conf),
                                             })
                             except Exception as e:
                                 pass

@@ -26,10 +26,10 @@ SKELETON_EDGES = [
     (0, 1, (0, 240, 255)),    # Head to Neck (Cyan)
     (1, 2, (0, 255, 180)),    # Neck to Spine (Mint)
     (2, 9, (0, 255, 100)),    # Spine to Coccyx (Lime)
-    # Right front leg
-    (1, 3, (255, 120, 0)), (3, 4, (255, 170, 0)), (4, 5, (255, 230, 0)),
-    # Left front leg
-    (1, 6, (0, 160, 255)), (6, 7, (0, 200, 255)), (7, 8, (0, 240, 255)),
+    # Right front leg (Withers/Spine -> Leg Root)
+    (2, 3, (255, 120, 0)), (3, 4, (255, 170, 0)), (4, 5, (255, 230, 0)),
+    # Left front leg (Withers/Spine -> Leg Root)
+    (2, 6, (0, 160, 255)), (6, 7, (0, 200, 255)), (7, 8, (0, 240, 255)),
     # Right hind leg
     (9, 10, (230, 0, 255)), (10, 11, (255, 80, 255)), (11, 12, (255, 160, 255)),
     # Left hind leg

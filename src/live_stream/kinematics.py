@@ -119,7 +119,7 @@ class KinematicsEngine:
                 bio.lh_knee_angle = compute_angle_2d((p13[0], p13[1]), (p14[0], p14[1]), (p15[0], p15[1]))
 
             # 2. Compute Spine Arch Angle (Neck -> Spine -> Coccyx)
-            p1, p2, p9 = get_pt(1), get_pt(2), get_pt(9)
+            p0, p1, p2, p9 = get_pt(0), get_pt(1), get_pt(2), get_pt(9)
             if p1[2] > 0.25 and p2[2] > 0.25 and p9[2] > 0.25:
                 bio.spine_arch_angle = compute_angle_2d((p1[0], p1[1]), (p2[0], p2[1]), (p9[0], p9[1]))
 
@@ -140,44 +140,53 @@ class KinematicsEngine:
                 self._last_positions[track_id] = (cx, cy, now)
 
             # 4. Determine Posture (Lying, Standing, Walking, Feeding)
-            # Check aspect ratio & height of spine vs hooves
-            if p2[2] > 0.25 and (p5[2] > 0.25 or p8[2] > 0.25 or p12[2] > 0.25 or p15[2] > 0.25):
+            trk_beh = getattr(track, "behavior_code", None)
+            if trk_beh in ("lying", "standing", "walking", "feeding"):
+                bio.posture = trk_beh
+            elif p2[2] > 0.25 and (p5[2] > 0.25 or p8[2] > 0.25 or p12[2] > 0.25 or p15[2] > 0.25):
                 visible_hoof_ys = [p[1] for p in (p5, p8, p12, p15) if p[2] > 0.25]
                 avg_hoof_y = sum(visible_hoof_ys) / len(visible_hoof_ys) if visible_hoof_ys else p2[1] + 100
                 body_height = avg_hoof_y - p2[1]
                 if body_height < 75.0: # Cow is lying down
                     bio.posture = "lying"
-                elif bio.speed_px_per_sec > 45.0:
-                    bio.posture = "walking"
-                elif p1[1] > p2[1] + 20: # Head lowered near ground
-                    bio.posture = "feeding"
                 else:
-                    bio.posture = "standing"
+                    # Tiêu chuẩn Thú y cho hành vi Ăn cỏ: Mõm/đầu chạm sâu xuống mặt cỏ (ngang hoặc thấp hơn đầu gối trước)
+                    front_knees_y = [p[1] for p in (p4, p7) if p[2] > 0.20]
+                    min_knee_y = min(front_knees_y) if front_knees_y else (p2[1] + body_height * 0.68)
+                    is_grazing = (
+                        p0[2] > 0.20 and p2[2] > 0.20 and
+                        (p0[1] >= min_knee_y - body_height * 0.03) and ((p0[1] - p2[1]) >= body_height * 0.15) and
+                        bio.speed_px_per_sec < 70.0
+                    )
+                    if is_grazing:
+                        bio.posture = "feeding"
+                    elif bio.speed_px_per_sec > 45.0:
+                        bio.posture = "walking"
+                    else:
+                        bio.posture = "standing"
             else:
                 bio.posture = "walking" if bio.speed_px_per_sec > 45.0 else "standing"
 
             bio.dwell_time_sec[bio.posture] = bio.dwell_time_sec.get(bio.posture, 0.0) + dt
 
-            # 5. Evaluate Lameness Score (1 to 5)
-            # - Arch angle < 165 deg indicates arched back (pain reflex)
-            # - Asymmetry between left/right hind limb angles indicates limping
+            # 5. Evaluate 4-Level Mobility Score (DairyCo / AHDB Standard 0..3)
             hind_diff = abs(bio.rh_knee_angle - bio.lh_knee_angle)
             front_diff = abs(bio.rf_knee_angle - bio.lf_knee_angle)
             bio.gait_asymmetry_pct = max(0.0, min(100.0, (hind_diff / max(1.0, bio.rh_knee_angle)) * 100.0))
 
             if bio.posture in ("standing", "walking"):
-                if bio.spine_arch_angle < 155.0 and bio.gait_asymmetry_pct > 25.0:
-                    bio.lameness_score = 4 # Severe Lameness
-                    bio.lameness_label = "Severe (Pain Arch & Limp)"
-                elif bio.spine_arch_angle < 165.0 or bio.gait_asymmetry_pct > 18.0:
-                    bio.lameness_score = 3 # Moderate Lameness
-                    bio.lameness_label = "Moderate (Arched Spine)"
-                elif bio.spine_arch_angle < 172.0 or bio.gait_asymmetry_pct > 12.0:
-                    bio.lameness_score = 2 # Mild Lameness
-                    bio.lameness_label = "Mild (Slight Irregularity)"
+                if bio.spine_arch_angle < 152.0 or bio.gait_asymmetry_pct > 26.0:
+                    bio.lameness_score = 3  # Score 3: Severely Impaired
+                    bio.lameness_label = "Score 3: Què nặng (Severely Impaired)"
+                elif bio.spine_arch_angle < 161.0 or bio.gait_asymmetry_pct > 16.0:
+                    bio.lameness_score = 2  # Score 2: Impaired / Lame
+                    bio.lameness_label = "Score 2: Què rõ (Lame)"
+                elif (bio.posture == "walking" and bio.spine_arch_angle < 167.0) or bio.gait_asymmetry_pct > 10.0:
+                    bio.lameness_score = 1  # Score 1: Imperfect / Early risk
+                    bio.lameness_label = "Score 1: Chớm đau / Nghi ngờ (Imperfect)"
                 else:
-                    bio.lameness_score = 1 # Normal
-                    bio.lameness_label = "Normal (Good Gait)"
+                    bio.lameness_score = 0  # Score 0: Good Mobility
+                    bio.lameness_label = "Score 0: Khỏe mạnh (Good Mobility)"
             else:
                 # When lying down, preserve previous standing score
                 pass

@@ -22,6 +22,7 @@ let state = {
     layer_id: true,
     layer_health: true,
     layer_eartag: true,
+    layer_mastitis: true,
     anti_duplicate: true,
     health_data: [],
     ambient_temperature_c: null,
@@ -398,6 +399,7 @@ function updateToggleChips() {
     setChip('chipId', 'statusId', !!state.layer_id);
     setChip('chipHealth', 'statusHealth', !!state.layer_health);
     setChip('chipEartag', 'statusEartag', !!state.layer_eartag);
+    setChip('chipMastitis', 'statusMastitis', !!state.layer_mastitis);
     setChip('chipDepth', 'statusDepth', !!state.layer_depth);
 }
 
@@ -594,8 +596,9 @@ function renderHealthAnalytics() {
                  style="border:1.5px solid ${cardBorder}; background:${cardBg}; border-radius:8px; padding:10px; transition:all 0.2s ease; cursor:pointer; margin-bottom:8px; ${opacityStyle} ${transformStyle}">
                 
                 <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px">
-                    <div style="font-weight:700; font-size:0.85rem; color:#fff; display:flex; align-items:center; gap:6px">
+                    <div style="font-weight:700; font-size:0.85rem; color:#fff; display:flex; align-items:center; gap:6px; flex-wrap:wrap">
                         <span>🐄 Bò #${cow.track_id}</span>
+                        ${cow.eartag ? `<span style="font-size:0.7rem; font-weight:700; padding:2px 6px; border-radius:4px; background:rgba(255,200,0,0.18); border:1px solid rgba(255,200,0,0.5); color:#ffc800">🏷️ #${cow.eartag}</span>` : ''}
                         <span style="font-size:0.7rem; font-weight:600; padding:2px 6px; border-radius:4px; background:rgba(0,242,254,0.15); color:var(--accent-cyan)">
                             ${cow.behavior || 'Đứng'}
                         </span>
@@ -610,16 +613,28 @@ function renderHealthAnalytics() {
                     ${cow.health_label || '🟢 Khỏe mạnh'}
                 </div>
 
+                <div style="display:flex; align-items:center; gap:6px; margin-bottom:6px; flex-wrap:wrap">
+                    ${cow.mastitis_status === 'mastitis' 
+                        ? '<span style="font-size:0.68rem; font-weight:700; padding:2px 6px; border-radius:4px; background:rgba(255,50,50,0.22); border:1px solid rgba(255,50,50,0.6); color:#ff4466">⚠️ CẢNH BÁO VIÊM VÚ</span>' 
+                        : '<span style="font-size:0.68rem; font-weight:600; padding:2px 6px; border-radius:4px; background:rgba(0,255,150,0.15); border:1px solid rgba(0,255,150,0.3); color:#00ff96">🥛 Bầu vú khỏe mạnh</span>'}
+                    <span style="font-size:0.68rem; font-weight:700; color:${cow.mastitis_status === 'mastitis' ? '#ffaa00' : 'var(--accent-cyan)'}">
+                        🥛 Sữa: ${cow.est_milk_yield_liters || 28.5}L/ngày
+                    </span>
+                </div>
+
                 ${cow.heat_risk_level && cow.heat_risk_level !== 'unknown' ? `<div style="font-size:0.68rem; color:#ffb000; margin-bottom:5px">🌡️ ${cow.heat_risk_label} · THI ${cow.heat_thi}</div>` : ''}
                 ${conditionText ? `<div style="font-size:0.65rem; color:var(--text-sub); margin-bottom:5px">Dấu hiệu theo dõi: ${conditionText}</div>` : ''}
 
                 <div style="display:grid; grid-template-columns:1fr 1fr; gap:4px; font-size:0.68rem; color:var(--text-sub); margin-bottom:6px; background:rgba(0,0,0,0.25); padding:6px; border-radius:4px">
-                    <div>📐 Sống lưng: <strong style="color:#fff">${cow.back_arch_angle || 172}°</strong></div>
-                    <div>⚖️ Lệch bước: <strong style="color:#fff">${cow.step_asymmetry || 0.05}</strong></div>
+                    <div>📐 Góc lưng: <strong style="color:#fff">${cow.back_arch_angle || 172}°</strong></div>
+                    <div>🐮 Góc đầu: <strong style="color:${(cow.head_dev_angle || 45) >= 53 ? 'var(--amber-400)' : 'var(--emerald-400)'}">${cow.head_angle_012 || 135}°</strong></div>
+                    <div>🐾 Chân đau: <strong style="color:${cow.limping_leg && cow.limping_leg !== 'none' ? '#ff4466' : '#fff'}">${cow.limping_leg && cow.limping_leg !== 'none' ? cow.limping_leg : 'Không'}</strong></div>
+                    <div>🚶 Bước đi: <strong style="color:#fff">${cow.willingness_to_walk ? cow.willingness_to_walk.split('(')[0].trim() : 'Tự do'}</strong></div>
                 </div>
 
                 <div style="font-size:0.68rem; color:var(--text-muted); line-height:1.3">
                     💡 Khuyến nghị: <span style="color:#fff">${cow.recommendation || 'Bình thường'}</span>
+                    ${cow.cornell_treatment && cow.locomotion_score > 0 ? `<div style="color:var(--accent-cyan); font-size:0.65rem; margin-top:3px">🩺 Phác đồ Cornell: ${cow.cornell_treatment}</div>` : ''}
                 </div>
             </div>
         `;
@@ -845,6 +860,9 @@ async function setMode(mode) {
     updateToggleChips();
     renderModelList();
 
+    const notice = document.getElementById('statusNotice');
+    if (notice) notice.innerText = `🔄 Đang kích hoạt chế độ: ${mode.toUpperCase()}...`;
+
     try {
         await fetch('/api/settings', {
             method: 'POST',
@@ -857,8 +875,10 @@ async function setMode(mode) {
                 layer_id: state.layer_id
             })
         });
+        if (notice) notice.innerText = `⚡ Đã bật chế độ: ${mode.toUpperCase()}!`;
     } catch (err) {
         console.error('Lỗi cập nhật chế độ:', err);
+        if (notice) notice.innerText = `❌ Lỗi đổi chế độ: ${err.message}`;
     }
     fetchState();
 }
@@ -2266,11 +2286,15 @@ async function playerTogglePlay() {
     try {
         const res = await fetch('/api/player_toggle', { method: 'POST' });
         const data = await res.json();
-        player.is_paused = data.is_paused;
+        if (data && data.state) {
+            player = { ...player, ...data.state };
+        }
+        player.is_paused = data.is_paused ?? player.is_paused;
         const playIcon = document.getElementById('playIcon');
         if (playIcon) playIcon.innerText = player.is_paused ? '▶️' : '⏸️';
         const notice = document.getElementById('statusNotice');
         if (notice) notice.innerText = player.is_paused ? '⏸️ Video đã tạm dừng' : '▶️ Video đang phát';
+        fetchPlayerState();
     } catch (err) {
         console.error('Play toggle error:', err);
     }
@@ -2278,7 +2302,11 @@ async function playerTogglePlay() {
 
 async function playerReplay() {
     try {
-        await fetch('/api/player_replay', { method: 'POST' });
+        const res = await fetch('/api/player_replay', { method: 'POST' });
+        const data = await res.json();
+        if (data && data.state) {
+            player = { ...player, ...data.state };
+        }
         fetchPlayerState();
         const notice = document.getElementById('statusNotice');
         if (notice) notice.innerText = '🔄 Đã phát lại video từ đầu';
@@ -2289,22 +2317,42 @@ async function playerReplay() {
 
 async function playerStep(delta) {
     try {
-        await fetch('/api/player_step', {
+        const d = parseInt(delta) || 1;
+        const res = await fetch('/api/player_step', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ delta })
+            body: JSON.stringify({ delta: d })
         });
+        const data = await res.json();
+        if (data && data.state) {
+            player = { ...player, ...data.state };
+        }
         fetchPlayerState();
         const notice = document.getElementById('statusNotice');
-        if (notice) notice.innerText = `⏭️ Đã chuyển ${delta > 0 ? '+' : ''}${delta} frame`;
+        if (notice) notice.innerText = `⏭️ Đã chuyển ${d > 0 ? '+' : ''}${d} frame`;
     } catch (err) {
         console.error('Step error:', err);
     }
 }
 
 async function playerJump(deltaSeconds) {
-    const deltaFrames = Math.round(deltaSeconds * (player.fps || 30.0));
-    await playerStep(deltaFrames);
+    try {
+        const dSec = parseFloat(deltaSeconds) || 5.0;
+        const res = await fetch('/api/player_jump', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ delta: dSec })
+        });
+        const data = await res.json();
+        if (data && data.state) {
+            player = { ...player, ...data.state };
+        }
+        fetchPlayerState();
+        const notice = document.getElementById('statusNotice');
+        if (notice) notice.innerText = `⏩ Đã ${dSec > 0 ? 'tua tới' : 'lùi'} ${Math.abs(dSec)}s`;
+    } catch (err) {
+        console.error('Jump error:', err);
+    }
 }
 
 async function playerSetSpeed(speedVal) {
@@ -2423,12 +2471,20 @@ function initTimelineScrubber() {
         if (frameTagEl) frameTagEl.innerText = `(Frame ${estFrame}/${player.total_frames || 0})`;
     }
 
-    function sendSeek(pct) {
-        fetch('/api/player_seek', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ percent: pct })
-        }).catch(console.warn);
+    async function sendSeek(pct) {
+        try {
+            const res = await fetch('/api/player_seek', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ percent: pct })
+            });
+            const data = await res.json();
+            if (data && data.state) {
+                player = { ...player, ...data.state };
+            }
+        } catch (err) {
+            console.warn('Seek error:', err);
+        }
     }
 
     // Hover Effect & Tooltip
@@ -2778,22 +2834,41 @@ function renderCowHealthCards(cows) {
         const borderCol = isAlert ? 'var(--rose-400)' : (isWarn ? 'var(--amber-400)' : 'rgba(255,255,255,0.08)');
         const bgCol = isAlert ? 'rgba(244, 63, 94, 0.08)' : (isWarn ? 'rgba(245, 158, 11, 0.05)' : 'rgba(0,0,0,0.3)');
 
-        const loco = c.locomotion_score || 1;
+        const loco = c.locomotion_score !== undefined ? c.locomotion_score : 0;
+        let locoBadge = 'Điểm 0 (Xanh)';
+        let locoTitle = 'Bình thường (Normal)';
         let locoColor = 'var(--emerald-400)';
-        if (loco === 2) { locoColor = 'var(--cyan-400)'; }
-        else if (loco === 3) { locoColor = 'var(--amber-400)'; }
-        else if (loco >= 4) { locoColor = 'var(--rose-400)'; }
+        let badgeBg = 'rgba(16, 185, 129, 0.15)';
+
+        if (loco === 3) {
+            locoBadge = 'Điểm 3 (Đỏ)';
+            locoTitle = 'Què rất nặng';
+            locoColor = 'var(--rose-400)';
+            badgeBg = 'rgba(244, 63, 94, 0.18)';
+        } else if (loco === 2) {
+            locoBadge = 'Điểm 2 (Cam)';
+            locoTitle = 'Què rõ rệt';
+            locoColor = 'var(--orange-400)';
+            badgeBg = 'rgba(249, 115, 22, 0.18)';
+        } else if (loco === 1) {
+            locoBadge = 'Điểm 1 (Vàng)';
+            locoTitle = 'Khập khiễng nhẹ';
+            locoColor = 'var(--amber-400)';
+            badgeBg = 'rgba(245, 158, 11, 0.18)';
+        }
 
         const dwell = c.dwell_sec || {};
         const dwellStr = `Ăn: ${Math.round(dwell.feeding || 0)}s | Đi: ${Math.round(dwell.walking || 0)}s | Nằm: ${Math.round(dwell.lying || 0)}s`;
+        const limpLegStr = c.limping_leg && c.limping_leg !== 'none' ? `<span style="color:${locoColor}; font-weight:700">🦵 ${c.limping_leg}</span>` : '';
+        const trackUpStr = c.tracking_up_status || (c.is_decisive_walk ? 'Khớp bước (Tracking up)' : 'Bình thường');
 
         return `
             <div style="background:${bgCol}; border:1px solid ${borderCol}; border-radius:var(--r-xs); padding:8px 10px; display:flex; flex-direction:column; gap:4px;">
                 <div style="display:flex; justify-content:space-between; align-items:center;">
                     <div style="display:flex; align-items:center; gap:6px;">
                         <span style="font-weight:800; font-size:0.78rem; color:#fff; font-family:var(--font-mono)">BÒ #${c.track_id}</span>
-                        <span style="font-size:0.65rem; padding:1px 5px; border-radius:3px; font-weight:700; background:rgba(0,0,0,0.4); border:1px solid ${locoColor}; color:${locoColor}">
-                            Sprecher ${loco}/5
+                        <span style="font-size:0.65rem; padding:2px 6px; border-radius:3px; font-weight:700; background:${badgeBg}; border:1px solid ${locoColor}; color:${locoColor}">
+                            ${locoBadge}: ${locoTitle}
                         </span>
                     </div>
                     <span style="font-size:0.72rem; font-weight:700; color:${locoColor}; font-family:var(--font-mono)">
@@ -2801,19 +2876,25 @@ function renderCowHealthCards(cows) {
                     </span>
                 </div>
 
-                <div style="display:flex; justify-content:space-between; font-size:0.66rem; color:var(--text-secondary);">
-                    <span>Trạng thái: <strong style="color:#fff">${c.behavior || 'Đang theo dõi'}</strong></span>
-                    <span>Lưng: <strong style="color:${c.back_arch_angle < 160 ? 'var(--rose-400)' : 'var(--emerald-400)'}">${c.back_arch_angle || 180}°</strong></span>
-                    <span>Lệch: <strong style="color:${c.step_asymmetry > 0.35 ? 'var(--rose-400)' : 'var(--emerald-400)'}">${Math.round((c.step_asymmetry || 0) * 100)}%</strong></span>
+                <div style="display:flex; justify-content:space-between; font-size:0.66rem; color:var(--text-secondary); margin-top:2px;">
+                    <span>Dáng: <strong style="color:#fff">${c.behavior || 'Đang theo dõi'}</strong></span>
+                    <span>Lưng: <strong style="color:${c.back_arch_angle < 138 ? 'var(--rose-400)' : (c.back_arch_angle < 149 ? 'var(--amber-400)' : 'var(--emerald-400)')}">${c.back_arch_angle || 175}°</strong></span>
+                    <span>Đầu 0-1-2: <strong style="color:${(c.head_dev_angle || 45) >= 53 ? 'var(--amber-400)' : 'var(--emerald-400)'}">${c.head_angle_012 || 135}°</strong></span>
+                    <span>Lệch tì: <strong style="color:${c.stance_asymmetry > 0.22 ? 'var(--rose-400)' : 'var(--emerald-400)'}">${Math.round((c.stance_asymmetry || 0) * 100)}%</strong></span>
                 </div>
 
-                <div style="font-size:0.62rem; color:var(--text-tertiary); font-family:var(--font-mono)">
+                <div style="display:flex; justify-content:space-between; font-size:0.64rem; color:var(--text-tertiary); margin-top:1px;">
+                    <span>Bước: <strong style="color:${c.tracking_up ? 'var(--emerald-400)' : 'var(--amber-400)'}">${trackUpStr}</strong></span>
+                    ${limpLegStr ? `<span>${limpLegStr}</span>` : `<span>Nhịp: <strong>${c.is_decisive_walk ? 'Đi dứt khoát' : 'Ổn định'}</strong></span>`}
+                </div>
+
+                <div style="font-size:0.62rem; color:var(--text-tertiary); font-family:var(--font-mono); margin-top:1px;">
                     ⏱️ ${dwellStr}
                 </div>
 
                 ${c.recommendation ? `
-                    <div style="font-size:0.65rem; color:${isAlert ? 'var(--rose-300)' : (isWarn ? 'var(--amber-300)' : 'var(--emerald-300)')}; background:rgba(0,0,0,0.25); padding:3px 6px; border-radius:3px; margin-top:2px;">
-                        💡 ${c.recommendation}
+                    <div style="font-size:0.65rem; color:${isAlert ? 'var(--rose-300)' : (isWarn ? 'var(--amber-300)' : 'var(--emerald-300)')}; background:rgba(0,0,0,0.3); padding:4px 6px; border-radius:3px; margin-top:2px; border-left:2px solid ${locoColor}">
+                        <strong>📋 Hành động:</strong> ${c.recommendation}
                     </div>
                 ` : ''}
             </div>
@@ -3020,6 +3101,194 @@ async function approveCurrentFeedAction() {
     }
 }
 
+// =========================================================================
+// 8. HEALTH ANALYTICS & EAR TAG OCR DASHBOARD
+// =========================================================================
+let _currentHealthFilter = 'all';
+let _currentEarTagQuery = '';
+
+function filterHealthCategory(category) {
+    _currentHealthFilter = category;
+    document.querySelectorAll('.health-filter-btn').forEach(btn => btn.classList.remove('active'));
+    if (category === 'all') document.getElementById('btnFilterAll')?.classList.add('active');
+    else if (category === 'healthy') document.getElementById('btnFilterHealthy')?.classList.add('active');
+    else if (category === 'warn') document.getElementById('btnFilterWarn')?.classList.add('active');
+    else if (category === 'alert') document.getElementById('btnFilterAlert')?.classList.add('active');
+    renderHealthAnalytics();
+}
+
+function onSearchEarTag(query) {
+    _currentEarTagQuery = (query || '').trim().toLowerCase();
+    renderHealthAnalytics();
+}
+
+async function focusCowTarget(cowId) {
+    try {
+        const nextId = (state.focused_cow_id === cowId) ? null : cowId;
+        await fetch('/api/settings', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ focused_cow_id: nextId, clear_focus: nextId === null })
+        });
+        state.focused_cow_id = nextId;
+        renderHealthAnalytics();
+    } catch (e) {
+        console.error('Failed to focus cow target:', e);
+    }
+}
+
+async function renderHealthAnalytics() {
+    try {
+        const res = await fetch('/api/health_analytics');
+        const data = await res.json();
+        if (!data || !Array.isArray(data.cows)) return;
+
+        // Top summary metrics
+        const totalEl = document.getElementById('statTotalCount');
+        const healthyEl = document.getElementById('statHealthyCount');
+        const warnEl = document.getElementById('statWarnCount');
+        const alertEl = document.getElementById('statAlertCount');
+        const activeBadge = document.getElementById('activeCowsCountBadge');
+
+        if (totalEl) totalEl.innerText = data.total_active_cows || 0;
+        if (healthyEl) healthyEl.innerText = data.healthy_count || 0;
+        if (warnEl) warnEl.innerText = data.warning_count || 0;
+        if (alertEl) alertEl.innerText = data.alert_count || 0;
+        if (activeBadge) activeBadge.innerText = `${data.total_active_cows || 0} con`;
+
+        // Filter cows
+        let cows = data.cows;
+        if (_currentHealthFilter === 'healthy') {
+            cows = cows.filter(c => c.health_status === 'HEALTHY');
+        } else if (_currentHealthFilter === 'warn') {
+            cows = cows.filter(c => (c.health_status || '').includes('WARN') || c.locomotion_score === 1);
+        } else if (_currentHealthFilter === 'alert') {
+            cows = cows.filter(c => (c.health_status || '').includes('ALERT') || c.locomotion_score >= 2);
+        }
+
+        if (_currentEarTagQuery) {
+            cows = cows.filter(c => {
+                const tagStr = String(c.eartag || '').toLowerCase();
+                const idStr = String(c.track_id || '').toLowerCase();
+                return tagStr.includes(_currentEarTagQuery) || idStr.includes(_currentEarTagQuery);
+            });
+        }
+
+        const container = document.getElementById('cowHealthListContainer');
+        if (!container) return;
+
+        if (cows.length === 0) {
+            container.innerHTML = `
+                <div style="text-align:center; color:var(--text-tertiary); font-size:0.75rem; padding:16px 0;">
+                    ${data.total_active_cows === 0 ? 'Không có cá thể bò nào trong khung hình.' : 'Không có bò nào khớp bộ lọc.'}
+                </div>
+            `;
+            return;
+        }
+
+        let html = '';
+        for (const cow of cows) {
+            const isFocused = state.focused_cow_id === cow.track_id;
+            const locoScore = cow.locomotion_score || 0;
+            const healthScore = Number(cow.health_score || 95).toFixed(0);
+            const isLocked = Boolean(cow.is_eartag_locked);
+            const eartag = cow.eartag;
+            const behavior = (cow.behavior || 'Đứng').split('(')[0].trim();
+
+            let borderCol = 'rgba(255,255,255,0.08)';
+            let statusBadgeClass = 'count-healthy';
+            let statusBadgeText = 'BÌNH THƯỜNG (SCORE 0)';
+
+            if (locoScore === 3 || cow.health_status === 'ALERT_LAMENESS_SEVERE') {
+                borderCol = 'rgba(239, 68, 68, 0.4)';
+                statusBadgeText = '🔴 QUÈ NẶNG (SCORE 3)';
+            } else if (locoScore === 2) {
+                borderCol = 'rgba(249, 115, 22, 0.4)';
+                statusBadgeText = '🟠 QUÈ RÕ (SCORE 2)';
+            } else if (locoScore === 1 || (cow.health_status || '').includes('WARN')) {
+                borderCol = 'rgba(234, 179, 8, 0.4)';
+                statusBadgeText = '🟡 KHẬP KHIỄNG (SCORE 1)';
+            } else {
+                borderCol = 'rgba(16, 185, 129, 0.3)';
+                statusBadgeText = '🟢 BÌNH THƯỜNG (SCORE 0)';
+            }
+
+            const focusStyle = isFocused ? 'border-color:var(--cyan-400); box-shadow: 0 0 10px rgba(0, 242, 254, 0.35); background:rgba(0, 242, 254, 0.06);' : `border-color:${borderCol};`;
+
+            // Ear Tag Badge Display
+            let tagBadgeHtml = '';
+            if (eartag && isLocked) {
+                tagBadgeHtml = `<span style="font-size:0.68rem; background:rgba(16, 185, 129, 0.2); border:1px solid #10b981; color:#10b981; padding:1px 6px; border-radius:4px; font-weight:700; font-family:var(--font-mono)">🏷️ #${eartag} 🔒</span>`;
+            } else if (eartag) {
+                tagBadgeHtml = `<span style="font-size:0.68rem; background:rgba(234, 179, 8, 0.2); border:1px solid #eab308; color:#eab308; padding:1px 6px; border-radius:4px; font-weight:700; font-family:var(--font-mono)">🏷️ #${eartag}</span>`;
+            } else {
+                tagBadgeHtml = `<span style="font-size:0.65rem; color:var(--text-tertiary);">Chưa quét thẻ</span>`;
+            }
+
+            html += `
+                <div onclick="focusCowTarget(${cow.track_id})" style="cursor:pointer; background:rgba(0,0,0,0.35); border:1px solid; border-radius:6px; padding:8px 10px; transition:all 0.2s ease; ${focusStyle}" title="Nhấp để khóa theo dõi riêng con bò này">
+                    <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:4px;">
+                        <div style="display:flex; align-items:center; gap:6px;">
+                            <span style="font-weight:800; font-size:0.80rem; color:#fff;">🐮 Bò #${cow.track_id}</span>
+                            ${tagBadgeHtml}
+                        </div>
+                        <span style="font-size:0.75rem; font-weight:800; color:var(--cyan-400); font-family:var(--font-mono);">${healthScore} pts</span>
+                    </div>
+
+                    <div style="display:flex; justify-content:space-between; align-items:center; font-size:0.68rem; color:var(--text-secondary); margin-top:3px;">
+                        <span style="font-weight:600;">${statusBadgeText}</span>
+                        <span style="background:rgba(255,255,255,0.06); padding:1px 5px; border-radius:3px;">${behavior}</span>
+                    </div>
+
+                    ${cow.mastitis_status === 'mastitis' ? `
+                    <div style="margin-top:4px; font-size:0.65rem; color:var(--rose-400); font-weight:700; background:rgba(244,63,94,0.15); border:1px solid var(--rose-400); padding:2px 6px; border-radius:3px;">
+                        🥛 Cảnh báo Viêm Vú | Sữa: ${(cow.est_milk_yield_liters || 18).toFixed(1)}L/ngày
+                    </div>` : ''}
+                </div>
+            `;
+        }
+
+        container.innerHTML = html;
+
+        // Alerts container
+        const alertsContainer = document.getElementById('healthAlertsListContainer');
+        const pendingBadge = document.getElementById('pendingAlertsBadge');
+        if (alertsContainer) {
+            const urgentCows = data.cows.filter(c => (c.health_status || '').includes('ALERT') || c.locomotion_score >= 2 || c.mastitis_status === 'mastitis');
+            if (pendingBadge) pendingBadge.innerText = `${urgentCows.length} Cảnh báo`;
+
+            if (urgentCows.length === 0) {
+                alertsContainer.innerHTML = `
+                    <div style="text-align:center; color:var(--text-tertiary); font-size:0.72rem; padding:12px 0;">
+                        Chưa có cảnh báo nào cần duyệt.
+                    </div>
+                `;
+            } else {
+                let alertHtml = '';
+                for (const u of urgentCows) {
+                    const tagLabel = u.eartag ? `(Thẻ: #${u.eartag})` : '';
+                    alertHtml += `
+                        <div style="background:rgba(239, 68, 68, 0.12); border:1px solid rgba(239, 68, 68, 0.35); border-radius:4px; padding:6px 8px; font-size:0.68rem;">
+                            <div style="font-weight:700; color:var(--rose-400); display:flex; justify-content:space-between;">
+                                <span>🚨 Bò #${u.track_id} ${tagLabel}</span>
+                                <span>${u.locomotion_score >= 2 ? 'Què chân' : 'Bất thường'}</span>
+                            </div>
+                            <div style="color:var(--text-secondary); margin-top:2px;">
+                                ${u.recommendation || 'Cần kiểm tra móng và khám thú y.'}
+                            </div>
+                        </div>
+                    `;
+                }
+                alertsContainer.innerHTML = alertHtml;
+            }
+        }
+
+    } catch (err) {
+        console.error('Failed to render health analytics:', err);
+    }
+}
+
+// 9. Periodic Background Workers
 setInterval(() => {
     const healthPanel = document.getElementById('panelHealth');
     if (healthPanel && healthPanel.classList.contains('active')) {
@@ -3030,7 +3299,7 @@ setInterval(() => {
     if (feedPanel && feedPanel.classList.contains('active')) {
         refreshFeedStatus();
     }
-}, 1500);
+}, 1200);
 
 
 

@@ -8,6 +8,103 @@ import cv2
 
 from src.health.heat_stress import calculate_thi, classify_thi
 
+# Standard 4-Level Bovine Mobility Scoring System (Official AHDB / DairyCo Protocol)
+BOVINE_MOBILITY_STANDARDS = {
+    0: {
+        "score": 0,
+        "farm_score": 1,
+        "farm_label": "FARM 1: Lành lặn (Sound)",
+        "name": "Bình thường (Normal)",
+        "color_name": "Màu Xanh",
+        "color_bgr": (50, 255, 120),  # Neon Green BGR
+        "color_hex": "#10b981",
+        "badge_tag": "DIEM 0: BINH THUONG",
+        "willingness_to_walk": "Tự do, nhịp nhàng (Moves freely & fluidly)",
+        "signs": [
+            "Đi đều đặn, nhịp nhàng, theo kịp tốc độ của đàn.",
+            "Bước chân sau giẫm đúng/khớp vào vị trí chân trước vừa nhấc lên (tracking up).",
+            "Lực tì đều trên cả 4 chân.",
+            "Lưng phẳng (thẳng), đầu giữ thăng bằng ổn định."
+        ],
+        "action": "Không cần can thiệp, theo dõi định kỳ.",
+        "cornell_etiologies": [],
+        "cornell_treatment": "Duy trì chuồng trại khô ráo, tắm móng định kỳ phòng ngừa.",
+        "health_status": "HEALTHY",
+    },
+    1: {
+        "score": 1,
+        "farm_score": 1,
+        "farm_label": "FARM 1: Lành lặn / Nhẹ (Sound / Stiff)",
+        "name": "Khập khiễng nhẹ (Walks unevenly)",
+        "color_name": "Màu Vàng",
+        "color_bgr": (0, 215, 255),  # Vibrant Gold / Yellow BGR
+        "color_hex": "#f59e0b",
+        "badge_tag": "DIEM 1: KHAP KHIENG NHE",
+        "willingness_to_walk": "Hơi cứng đờ nhưng vẫn tự do (Slightly stiff)",
+        "signs": [
+            "Bắt đầu có dấu hiệu sớm: bước đi hơi lệch nhịp nhưng vẫn theo kịp đàn.",
+            "Bước chân ngắn hơn bình thường, chân sau không giẫm tới vị trí chân trước (Under-tracking).",
+            "Lưng hơi cong nhẹ khi di chuyển, đầu hơi cúi nhẹ.",
+            "Khó phân biệt chính xác chân nào bị đau nếu không nhìn kỹ."
+        ],
+        "action": "Ghi lại số tai/số hiệu bò, theo dõi sát và kiểm tra móng sớm.",
+        "cornell_etiologies": [
+            "Giai đoạn sớm của nứt đường trắng (White Line) hoặc mài mòn móng không đều."
+        ],
+        "cornell_treatment": "Kiểm tra bàn chân khi vắt sữa, tỉa chỉnh nhẹ bề mặt móng nếu cần.",
+        "health_status": "WARN_LAMENESS_MILD",
+    },
+    2: {
+        "score": 2,
+        "farm_score": 2,
+        "farm_label": "FARM 2: Què vừa (Moderately Lame)",
+        "name": "Què rõ rệt (Lame)",
+        "color_name": "Màu Cam",
+        "color_bgr": (0, 140, 255),  # Orange BGR
+        "color_hex": "#f97316",
+        "badge_tag": "DIEM 2: QUE RO RET",
+        "willingness_to_walk": "Chậm chạp, rụt rè né tì lực (Reluctant, favors limb)",
+        "signs": [
+            "Đi chậm hơn bình thường, hay dừng lại trên đường đi.",
+            "Nhận biết rõ ràng chân nào bị đau: chân đau bước rụt rè, chân lành bước nhanh qua để đỡ lực.",
+            "Lưng cong vồng lên (gù lưng) khi đi.",
+            "Đầu gật gù/nhấp nhô mạnh theo từng nhịp chân bước (Head bobbing)."
+        ],
+        "action": "Bắt buộc tách đàn kiểm tra móng và điều trị trong vòng 24 giờ.",
+        "cornell_etiologies": [
+            "Tổn thương móng: Loét lòng móng (Sole Ulcer), Bệnh đường trắng (White Line Disease), Cấn dập dị vật (Traumatic Sole).",
+            "Bệnh truyền nhiễm kẽ móng: Viêm da ngón / Mụn cóc gót chân (Digital Dermatitis / Hairy heel wart)."
+        ],
+        "cornell_treatment": "Nhấc móng gọt tỉa (hoof trimming), dán guốc đệm nâng chân đau (hoof block), tắm móng dung dịch CuSO4 / Formalin.",
+        "health_status": "WARN_LAMENESS_MILD",
+    },
+    3: {
+        "score": 3,
+        "farm_score": 3,
+        "farm_label": "FARM 3: Què rất nặng (Severely Lame)",
+        "name": "Què rất nặng (Very lame)",
+        "color_name": "Màu Đỏ",
+        "color_bgr": (40, 40, 240),  # Neon Red BGR
+        "color_hex": "#ef4444",
+        "badge_tag": "DIEM 3: QUE RAT NANG",
+        "willingness_to_walk": "Rất miễn cưỡng, cần thúc giục (Drastically diminished / Needs encouragement)",
+        "signs": [
+            "Đi cực kỳ chậm, thường xuyên dừng lại hoặc nằm bệt xuống, tụt lại phía sau không theo kịp đàn.",
+            "Đau dữ dội ở 1 hoặc nhiều chân, gần như không dám tì lực lên chân đau.",
+            "Lưng gù cong gập cả khi đứng và đi, đầu cúi gục gập xuống liên tục.",
+            "Không thể đi lại bình thường (di chuyển 3 chân hoặc từ chối đứng dậy)."
+        ],
+        "action": "Can thiệp thú y khẩn cấp ngay lập tức, chuyển sang chuồng đệm rơm mềm gần vắt sữa, tránh đi xa.",
+        "cornell_etiologies": [
+            "Nhiễm trùng cấp tính: Thối móng hoại tử (Foot Rot - sưng kẽ móng, mùi thối).",
+            "Nhiễm trùng sâu: Viêm hoại tử bao gân/khớp ngón (Deep Digital Sepsis - sưng to lan lên cổ chân, khó chữa).",
+            "Áp xe móng vỡ mủ hoặc gãy nứt xương/gân bàn chân."
+        ],
+        "cornell_treatment": "Khám thú y khẩn: tiêm kháng sinh toàn thân (systemic antibiotics) nếu nghi Foot Rot, băng bó chuyên sâu, cách ly nuôi chuồng riêng mềm.",
+        "health_status": "ALERT_LAMENESS_SEVERE",
+    }
+}
+
 class TrackSmoother:
     """High-Speed Responsive EMA smoother for bounding box stabilization without trailing drag."""
 
@@ -303,17 +400,26 @@ class CowTrack:
         # Realtime Health & Disease Metrics
         self.center_history: list[tuple[float, float]] = []
         self.velocity: float = 0.0
+        self.net_velocity: float = 0.0      # Vận tốc tịnh tiến thực tế qua 8 frames (loại bỏ rung lắc hộp tọa độ)
         self.behavior: str = "Đứng (Standing)"
         self.behavior_code: str = "standing"
         self.back_arch_angle: float = 172.0
         self.arch_height: float = 0.0
         self.step_asymmetry: float = 0.05
         self.head_bob: float = 0.0
-        self.health_score: float = 95.0
+        self.health_score: float = 96.0
         self.health_status: str = "HEALTHY"
-        self.health_label: str = "🟢 Khỏe mạnh"
+        self.health_label: str = "🟢 Điểm 0: Bình thường (Normal)"
         self.health_color: tuple[int, int, int] = (50, 255, 120)  # Green BGR
-        self.recommendation: str = "Bình thường"
+        self.recommendation: str = BOVINE_MOBILITY_STANDARDS[0]["action"]
+        self.locomotion_score: int = 0
+        self.locomotion_label: str = "Điểm 0: Bình thường (Normal)"
+        self.locomotion_signs: list[str] = list(BOVINE_MOBILITY_STANDARDS[0]["signs"])
+        self.head_angle_012: float = 135.0  # Góc đỉnh cổ 0-1-2 (Bình thường: ~135°, Cong gập: <= 125°)
+        self.head_dev_angle: float = 45.0   # Góc lệch gập đầu so với sống lưng (Bình thường: <= 48°, Đau/Cúi/Còng lưng: >= 54°)
+        self.head_drop_pct: float = 12.0    # Độ chúc đầu so với vai (% chiều dài thân)
+        self.has_walking_history: bool = False  # Đã từng quan sát thấy bò bước đi
+        self.last_walking_score: int = 0     # Điểm di chuyển gần nhất khi bò bước đi
         self.ambient_temperature_c: float | None = None
         self.ambient_humidity_pct: float | None = None
         self.heat_thi: float | None = None
@@ -327,14 +433,136 @@ class CowTrack:
         self.feeding_counter: int = 0
         self.lameness_alert_counter: int = 0
         self.lameness_warn_counter: int = 0
-        self.locomotion_score: int = 1
-        self.locomotion_label: str = "Bình thường (Sprecher 1)"
+        self.score1_counter: int = 0
+        self.lameness_hold_frames: int = 0
+        self.head_bobbing: float = 0.0
+        self.head_y_history: list[float] = []
+        self.head_dev_history: list[float] = []
+        self.head_p2p_pct: float = 0.0      # Dao động đỉnh-đáy của đầu (% chiều dài thân)
+        self.head_dev_std: float = 0.0      # Độ lệch chuẩn góc đầu (đi đều <= 4.0°, cúi lên cúi xuống >= 7.5°)
+        self.is_lame_head_bob: bool = False # Đầu cúi lên cúi xuống né đau (Head Bobbing antalgic gait)
+        self.pelvis_y_history: list[float] = []
+        self.stance_asymmetry: float = 0.0  # Tỉ lệ thời gian tì chân bất đối xứng (1 bước nhẹ 2 bước nặng)
+        self.cadence_jerk: float = 0.0      # Độ nhấp nhấp / giật cục nhịp đi
+        self.spine_history: list[tuple[float, float]] = []
+        self.walking_speed_history: list[float] = []
+        self.locomotion_jerk: float = 0.0           # Độ giật gia tốc cơ thể (% chiều dài thân - đi cà giật cà giật)
+        self.speed_fluctuation_ratio: float = 0.0   # Độ lệch nhịp vận tốc (% - bước nhanh bước chậm)
+        self.is_jerky_gait: bool = False            # Dáng đi cà giật / bước nhanh bước chậm do đau chân
+        self.limping_leg: str = "none"      # Chân bị cà thọt: Sau Trái, Sau Phải, Trước Trái, Trước Phải
+        self.tracking_up: bool = True       # Bước chân sau giẫm đúng/khớp vào vị trí chân trước
+        self.tracking_up_status: str = "Khớp bước chân trước (Tracking up)"
+        self.tracking_up_ratio: float = 0.0
+        self._last_stance_x: dict[str, float | None] = {"rf": None, "lf": None, "rh": None, "lh": None}
+        self.limb_x_history: dict[str, list[float]] = {"rf": [], "lf": [], "rh": [], "lh": []}
+        self._cur_stance_frames: dict[str, int] = {"rf": 0, "lf": 0, "rh": 0, "lh": 0}
+        self._swing_debounce: dict[str, int] = {"rf": 0, "lf": 0, "rh": 0, "lh": 0}
+        self._last_stance_durations: dict[str, float] = {"rf": 0.0, "lf": 0.0, "rh": 0.0, "lh": 0.0}
+        self._stance_dur_histories: dict[str, list[float]] = {"rf": [], "lf": [], "rh": [], "lh": []}
+        self._limp_leg_votes: list[str] = []
+        self.is_decisive_walk: bool = False
+        self.confirmed_locomotion_score: int = 0  # Điểm què cao nhất đã được xác nhận (chống nhảy điểm chập chờn)
+        self.recovery_counter: int = 0            # Số frame đi dứt khoát liên tục cần để xóa điểm què (độ trễ phục hồi)
+        self.standing_debounce: int = 0           # Bộ đếm lọc nhiễu chuyển đổi giữa Đi lại và Đứng yên
+        self.feeding_debounce: int = 0            # Bộ đếm lọc nhiễu hành vi Ăn cỏ / Gặm cỏ
+        self.feeding_hold: int = 0                # Giữ trạng thái ăn khi bò nhai/ngước đầu nhẹ (~0.5s)
+        self.prev_kpts: np.ndarray | None = None
         self.dwell_sec: dict[str, float] = {"standing": 0.0, "lying": 0.0, "walking": 0.0, "feeding": 0.0}
         self.last_update_time: float = time.time()
+
+        # Real-time Ear Tag OCR recognition state
+        self.eartag: str | None = None
+        self.eartag_conf: float = 0.0
+        self.eartag_history: list[tuple[str, float]] = []
+        self.is_eartag_locked: bool = False
+        self.eartag_lock_count: int = 0
+        self.display_name: str = f"Cow #{self.track_id}"
+        self.willingness_to_walk: str = "Tự do, nhịp nhàng (Moves freely & fluidly)"
+
+        # Real-time Mastitis & Udder Health state
+        self.mastitis_status: str = "healthy"  # "healthy", "warning", "mastitis"
+        self.mastitis_conf: float = 0.0
+        self.est_milk_yield_liters: float = 28.5
+        self.mastitis_history: list[tuple[str, float]] = []
 
         cx = float(self.box[0] + self.box[2]) * 0.5
         cy = float(self.box[1] + self.box[3]) * 0.5
         self.center_history.append((cx, cy))
+
+    def update_eartag(self, text: str, conf: float = 0.0) -> None:
+        """
+        Stabilizes recognized ear tag text across video frames using confidence-weighted voting.
+        Locks the Ear Tag ID permanently to this cow when consistently recognized.
+        """
+        if not text or len(text.strip()) < 2:
+            return
+        clean_text = text.strip().upper()
+        # Clean stray symbols
+        clean_text = clean_text.strip(".-: /#")
+        if not any(c.isalnum() for c in clean_text):
+            return
+
+        self.eartag_history.append((clean_text, float(conf)))
+        if len(self.eartag_history) > 30:
+            self.eartag_history.pop(0)
+
+        # Weighted voting over recent history
+        scores: dict[str, float] = {}
+        for t_str, c_val in self.eartag_history:
+            length_bonus = 1.0 + min(0.6, len(t_str) * 0.08)
+            # High confidence weight
+            weight = (max(0.2, c_val) ** 1.5) * length_bonus
+            scores[t_str] = scores.get(t_str, 0.0) + weight
+
+        if scores:
+            best_tag = max(scores, key=scores.get)
+            best_tag_score = scores[best_tag]
+            best_conf = max([c for t, c in self.eartag_history if t == best_tag], default=conf)
+
+            # Check if this tag has enough consecutive/accumulated support to LOCK
+            matches_count = sum(1 for t, c in self.eartag_history if t == best_tag and c >= 0.45)
+
+            if not self.is_eartag_locked:
+                self.eartag = best_tag
+                self.eartag_conf = best_conf
+                if matches_count >= 2 or best_tag_score >= 2.5 or best_conf >= 0.85:
+                    self.is_eartag_locked = True
+                    self.eartag_lock_count = matches_count
+                    self.display_name = f"Bò #{self.eartag}"
+            else:
+                # If already locked, only allow overriding if a new tag has overwhelmingly higher evidence
+                if best_tag == self.eartag:
+                    self.eartag_conf = max(self.eartag_conf, best_conf)
+                    self.eartag_lock_count += 1
+                elif matches_count >= 6 and best_tag_score > scores.get(self.eartag, 0.0) * 2.5:
+                    self.eartag = best_tag
+                    self.eartag_conf = best_conf
+                    self.eartag_lock_count = matches_count
+                    self.display_name = f"Bò #{self.eartag}"
+
+    def update_mastitis(self, is_mastitis: bool, conf: float = 0.0) -> None:
+        """Updates Mastitis infection state and recalculates dynamic Milk Yield estimate."""
+        status = "mastitis" if is_mastitis else "healthy"
+        self.mastitis_history.append((status, float(conf)))
+        if len(self.mastitis_history) > 20:
+            self.mastitis_history.pop(0)
+
+        # Weighted voting
+        pos_score = sum(c for s, c in self.mastitis_history if s == "mastitis")
+        hlth_score = sum(c for s, c in self.mastitis_history if s == "healthy")
+
+        if pos_score > hlth_score * 1.3 and pos_score > 1.2:
+            self.mastitis_status = "mastitis"
+            self.mastitis_conf = pos_score / (pos_score + hlth_score + 1e-5)
+            # Mastitis causes 35-50% milk drop
+            base_yield = 28.0 - (self.locomotion_score * 3.5)
+            self.est_milk_yield_liters = max(12.0, base_yield * 0.58)
+        else:
+            self.mastitis_status = "healthy"
+            self.mastitis_conf = hlth_score / (pos_score + hlth_score + 1e-5)
+            # Healthy milk yield based on locomotion and activity
+            base_yield = 32.5 - (self.locomotion_score * 2.8)
+            self.est_milk_yield_liters = max(18.0, base_yield)
 
     def update(
         self,
@@ -362,10 +590,20 @@ class CowTrack:
         if len(self.center_history) > 30:
             self.center_history.pop(0)
 
+        # Compute net translation over 8 frames (~0.32s) to eliminate high-frequency detector jitter
+        if len(self.center_history) >= 8:
+            p_cx, p_cy = self.center_history[-8]
+            raw_net_v = float(np.hypot(cx - p_cx, cy - p_cy)) / 8.0
+            self.net_velocity = 0.25 * raw_net_v + 0.75 * self.net_velocity
+        else:
+            self.net_velocity = self.velocity * 0.5
+
     def update_pose(self, kpts: np.ndarray) -> None:
         """Stores smoothed keypoints and evaluates realtime veterinary diagnostics."""
+        prev_k = self.prev_kpts
         self.kpts = kpts.copy()
-        self._evaluate_health_diagnostics()
+        self._evaluate_health_diagnostics(prev_k)
+        self.prev_kpts = kpts.copy()
 
     def set_environment(self, temperature_c: float | None, humidity_pct: float | None) -> None:
         """Attach the latest ambient reading to this cow and refresh THI risk."""
@@ -380,7 +618,7 @@ class CowTrack:
         self.heat_thi = round(calculate_thi(temperature_c, humidity_pct), 1)
         self.heat_risk_level, self.heat_risk_label, self.heat_risk_score = classify_thi(self.heat_thi)
 
-    def _evaluate_health_diagnostics(self) -> None:
+    def _evaluate_health_diagnostics(self, prev_k: np.ndarray | None = None) -> None:
         """Veterinary biomechanical analysis for Posture, Lameness, and Health Score."""
         if self.kpts is None or len(self.kpts) < 16:
             return
@@ -393,175 +631,705 @@ class CowTrack:
         aspect_ratio = bw / bh
 
         # 1. Biomechanical Posture & Behavior
-        # Check if head is lowered towards feeding trough
         head_conf = k[0, 2]
         neck_conf = k[1, 2]
         spine_conf = k[2, 2]
         coccyx_conf = k[9, 2]
 
-        is_head_down = (head_conf >= 0.20 and spine_conf >= 0.20 and (k[0, 1] - k[2, 1]) > bh * 0.25)
+        front_knees = [k[idx, 1] for idx in [4, 7] if k[idx, 2] >= 0.20]
+        has_front_knees = len(front_knees) > 0
+        min_front_knee_y = min(front_knees) if has_front_knees else (self.box[1] + bh * 0.68)
+        head_y = k[0, 1]
+        head_y_rel = (head_y - self.box[1]) / max(1.0, bh)
+        spine_y = k[2, 1]
+        neck_y = k[1, 1]
+        neck_y_rel = (neck_y - self.box[1]) / max(1.0, bh)
+
+        # Lọc keypoint dị tật / ngoài khung hình (chống keypoint ảo ngoài bbox)
+        head_valid = (head_conf >= 0.20 and 0.0 <= head_y_rel <= 1.25)
+        neck_valid = (neck_conf >= 0.25 and 0.0 <= neck_y_rel <= 1.15)
+
+        # Tiêu chuẩn Giải phẫu Động học Thú y cho hành vi Ăn cỏ / Máng (Grazing / Feeding):
+        # 1. Mõm/đầu chạm sâu xuống mặt cỏ hoặc chúc vào máng (ngang hoặc thấp hơn đầu gối trước, thấp hơn vai/sống lưng).
+        # 2. Nếu đầu bị cỏ/máng che khuất (head_conf thấp), dùng góc cổ chúc xuống đất để nhận diện.
+        # 3. Tuyệt đối KHÔNG gán nhầm cho bò đi đứng bình thường trên đường bê tông/đất (đầu luôn cao hơn gối > 20cm)!
+        is_head_at_ground = False
+        if head_valid and spine_conf >= 0.20:
+            if (head_y >= min_front_knee_y - bh * 0.03) and (head_y - spine_y >= bh * 0.15):
+                is_head_at_ground = True
+            elif head_y_rel >= 0.72 and (head_y - spine_y >= bh * 0.15):
+                is_head_at_ground = True
+
+        if not is_head_at_ground and neck_valid and spine_conf >= 0.20:
+            if (neck_y >= min_front_knee_y - bh * 0.10) and (neck_y - spine_y >= bh * 0.14):
+                is_head_at_ground = True
+
+        is_head_down = is_head_at_ground
+
         hoof_confs = [k[5, 2], k[8, 2], k[12, 2], k[15, 2]]
         visible_hoofs = [i for i, c in enumerate(hoof_confs) if c >= 0.20]
 
-        # Check for Lying posture (low height, legs tucked close to body hull)
-        if aspect_ratio > 1.62 or (aspect_ratio > 1.35 and len(visible_hoofs) >= 2 and all(k[5, 1] < self.box[3] - bh * 0.15 for _ in [1])):
+        # Check active leg swing over limb histories (hooves swinging relative to body)
+        has_active_gait = False
+        rf_h = self.limb_x_history.get("rf", [])
+        lf_h = self.limb_x_history.get("lf", [])
+        if len(rf_h) >= 8 and len(lf_h) >= 8:
+            max_leg_span = max(
+                (max(rf_h) - min(rf_h)),
+                (max(lf_h) - min(lf_h)),
+            )
+            has_active_gait = (max_leg_span >= 16.0)
+
+        # Motion detection with debouncing
+        is_moving = (self.net_velocity >= 1.25) or (self.net_velocity >= 0.75 and has_active_gait)
+        is_stationary = (self.net_velocity < 0.65 and self.velocity < 2.0)
+        # Bò ăn cỏ / ăn máng: Cho phép bước chậm gặm cỏ trên đồng (net_velocity <= 3.2, miễn nhiễm nhiễu giật hộp 1 frame)
+        is_grazing_speed = (self.net_velocity <= 3.2)
+
+        # Check boundary truncation (cow partially out of camera frame, handles 720p 1280w and 1080p 1920w)
+        is_at_left = (self.box[0] < 35.0 or (k[1, 2] > 0.2 and k[1, 0] < 25.0) or (k[9, 2] > 0.2 and k[9, 0] < 25.0))
+        is_at_right = (
+            (1240.0 <= self.box[2] <= 1285.0)
+            or (1870.0 <= self.box[2] <= 1925.0)
+            or (k[1, 2] > 0.2 and (k[1, 0] > 1260.0 or k[1, 0] > 1890.0))
+            or (k[9, 2] > 0.2 and (k[9, 0] > 1260.0 or k[9, 0] > 1890.0))
+        )
+        is_truncated = is_at_left or is_at_right
+
+        # Hoof ground contact & tall stance check:
+        max_hoof_y = max([k[5, 1], k[8, 1], k[12, 1], k[15, 1]]) if len(visible_hoofs) > 0 else self.box[3]
+        hoofs_reach_ground = (max_hoof_y >= self.box[3] - bh * 0.18)
+        is_tall_stance = (spine_conf >= 0.20 and (max_hoof_y - k[2, 1]) >= bh * 0.45)
+
+        # Lying posture MUST be stationary, compressed height, with hooves tucked under (never standing tall with hooves on ground, nor boundary truncated)
+        is_lying_posture = (
+            is_stationary
+            and not is_head_at_ground
+            and not is_truncated
+            and not (hoofs_reach_ground and is_tall_stance)
+            and (aspect_ratio > 2.05 or (aspect_ratio > 1.55 and not hoofs_reach_ground))
+        )
+
+        if is_lying_posture:
             self.behavior = "Nằm (Lying)"
             self.behavior_code = "lying"
             self.lying_counter += 1
             self.standing_counter = 0
             self.walking_counter = 0
-        elif is_head_down and self.velocity < 1.8:
-            self.behavior = "Ăn cỏ / Máng (Feeding)"
+            self.feeding_counter = 0
+            self.standing_debounce = 0
+            self.feeding_debounce = 0
+            self.feeding_hold = 0
+        elif is_head_at_ground and is_grazing_speed:
+            # Bò ăn cỏ / ăn máng: Đứng yên ăn tại chỗ hoặc vừa đi bước chậm vừa gặm cỏ
+            self.feeding_debounce += 1
+            if self.feeding_debounce >= 2 or self.behavior_code == "feeding":
+                self.behavior = "Ăn cỏ (Grazing)"
+                self.behavior_code = "feeding"
+                self.feeding_counter += 1
+                self.standing_counter = 0
+                self.walking_counter = 0
+                self.lying_counter = 0
+                self.standing_debounce = 0
+                self.feeding_hold = 12  # Duy trì trạng thái ăn khi bò nhai hoặc ngước đầu nhẹ trong ~0.5s
+        elif self.feeding_hold > 0 and is_grazing_speed:
+            self.feeding_hold -= 1
+            self.behavior = "Ăn cỏ (Grazing)"
             self.behavior_code = "feeding"
             self.feeding_counter += 1
+            self.standing_counter = 0
+            self.walking_counter = 0
             self.lying_counter = 0
-        elif self.velocity > 1.4:
-            self.behavior = "Đi lại (Walking)"
-            self.behavior_code = "walking"
-            self.walking_counter += 1
-            self.lying_counter = 0
+            self.standing_debounce = 0
         else:
-            self.behavior = "Đứng (Standing)"
-            self.behavior_code = "standing"
-            self.standing_counter += 1
-            self.lying_counter = 0
+            self.feeding_debounce = max(0, self.feeding_debounce - 1)
+            self.feeding_hold = 0
+            if is_moving:
+                self.behavior = "Đi lại (Walking)"
+                self.behavior_code = "walking"
+                self.walking_counter += 1
+                self.standing_counter = 0
+                self.lying_counter = 0
+                self.standing_debounce = 0
+            else:
+                # Only transition from walking to standing after 5 consecutive stationary frames (prevents double-support stride flip)
+                if self.behavior_code == "walking":
+                    self.standing_debounce += 1
+                    if self.standing_debounce >= 5:
+                        self.behavior = "Đứng (Standing)"
+                        self.behavior_code = "standing"
+                        self.standing_counter += 1
+                        self.walking_counter = 0
+                        self.lying_counter = 0
+                else:
+                    self.behavior = "Đứng (Standing)"
+                    self.behavior_code = "standing"
+                    self.standing_counter += 1
+                    self.walking_counter = 0
+                    self.lying_counter = 0
 
-        # 2. Back Arch Angle (Què / Viêm Móng / Tổn Thương Khớp - Robust Biomechanical Lameness)
-        # Perspective & Head-Down Compensation:
-        # Living bovine spine is only measurable when cow is in horizontal profile view (+/- 45 deg)
-        # and head is NOT lowered to the ground/trough.
+
+        # 2. Back Arch Angle (Biomechanical Spine Curvature & 4-Level Mobility Scoring)
         is_grazing_or_eating = is_head_down or (self.behavior_code == "feeding")
-        
-        if neck_conf >= 0.25 and spine_conf >= 0.25 and coccyx_conf >= 0.25 and not is_grazing_or_eating:
+        trunk_len = 50.0
+
+        # Phân loại góc camera (View Orientation):
+        # - Góc nhìn ngang/nghiêng thân (Side / Oblique Profile): Trục thân X rõ ràng (dx >= dy * 1.15 và aspect_ratio >= 1.12). Đủ điều kiện đo cong lưng và sải bước.
+        # - Góc nhìn trực diện / chổng đít (Front-view / Rear-view): Trục thân bị co ngắn trong 2D (Foreshortening). Tuyệt đối không đo cong lưng 2D để tránh báo què giả!
+        is_side_profile = False
+        if neck_conf >= 0.20 and coccyx_conf >= 0.20:
             v_trunk = k[9, :2] - k[1, :2]
-            trunk_len = float(np.linalg.norm(v_trunk))
+            trunk_len = max(30.0, float(np.linalg.norm(v_trunk)))
             dx = abs(float(v_trunk[0]))
             dy = abs(float(v_trunk[1]))
+            is_side_profile = (dx >= dy * 1.15) and (aspect_ratio >= 1.12) and (trunk_len >= 35.0)
 
-            # Require true horizontal side profile (dx >= 0.95 * dy) and sufficient pixel size
-            if trunk_len >= 45.0 and dx >= dy * 0.95:
-                v1 = k[1, :2] - k[2, :2]
-                v2 = k[9, :2] - k[2, :2]
-                n1 = float(np.linalg.norm(v1))
-                n2 = float(np.linalg.norm(v2))
-                if n1 > 15.0 and n2 > 15.0:
-                    cos_ang = np.dot(v1, v2) / (n1 * n2)
-                    raw_angle = float(np.degrees(np.arccos(np.clip(cos_ang, -1.0, 1.0))))
-                    
-                    # Living bovine spine can only bend between 140° and 180° in reality
-                    if 140.0 <= raw_angle <= 180.0:
-                        self.back_arch_angle = 0.12 * raw_angle + 0.88 * self.back_arch_angle
+        if is_side_profile and spine_conf >= 0.20 and not is_grazing_or_eating and not is_truncated:
+            v1 = k[1, :2] - k[2, :2]
+            v2 = k[9, :2] - k[2, :2]
+            n1 = float(np.linalg.norm(v1))
+            n2 = float(np.linalg.norm(v2))
+            if n1 > 10.0 and n2 > 10.0:
+                cos_ang = np.dot(v1, v2) / (n1 * n2)
+                raw_angle = float(np.degrees(np.arccos(np.clip(cos_ang, -1.0, 1.0))))
+
+                if 105.0 <= raw_angle <= 180.0:
+                    if abs(self.back_arch_angle - 176.0) < 1.0:
+                        self.back_arch_angle = raw_angle
                     else:
-                        self.back_arch_angle = 0.08 * 175.0 + 0.92 * self.back_arch_angle
+                        self.back_arch_angle = 0.20 * raw_angle + 0.80 * self.back_arch_angle
 
-                # Arch Height relative to straight neck-coccyx baseline (normalized by trunk length)
-                mid_y = (k[1, 1] + k[9, 1]) * 0.5
-                self.arch_height = float((mid_y - k[2, 1]) / max(1.0, trunk_len) * 100.0)
+            # Arch Tilt relative to straight horizontal baseline (% of horizontal span)
+            dx_back = abs(float(k[9, 0] - k[2, 0]))
+            dy_back = abs(float(k[9, 1] - k[2, 1]))
+            raw_back_tilt = (dy_back / max(30.0, dx_back)) * 100.0
+            if self.arch_height == 0.0:
+                self.arch_height = raw_back_tilt
             else:
-                # Top-down / diagonal foreshortening: smoothly maintain healthy baseline
-                self.back_arch_angle = 0.08 * 176.0 + 0.92 * self.back_arch_angle
-                self.arch_height = 0.0
-        else:
-            # Eating / Grazing / Occluded spine: lock to healthy 176°
-            self.back_arch_angle = 0.08 * 176.0 + 0.92 * self.back_arch_angle
-            self.arch_height = 0.0
+                self.arch_height = 0.20 * raw_back_tilt + 0.80 * self.arch_height
+        elif not is_side_profile and not is_grazing_or_eating:
+            # Góc nhìn trước/sau (chổng đít hoặc đối mặt camera): Tự động duy trì sống lưng thẳng tiêu chuẩn (170°)
+            self.back_arch_angle = 0.10 * 172.0 + 0.90 * self.back_arch_angle
+            self.arch_height = 0.90 * self.arch_height
 
-        # 3. Step Symmetry from hooves (Stride asymmetry)
-        if k[5, 2] >= 0.28 and k[8, 2] >= 0.28 and k[12, 2] >= 0.28 and k[15, 2] >= 0.28 and self.velocity > 1.2:
-            front_span = float(np.linalg.norm(k[5, :2] - k[8, :2]))
-            hind_span = float(np.linalg.norm(k[12, :2] - k[15, :2]))
-            asym = abs(front_span - hind_span) / max(15.0, front_span + hind_span)
-            self.step_asymmetry = 0.12 * asym + 0.88 * self.step_asymmetry
-        else:
-            self.step_asymmetry = 0.94 * self.step_asymmetry + 0.06 * 0.05
+        # 2b. Biomechanical Head Carriage (Keypoints 0: head_top, 1: neck, 2: spine)
+        # Bò bình thường: đầu vươn cao, thẳng hàng với trục cơ thể (góc lệch nhỏ <= 48°, góc đỉnh cổ >= 132°).
+        # Bò đau chân, còng gù lưng: đầu chúc gục xuống đất để giảm tải trọng móng đau (góc lệch lớn >= 54°, góc đỉnh cổ <= 125°).
+        if head_conf >= 0.20 and neck_conf >= 0.20 and spine_conf >= 0.20:
+            p0 = k[0, :2]
+            p1 = k[1, :2]
+            p2 = k[2, :2]
+            v10 = p0 - p1  # vector cổ -> đầu
+            v21 = p1 - p2  # vector vai -> cổ
+            v12 = p2 - p1  # vector cổ -> vai
+            n10 = float(np.linalg.norm(v10))
+            n21 = float(np.linalg.norm(v21))
+            if n10 >= 5.0 and n21 >= 5.0:
+                # 1. Góc lệch hướng đầu (Head Deviation Angle): giữa hướng vai->cổ và cổ->đầu
+                cos_dev = np.dot(v21, v10) / (n21 * n10)
+                raw_dev_angle = float(np.degrees(np.arccos(np.clip(cos_dev, -1.0, 1.0))))
 
-        # 4. Clinical Diagnostics & Health Score Synthesis
-        # Standard Veterinary Gait Scoring (Sprecher): Lameness is confirmed ONLY during continuous walking
+                # 2. Góc đỉnh cổ 0-1-2:
+                cos_neck = np.dot(v10, v12) / (n10 * n21)
+                raw_head_012 = float(np.degrees(np.arccos(np.clip(cos_neck, -1.0, 1.0))))
+
+                # 3. Độ chúc đầu so với vai (% chiều dài thân)
+                raw_drop_pct = float((p0[1] - p2[1]) / max(1.0, trunk_len) * 100.0)
+
+                # EMA smoothing
+                self.head_dev_angle = 0.20 * raw_dev_angle + 0.80 * self.head_dev_angle
+                self.head_angle_012 = 0.20 * raw_head_012 + 0.80 * self.head_angle_012
+                self.head_drop_pct = 0.20 * raw_drop_pct + 0.80 * self.head_drop_pct
+
+        # Comprehensive Biomechanical Sound Posture:
+        # 1. Alert upright head carriage (head_dev_angle <= 51.0° or head_angle_012 >= 130.0°) AND flat back (back_arch_angle >= 140.0°)
+        # 2. Or flat back (back_arch_angle >= 148.0°) with level investigating head (not antalgic)
+        # 3. Hoặc bò đang ở góc nhìn trước/sau (Front/Rear view)
+        is_sound_posture = (
+            ((self.head_dev_angle <= 51.0 or self.head_angle_012 >= 130.0) and self.back_arch_angle >= 140.0)
+            or (self.back_arch_angle >= 148.0)
+            or (not is_side_profile)
+        )
+
+        # 3. True Bilateral Stride Asymmetry (Left vs Right Stride Range)
+        # Track relative horizontal position of hooves to spine over 25 frames
+        limbs_idx = {"rf": 5, "lf": 8, "rh": 12, "lh": 15}
+        knees_idx = {"rf": 4, "lf": 7, "rh": 11, "lh": 14}
+
+        for limb_name, kidx in limbs_idx.items():
+            if k[kidx, 2] >= 0.20 and spine_conf >= 0.20:
+                self.limb_x_history[limb_name].append(float(k[kidx, 0] - k[2, 0]))
+            elif k[knees_idx[limb_name], 2] >= 0.20 and spine_conf >= 0.20:
+                # Fallback to knee flexion if hoof is occluded in bedding
+                self.limb_x_history[limb_name].append(float(k[knees_idx[limb_name], 0] - k[2, 0]))
+
+            if len(self.limb_x_history[limb_name]) > 25:
+                self.limb_x_history[limb_name].pop(0)
+
+        # Compute stride length (peak-to-peak forward reach relative to spine)
+        rf_hist = self.limb_x_history["rf"]
+        lf_hist = self.limb_x_history["lf"]
+        rh_hist = self.limb_x_history["rh"]
+        lh_hist = self.limb_x_history["lh"]
+
+        front_stride_asym = 0.0
+        rf_span = 0.0
+        lf_span = 0.0
+        if is_side_profile and len(rf_hist) >= 12 and len(lf_hist) >= 12:
+            rf_span = float(np.max(rf_hist) - np.min(rf_hist))
+            lf_span = float(np.max(lf_hist) - np.min(lf_hist))
+            if rf_span > 10.0 and lf_span > 10.0:
+                front_stride_asym = abs(rf_span - lf_span) / max(20.0, rf_span + lf_span)
+
+        hind_stride_asym = 0.0
+        rh_span = 0.0
+        lh_span = 0.0
+        if is_side_profile and len(rh_hist) >= 12 and len(lh_hist) >= 12:
+            rh_span = float(np.max(rh_hist) - np.min(rh_hist))
+            lh_span = float(np.max(lh_hist) - np.min(lh_hist))
+            if rh_span > 10.0 and lh_span > 10.0:
+                hind_stride_asym = abs(rh_span - lh_span) / max(20.0, rh_span + lh_span)
+
+        if self.behavior_code == "walking" and is_side_profile and (front_stride_asym > 0.0 or hind_stride_asym > 0.0):
+            raw_stride_asym = max(front_stride_asym, hind_stride_asym)
+            self.step_asymmetry = 0.15 * raw_stride_asym + 0.85 * self.step_asymmetry
+        else:
+            self.step_asymmetry = 0.90 * self.step_asymmetry
+
+        # 4. Stance Time Asymmetry & Limping Leg Identification (Thuật toán 1 bước nhẹ 2 bước nặng)
+        cand_limp_leg = "none"
+        if prev_k is not None and self.behavior_code == "walking" and is_side_profile and self.net_velocity >= 1.0:
+            walk_dx = float(k[2, 0] - prev_k[2, 0])
+            walk_dir = 1.0 if walk_dx >= 0.0 else -1.0
+
+            for limb_name, kidx in limbs_idx.items():
+                if k[kidx, 2] >= 0.20 and prev_k[kidx, 2] >= 0.20:
+                    rel_now = float(k[kidx, 0] - k[2, 0])
+                    rel_prev = float(prev_k[kidx, 0] - prev_k[2, 0])
+                    proj_speed = (rel_now - rel_prev) * walk_dir
+
+                    if proj_speed < 0.20:
+                        self._cur_stance_frames[limb_name] += 1
+                        self._swing_debounce[limb_name] = 0
+                        self._last_stance_x[limb_name] = float(k[kidx, 0])
+
+                        # Real-time Tracking Up evaluation (bước chân sau giẫm đúng/khớp vào vị trí chân trước)
+                        if limb_name == "rh" and self._last_stance_x.get("rf") is not None:
+                            dx_r = (float(k[kidx, 0]) - self._last_stance_x["rf"]) * walk_dir
+                            tu_r = dx_r / max(30.0, trunk_len)
+                            self.tracking_up_ratio = 0.20 * tu_r + 0.80 * self.tracking_up_ratio
+                        elif limb_name == "lh" and self._last_stance_x.get("lf") is not None:
+                            dx_l = (float(k[kidx, 0]) - self._last_stance_x["lf"]) * walk_dir
+                            tu_l = dx_l / max(30.0, trunk_len)
+                            self.tracking_up_ratio = 0.20 * tu_l + 0.80 * self.tracking_up_ratio
+                    else:
+                        self._swing_debounce[limb_name] += 1
+                        if self._swing_debounce[limb_name] >= 2:
+                            if self._cur_stance_frames[limb_name] >= 3:
+                                dur = float(self._cur_stance_frames[limb_name])
+                                self._stance_dur_histories[limb_name].append(dur)
+                                if len(self._stance_dur_histories[limb_name]) > 6:
+                                    self._stance_dur_histories[limb_name].pop(0)
+                                self._last_stance_durations[limb_name] = float(np.median(self._stance_dur_histories[limb_name]))
+                            self._cur_stance_frames[limb_name] = 0
+
+            self.tracking_up = (self.tracking_up_ratio >= -0.25)
+            self.tracking_up_status = "Khớp bước chân trước (Tracking up)" if self.tracking_up else "Chân sau không giẫm tới vị trí chân trước (Under-tracking)"
+
+            rf_d = self._last_stance_durations["rf"]
+            lf_d = self._last_stance_durations["lf"]
+            rh_d = self._last_stance_durations["rh"]
+            lh_d = self._last_stance_durations["lh"]
+
+            has_front_data = len(self._stance_dur_histories["rf"]) >= 2 and len(self._stance_dur_histories["lf"]) >= 2
+            has_hind_data = len(self._stance_dur_histories["rh"]) >= 2 and len(self._stance_dur_histories["lh"]) >= 2
+
+            front_diff = min(1.0, abs(rf_d - lf_d) / max(6.0, (rf_d + lf_d) * 0.5)) if has_front_data else 0.0
+            hind_diff = min(1.0, abs(rh_d - lh_d) / max(6.0, (rh_d + lh_d) * 0.5)) if has_hind_data else 0.0
+
+            if front_diff > 0.0 or hind_diff > 0.0:
+                raw_stance_asym = max(front_diff, hind_diff)
+                self.stance_asymmetry = 0.15 * raw_stance_asym + 0.85 * self.stance_asymmetry
+
+                # Identify which leg is taking the short/light step (bước nhẹ nhấc sớm)
+                if is_sound_posture or not is_side_profile:
+                    cand_limp_leg = "none"
+                    self.limping_leg = "none"
+                    self._limp_leg_votes.clear()
+                else:
+                    # Only qualify if cow shows antalgic posture or genuine kyphosis
+                    if (self.head_dev_angle >= 53.0 and self.head_angle_012 < 128.0) or self.back_arch_angle < 140.0:
+                        if hind_diff >= 0.28 and hind_diff >= front_diff:
+                            cand_limp_leg = "Sau Trái (LH)" if lh_d < rh_d else "Sau Phải (RH)"
+                        elif front_diff >= 0.28:
+                            cand_limp_leg = "Trước Trái (LF)" if lf_d < rf_d else "Trước Phải (RF)"
+
+                    # Fallback to stride reach truncated leg if stride asymmetry is pronounced
+                    if cand_limp_leg == "none" and ((self.head_dev_angle >= 53.0 and self.head_angle_012 < 128.0) or self.back_arch_angle < 140.0):
+                        if hind_stride_asym >= 0.25 and hind_stride_asym >= front_stride_asym:
+                            cand_limp_leg = "Sau Trái (LH)" if lh_span < rh_span else "Sau Phải (RH)"
+                        elif front_stride_asym >= 0.25:
+                            cand_limp_leg = "Trước Trái (LF)" if lf_span < rf_span else "Trước Phải (RF)"
+
+            # Temporal Consensus Voting Filter for limping leg (Eliminates alternating leg false alarm)
+            if cand_limp_leg != "none":
+                self._limp_leg_votes.append(cand_limp_leg)
+                if len(self._limp_leg_votes) > 15:
+                    self._limp_leg_votes.pop(0)
+
+            if len(self._limp_leg_votes) >= 6 and not is_sound_posture and is_side_profile:
+                top_vote = max(set(self._limp_leg_votes), key=self._limp_leg_votes.count)
+                if self._limp_leg_votes.count(top_vote) / len(self._limp_leg_votes) >= 0.65:
+                    self.limping_leg = top_vote
+                else:
+                    self.limping_leg = "none"
+            else:
+                self.limping_leg = "none"
+        else:
+            self.stance_asymmetry = 0.90 * self.stance_asymmetry
+            self.limping_leg = "none"
+
+        # 5. Head Bobbing & Cadence Jerk (Phân biệt gật đầu đều tự nhiên vs cúi-hất đầu né đau khi què)
+        if head_conf >= 0.20 and spine_conf >= 0.20:
+            rel_head_y = float(k[0, 1] - k[2, 1])
+            self.head_y_history.append(rel_head_y)
+            self.head_dev_history.append(float(self.head_dev_angle))
+            if len(self.head_y_history) > 25:
+                self.head_y_history.pop(0)
+            if len(self.head_dev_history) > 25:
+                self.head_dev_history.pop(0)
+
+            if len(self.head_y_history) >= 8 and self.behavior_code == "walking" and is_side_profile and self.net_velocity >= 1.0:
+                h_std = float(np.std(self.head_y_history))
+                norm_bob = (h_std / max(1.0, trunk_len)) * 100.0
+                self.head_bobbing = 0.20 * norm_bob + 0.80 * self.head_bobbing
+
+                # Peak-to-peak amplitude (% chiều dài thân)
+                raw_p2p = float(max(self.head_y_history) - min(self.head_y_history)) / max(1.0, trunk_len) * 100.0
+                self.head_p2p_pct = 0.20 * raw_p2p + 0.80 * self.head_p2p_pct
+
+                # Standard deviation of head deviation angle (độ dao động góc gập đầu)
+                raw_dev_std = float(np.std(self.head_dev_history))
+                self.head_dev_std = 0.20 * raw_dev_std + 0.80 * self.head_dev_std
+
+                # Vertical acceleration variance (cadence jerkiness / nhịp đi nhấp nhô)
+                if len(self.head_y_history) >= 6:
+                    diffs = np.diff(self.head_y_history)
+                    accel = np.diff(diffs)
+                    raw_jerk = float(np.std(accel)) / max(1.0, trunk_len) * 100.0
+                    self.cadence_jerk = 0.20 * raw_jerk + 0.80 * self.cadence_jerk
+
+                # Phân biệt chuyển động đầu:
+                self.is_lame_head_bob = (
+                    not is_sound_posture
+                    and is_side_profile
+                    and self.head_dev_angle >= 53.0
+                    and (
+                        (self.head_p2p_pct >= 15.0 and self.head_dev_std >= 8.0)
+                        or (self.head_p2p_pct >= 20.0)
+                        or (self.cadence_jerk >= 2.5 and self.head_angle_012 < 127.0)
+                    )
+                )
+            else:
+                self.head_bobbing = 0.90 * self.head_bobbing
+                self.cadence_jerk = 0.90 * self.cadence_jerk
+                self.head_p2p_pct = 0.90 * self.head_p2p_pct
+                self.head_dev_std = 0.90 * self.head_dev_std
+                self.is_lame_head_bob = False
+
+        # 5b. Locomotion Jerk & Cadence Fluctuation (Phân biệt bò đi đều êm ái vs bước nhanh bước chậm, đi cà giật cà giật)
+        # Chỉ đánh giá khi bò đang sải bước liên tục (net_velocity >= 1.2), KHÔNG đánh giá trong pha hãm tốc dừng lại!
+        if self.behavior_code == "walking" and is_side_profile and self.net_velocity >= 1.2 and len(self.center_history) >= 2:
+            cx, cy = self.center_history[-1]
+            prev_cx, prev_cy = self.center_history[-2]
+            inst_disp = float(np.hypot(cx - prev_cx, cy - prev_cy))
+            norm_v = (inst_disp / max(1.0, trunk_len)) * 100.0
+            self.walking_speed_history.append(norm_v)
+            if len(self.walking_speed_history) > 25:
+                self.walking_speed_history.pop(0)
+
+            if len(self.walking_speed_history) >= 12:
+                sp_arr = np.array(self.walking_speed_history)
+                # 3-frame moving average to remove single-frame bounding box detector jitter
+                smooth_sp = np.convolve(sp_arr, np.ones(3)/3.0, mode='valid')
+                med_v = float(np.median(smooth_sp))
+
+                # 1. Bước nhanh bước chậm: Biến thiên vận tốc giữa các sải chân (Speed Fluctuation Ratio)
+                p90_10 = float(np.percentile(smooth_sp, 90) - np.percentile(smooth_sp, 10))
+                raw_fluct = (p90_10 / max(0.75, med_v)) * 100.0
+                self.speed_fluctuation_ratio = 0.20 * raw_fluct + 0.80 * self.speed_fluctuation_ratio
+
+                # 2. Đi cà giật cà giật: Đạo hàm gia tốc cơ thể (Locomotion Jerk)
+                if len(smooth_sp) >= 5:
+                    diff_v = np.diff(smooth_sp)
+                    diff_a = np.diff(diff_v)
+                    raw_loco_jerk = float(np.mean(np.abs(diff_a)))
+                    self.locomotion_jerk = 0.20 * raw_loco_jerk + 0.80 * self.locomotion_jerk
+
+                # Phân loại dáng đi:
+                self.is_jerky_gait = (
+                    not is_sound_posture
+                    and is_side_profile
+                    and (
+                        (self.locomotion_jerk >= 2.20 and self.speed_fluctuation_ratio >= 195.0)
+                        or (self.locomotion_jerk >= 3.00 and self.speed_fluctuation_ratio >= 180.0)
+                        or (self.speed_fluctuation_ratio >= 210.0 and (self.stance_asymmetry >= 0.25 or self.step_asymmetry >= 0.18))
+                    )
+                )
+        else:
+            self.locomotion_jerk = 0.90 * self.locomotion_jerk
+            self.speed_fluctuation_ratio = 0.90 * self.speed_fluctuation_ratio
+            self.is_jerky_gait = False
+
+        # 6. Veterinary 4-Level Mobility Scoring Engine (DairyCo / AHDB / Dairy Australia Standard 0..3)
         if self.behavior_code == "walking":
-            is_limping_severely = (self.step_asymmetry > 0.45 and self.back_arch_angle < 150.0 and self.arch_height > 14.0)
-            is_limping_mildly = (self.step_asymmetry > 0.38 or (self.back_arch_angle < 158.0 and self.arch_height > 9.0))
+            self.has_walking_history = True
+            is_decisive_walk = (is_sound_posture or not is_side_profile) and not is_truncated
+            self.is_decisive_walk = is_decisive_walk
 
-            if is_limping_severely:
-                self.lameness_alert_counter = min(60, self.lameness_alert_counter + 2)
-            elif is_limping_mildly:
-                self.lameness_warn_counter = min(60, self.lameness_warn_counter + 2)
-                self.lameness_alert_counter = max(0, self.lameness_alert_counter - 1)
-            else:
-                self.lameness_alert_counter = max(0, self.lameness_alert_counter - 1)
-                self.lameness_warn_counter = max(0, self.lameness_warn_counter - 1)
+            # Bò chỉ được xét khả năng què khi đang đi bước dứt khoát ở góc nhìn nghiêng/ngang ít nhất 10 frames
+            is_claudication_eligible = (
+                not is_truncated
+                and is_side_profile
+                and self.walking_counter >= 10
+                and self.net_velocity >= 1.0
+                and self.age >= 10
+            )
 
-            # Anti-flicker hysteresis: require >= 30 frames (~1.2s) of continuous abnormal walking strides
-            if self.lameness_alert_counter >= 30:
-                self.locomotion_score = 5 if self.back_arch_angle < 138.0 else 4
-                self.locomotion_label = f"Què nặng (Sprecher {self.locomotion_score})"
-                self.health_status = "ALERT_LAMENESS_SEVERE"
-                self.health_label = "🔴 Què nặng / Đi cà nhắc rõ rệt"
-                self.health_color = (40, 40, 240)  # Red BGR
-                self.health_score = max(35.0, min(50.0, 45.0 - (150.0 - self.back_arch_angle) * 1.5))
-                self.recommendation = "Cần bác sĩ thú y khám chân & móng ngay!"
-            elif self.lameness_warn_counter >= 25:
-                self.locomotion_score = 3 if (self.back_arch_angle < 156.0 or self.arch_height > 10.0) else 2
-                self.locomotion_label = f"Nghi ngờ què (Sprecher {self.locomotion_score})"
-                self.health_status = "WARN_LAMENESS_MILD"
-                self.health_label = "🟡 Nghi què nhẹ / Bước chân lệch"
-                self.health_color = (0, 215, 255)  # Gold/Yellow BGR
-                self.health_score = max(68.0, min(80.0, 78.0 - (162.0 - self.back_arch_angle) * 1.0))
-                self.recommendation = "Theo dõi dáng đi & giảm tải chuồng trong 24h"
+            # Antalgic posture: low/depressed head carriage AND back is genuinely arched
+            has_antalgic_posture = (
+                (self.head_dev_angle >= 53.0 and self.head_angle_012 < 128.0 and self.back_arch_angle < 144.0)
+                or (self.back_arch_angle < 136.0)
+            )
+
+            # Dominant consensus on a specific limping leg
+            has_dominant_limp = (
+                self.limping_leg != "none"
+                and len(self._limp_leg_votes) >= 6
+                and (self._limp_leg_votes.count(self.limping_leg) / len(self._limp_leg_votes) >= 0.65)
+            )
+
+            # SCORE 3: Què rất nặng (Very lame)
+            has_score3_spine = (self.back_arch_angle < 130.0 or self.arch_height >= 15.0)
+            is_score_3 = (
+                is_claudication_eligible
+                and not is_decisive_walk
+                and has_score3_spine
+                and (has_dominant_limp or self.locomotion_jerk >= 2.2 or self.stance_asymmetry >= 0.40)
+            )
+
+            # SCORE 2: Què rõ rệt (Lame)
+            is_score_2 = (
+                is_claudication_eligible
+                and not is_decisive_walk
+                and not is_score_3
+                and has_antalgic_posture
+                and has_dominant_limp
+                and (
+                    self.stance_asymmetry >= 0.25
+                    or self.step_asymmetry >= 0.12
+                    or self.is_lame_head_bob
+                    or self.is_jerky_gait
+                    or self.back_arch_angle < 140.0
+                )
+            )
+
+            # SCORE 1: Khập khiễng nhẹ (Walks unevenly)
+            is_score_1 = (
+                is_claudication_eligible
+                and not is_decisive_walk
+                and not is_score_3
+                and not is_score_2
+                and (
+                    has_antalgic_posture
+                    or has_dominant_limp
+                    or (self.speed_fluctuation_ratio >= 195.0 and self.step_asymmetry >= 0.16)
+                    or self.is_jerky_gait
+                )
+            )
+
+            if is_decisive_walk or not is_claudication_eligible:
+                self.recovery_counter += 1
+                if self.recovery_counter >= 3 or self.confirmed_locomotion_score < 2:
+                    self.confirmed_locomotion_score = 0
+                    self.lameness_alert_counter = 0
+                    self.lameness_warn_counter = 0
+                    self.score1_counter = 0
+                    self.lameness_hold_frames = 0
+                    self.limping_leg = "none"
+                    self.stance_asymmetry = 0.0
+                    self.locomotion_score = 0
+                    if not is_side_profile:
+                        self.locomotion_label = "Điểm 0: Bình thường (Góc nhìn dọc)"
+                        self.health_label = f"🟢 Điểm 0: Bình thường (Góc nhìn dọc {self.back_arch_angle:.0f}°)"
+                    else:
+                        self.locomotion_label = "Điểm 0: Bình thường (Đi dứt khoát)"
+                        self.health_label = f"🟢 Điểm 0: Đi dứt khoát (Khớp bước, nhịp đều {self.back_arch_angle:.0f}°)"
+                    self.health_status = "HEALTHY"
+                    self.health_color = BOVINE_MOBILITY_STANDARDS[0]["color_bgr"]
+                    self.health_score = 98.0
+                    self.recommendation = BOVINE_MOBILITY_STANDARDS[0]["action"]
+                    self.locomotion_signs = list(BOVINE_MOBILITY_STANDARDS[0]["signs"])
             else:
-                self.locomotion_score = 1
-                self.locomotion_label = "Bình thường (Sprecher 1)"
-                self.health_status = "HEALTHY"
-                self.health_label = "🟢 Khỏe mạnh (Đi lại tốt)"
-                self.health_color = (50, 255, 120)  # Green BGR
-                self.health_score = 96.0
-                self.recommendation = "Bình thường - Vận động tốt"
+                self.recovery_counter = 0
+                if is_score_3:
+                    self.lameness_alert_counter = min(50, self.lameness_alert_counter + 2)
+                    self.lameness_hold_frames = 60
+                else:
+                    self.lameness_alert_counter = max(0, self.lameness_alert_counter - 1)
+
+                if is_score_2:
+                    self.lameness_warn_counter = min(50, self.lameness_warn_counter + 2)
+                    self.lameness_hold_frames = 50
+                else:
+                    self.lameness_warn_counter = max(0, self.lameness_warn_counter - 1)
+
+                if is_score_1:
+                    self.score1_counter = min(40, self.score1_counter + 1)
+                else:
+                    self.score1_counter = max(0, self.score1_counter - 1)
+
+                # Assign 4-Level Score with sustained temporal requirements
+                leg_info = f" [{self.limping_leg}]" if self.limping_leg != "none" else ""
+                asym_info = f" | Lệch {self.stance_asymmetry*100:.0f}%" if self.stance_asymmetry > 0.18 else ""
+
+                if self.lameness_alert_counter >= 12:
+                    self.locomotion_score = 3
+                    self.confirmed_locomotion_score = 3
+                    self.locomotion_label = f"Điểm 3: Què rất nặng (Very lame{leg_info})"
+                    self.health_status = "ALERT_LAMENESS_SEVERE"
+                    self.health_label = f"🔴 Điểm 3: Què rất nặng{leg_info}{asym_info}"
+                    self.health_color = BOVINE_MOBILITY_STANDARDS[3]["color_bgr"]
+                    self.health_score = max(25.0, min(48.0, 45.0 - (130.0 - self.back_arch_angle) * 1.5))
+                    self.recommendation = BOVINE_MOBILITY_STANDARDS[3]["action"]
+                    self.locomotion_signs = list(BOVINE_MOBILITY_STANDARDS[3]["signs"])
+                elif self.lameness_warn_counter >= 10:
+                    self.locomotion_score = 2
+                    self.confirmed_locomotion_score = 2
+                    self.locomotion_label = f"Điểm 2: Què rõ rệt (Lame{leg_info})"
+                    self.health_status = "WARN_LAMENESS_MILD"
+                    self.health_label = f"🟠 Điểm 2: Què rõ rệt{leg_info}{asym_info}"
+                    self.health_color = BOVINE_MOBILITY_STANDARDS[2]["color_bgr"]
+                    self.health_score = max(52.0, min(70.0, 68.0 - (138.0 - self.back_arch_angle) * 1.2))
+                    self.recommendation = BOVINE_MOBILITY_STANDARDS[2]["action"]
+                    self.locomotion_signs = list(BOVINE_MOBILITY_STANDARDS[2]["signs"])
+                elif self.score1_counter >= 8:
+                    self.locomotion_score = 1
+                    if self.confirmed_locomotion_score < 2:
+                        self.confirmed_locomotion_score = 1
+                    self.locomotion_label = "Điểm 1: Khập khiễng nhẹ (Walks unevenly)"
+                    self.health_status = "WARN_LAMENESS_MILD"
+                    self.health_label = f"🟡 Điểm 1: Khập khiễng nhẹ ({self.back_arch_angle:.0f}°)"
+                    self.health_color = BOVINE_MOBILITY_STANDARDS[1]["color_bgr"]
+                    self.health_score = max(75.0, min(86.0, 85.0 - (145.0 - self.back_arch_angle) * 0.8))
+                    self.recommendation = BOVINE_MOBILITY_STANDARDS[1]["action"]
+                    self.locomotion_signs = list(BOVINE_MOBILITY_STANDARDS[1]["signs"])
+                else:
+                    self.locomotion_score = 0
+                    self.confirmed_locomotion_score = 0
+                    self.locomotion_label = "Điểm 0: Bình thường (Normal)"
+                    self.health_status = "HEALTHY"
+                    self.health_label = f"🟢 Điểm 0: Bình thường ({self.back_arch_angle:.0f}°)"
+                    self.health_color = BOVINE_MOBILITY_STANDARDS[0]["color_bgr"]
+                    self.health_score = 96.0
+                    self.recommendation = BOVINE_MOBILITY_STANDARDS[0]["action"]
+                    self.locomotion_signs = list(BOVINE_MOBILITY_STANDARDS[0]["signs"])
+
+            self.last_walking_score = self.locomotion_score
 
         elif self.behavior_code == "standing":
-            # Standing still: smoothly decay lameness counters
-            self.lameness_alert_counter = max(0, self.lameness_alert_counter - 1)
-            self.lameness_warn_counter = max(0, self.lameness_warn_counter - 1)
+            # Tiêu chuẩn Thú y Quốc tế (AHDB / Zinpro / Dairy Australia):
+            # Nếu là bò bình thường dừng lại đứng yên: 100% Điểm 0 (Bình thường), miễn nhiễm hoàn toàn với báo què giả khi dừng bước!
+            self.lameness_alert_counter = 0
+            self.lameness_warn_counter = 0
+            self.score1_counter = 0
+            self.lameness_hold_frames = 0
+            self.limping_leg = "none"
+            self.is_jerky_gait = False
+            self.is_lame_head_bob = False
+            self.stance_asymmetry = 0.0
+            self.confirmed_locomotion_score = 0
 
-            if self.back_arch_angle < 142.0 and self.arch_height > 18.0 and not is_grazing_or_eating:
-                self.locomotion_score = 3
-                self.locomotion_label = "Đứng cong lưng (Sprecher 3)"
-                self.health_status = "WARN_LAMENESS_MILD"
-                self.health_label = "🟡 Đứng hơi cong lưng (Theo dõi)"
-                self.health_color = (0, 215, 255)
-                self.health_score = 75.0
-                self.recommendation = "Quan sát thêm khi bò bắt đầu bước đi"
+            self.locomotion_score = 0
+            self.locomotion_label = "Điểm 0: Bình thường (Đang đứng yên)"
+            self.health_status = "HEALTHY"
+            if self.head_dev_angle >= 53.0 and not is_grazing_or_eating:
+                self.health_label = f"🟢 Điểm 0: Đang quan sát / đứng nghỉ ({self.back_arch_angle:.0f}°)"
             else:
-                self.locomotion_score = 1
-                self.locomotion_label = "Bình thường (Sprecher 1)"
-                self.health_status = "HEALTHY"
-                self.health_label = "🟢 Khỏe mạnh (Đứng bình thường)"
-                self.health_color = (50, 255, 120)  # Green BGR
-                self.health_score = 95.0
-                self.recommendation = "Đứng bình thường"
+                self.health_label = f"🟢 Điểm 0: Đang đứng yên ({self.back_arch_angle:.0f}°)"
+            self.health_color = BOVINE_MOBILITY_STANDARDS[0]["color_bgr"]
+            self.health_score = 96.0
+            self.recommendation = BOVINE_MOBILITY_STANDARDS[0]["action"]
+            self.locomotion_signs = list(BOVINE_MOBILITY_STANDARDS[0]["signs"])
 
         elif self.behavior_code == "lying":
-            self.lameness_alert_counter = 0
-            self.lameness_warn_counter = 0
-            if self.lying_counter > 300:
-                self.health_status = "ALERT_LETHARGY_LYING"
-                self.health_label = "🔴 Bất thường: nằm lâu"
-                self.health_color = (0, 120, 255)  # Amber-Orange BGR
-                self.health_score = 42.0
-                self.recommendation = "Đo thân nhiệt và kiểm tra trực tiếp; gọi thú y nếu có dấu hiệu khác"
+            leg_info = f" [{self.limping_leg}]" if self.limping_leg != "none" else ""
+            if self.confirmed_locomotion_score == 3:
+                self.locomotion_score = 3
+                self.locomotion_label = f"Điểm 3: Què rất nặng (Đang nằm nghỉ{leg_info})"
+                self.health_status = "ALERT_LAMENESS_SEVERE"
+                self.health_label = f"🔴 Điểm 3: Què rất nặng (Đang nằm nghỉ{leg_info})"
+                self.health_color = BOVINE_MOBILITY_STANDARDS[3]["color_bgr"]
+                self.health_score = 45.0
+                self.recommendation = BOVINE_MOBILITY_STANDARDS[3]["action"]
+                self.locomotion_signs = list(BOVINE_MOBILITY_STANDARDS[3]["signs"])
+            elif self.confirmed_locomotion_score == 2:
+                self.locomotion_score = 2
+                self.locomotion_label = f"Điểm 2: Què rõ rệt (Đang nằm nghỉ{leg_info})"
+                self.health_status = "WARN_LAMENESS_MILD"
+                self.health_label = f"🟠 Điểm 2: Què rõ rệt (Đang nằm nghỉ{leg_info})"
+                self.health_color = BOVINE_MOBILITY_STANDARDS[2]["color_bgr"]
+                self.health_score = 65.0
+                self.recommendation = BOVINE_MOBILITY_STANDARDS[2]["action"]
+                self.locomotion_signs = list(BOVINE_MOBILITY_STANDARDS[2]["signs"])
             else:
-                self.health_status = "HEALTHY"
-                self.health_label = "🟢 Đang nghỉ ngơi"
-                self.health_color = (50, 255, 120)
-                self.health_score = 92.0
-                self.recommendation = "Nghỉ ngơi bình thường"
+                self.lameness_alert_counter = 0
+                self.lameness_warn_counter = 0
+                self.score1_counter = 0
+                if self.lying_counter > 300:
+                    self.health_status = "ALERT_LETHARGY_LYING"
+                    self.health_label = "🔴 Bất thường: nằm lâu"
+                    self.health_color = (0, 120, 255)  # Amber-Orange BGR
+                    self.health_score = 42.0
+                    self.recommendation = "Đo thân nhiệt và kiểm tra trực tiếp; gọi thú y nếu có dấu hiệu khác"
+                else:
+                    self.health_status = "HEALTHY"
+                    self.health_label = "🟢 Đang nghỉ ngơi"
+                    self.health_color = (50, 255, 120)
+                    self.health_score = 92.0
+                    self.recommendation = "Nghỉ ngơi bình thường"
 
         elif self.behavior_code == "feeding":
-            self.lameness_alert_counter = 0
-            self.lameness_warn_counter = 0
-            self.health_status = "HEALTHY"
-            self.health_label = "🟢 Đang ăn tốt"
-            self.health_color = (50, 255, 120)
-            self.health_score = 98.0
-            self.recommendation = "Khẩu phần ăn tốt"
+            leg_info = f" [{self.limping_leg}]" if self.limping_leg != "none" else ""
+            if self.confirmed_locomotion_score == 3:
+                self.locomotion_score = 3
+                self.locomotion_label = f"Điểm 3: Què rất nặng (Đang gặm cỏ{leg_info})"
+                self.health_status = "ALERT_LAMENESS_SEVERE"
+                self.health_label = f"🔴 Điểm 3: Què rất nặng (Đang gặm cỏ{leg_info})"
+                self.health_color = BOVINE_MOBILITY_STANDARDS[3]["color_bgr"]
+                self.health_score = 48.0
+                self.recommendation = BOVINE_MOBILITY_STANDARDS[3]["action"]
+                self.locomotion_signs = list(BOVINE_MOBILITY_STANDARDS[3]["signs"])
+            elif self.confirmed_locomotion_score == 2:
+                self.locomotion_score = 2
+                self.locomotion_label = f"Điểm 2: Què rõ rệt (Đang gặm cỏ{leg_info})"
+                self.health_status = "WARN_LAMENESS_MILD"
+                self.health_label = f"🟠 Điểm 2: Què rõ rệt (Đang gặm cỏ{leg_info})"
+                self.health_color = BOVINE_MOBILITY_STANDARDS[2]["color_bgr"]
+                self.health_score = 68.0
+                self.recommendation = BOVINE_MOBILITY_STANDARDS[2]["action"]
+                self.locomotion_signs = list(BOVINE_MOBILITY_STANDARDS[2]["signs"])
+            else:
+                self.lameness_alert_counter = 0
+                self.lameness_warn_counter = 0
+                self.score1_counter = 0
+                self.locomotion_score = 0
+                self.locomotion_label = "Điểm 0: Bình thường (Đang gặm cỏ)"
+                self.health_status = "HEALTHY"
+                self.health_label = "🟢 Đang gặm cỏ"
+                self.health_color = (50, 255, 120)
+                self.health_score = 98.0
+                self.recommendation = "Gặm cỏ bình thường"
 
         self._apply_heat_stress_risk()
 
@@ -610,17 +1378,59 @@ class CowTrack:
 
     def get_health_summary(self) -> dict:
         """Returns structured health report dictionary for UI & APIs."""
+        std = BOVINE_MOBILITY_STANDARDS.get(self.locomotion_score, BOVINE_MOBILITY_STANDARDS[0])
+        # Update willingness to walk according to Cornell behavior cue
+        if self.behavior_code == "walking":
+            if self.locomotion_score == 3:
+                self.willingness_to_walk = "Miễn cưỡng, cần thúc giục (Needs encouragement)"
+            elif self.locomotion_score == 2:
+                self.willingness_to_walk = "Chậm chạp, rụt rè né tì lực (Reluctant / Favors limb)"
+            elif self.locomotion_score == 1:
+                self.willingness_to_walk = "Hơi cứng đờ nhưng vẫn tự do (Slightly stiff)"
+            else:
+                self.willingness_to_walk = "Tự do, dứt khoát (Moves freely & fluidly)"
+        else:
+            self.willingness_to_walk = "Đang đứng yên / nghỉ ngơi"
+
         return {
             "track_id": self.track_id,
+            "display_name": self.display_name if self.is_eartag_locked else f"Bò #{self.track_id}",
+            "eartag": self.eartag,
+            "eartag_conf": round(self.eartag_conf, 2),
+            "is_eartag_locked": self.is_eartag_locked,
+            "mastitis_status": self.mastitis_status,
+            "mastitis_conf": round(self.mastitis_conf, 2),
+            "est_milk_yield_liters": round(self.est_milk_yield_liters, 1),
             "behavior": self.behavior,
             "behavior_code": self.behavior_code,
             "locomotion_score": self.locomotion_score,
             "locomotion_label": self.locomotion_label,
+            "locomotion_signs": list(self.locomotion_signs),
+            "farm_score": std.get("farm_score", 1),
+            "farm_label": std.get("farm_label", "FARM 1: Lành lặn (Sound)"),
+            "willingness_to_walk": self.willingness_to_walk,
+            "cornell_etiologies": list(std.get("cornell_etiologies", [])),
+            "cornell_treatment": std.get("cornell_treatment", ""),
+            "tracking_up": self.tracking_up,
+            "tracking_up_status": self.tracking_up_status,
             "health_score": round(self.health_score, 1),
             "health_status": self.health_status,
             "health_label": self.health_label,
+            "health_color_hex": std["color_hex"],
             "back_arch_angle": round(self.back_arch_angle, 1),
+            "head_angle_012": round(self.head_angle_012, 1),
+            "head_dev_angle": round(self.head_dev_angle, 1),
+            "head_p2p_pct": round(self.head_p2p_pct, 1),
+            "is_lame_head_bob": self.is_lame_head_bob,
             "step_asymmetry": round(self.step_asymmetry, 2),
+            "stance_asymmetry": round(self.stance_asymmetry, 2),
+            "cadence_jerk": round(self.cadence_jerk, 2),
+            "locomotion_jerk": round(self.locomotion_jerk, 2),
+            "speed_fluctuation_ratio": round(self.speed_fluctuation_ratio, 1),
+            "is_jerky_gait": self.is_jerky_gait,
+            "head_bobbing": round(self.head_bobbing, 2),
+            "limping_leg": self.limping_leg,
+            "is_decisive_walk": self.is_decisive_walk,
             "recommendation": self.recommendation,
             "conditions": list(self.health_conditions),
             "heat_thi": self.heat_thi,
@@ -649,7 +1459,7 @@ class PersistentCowTracker:
 
     def __init__(
         self,
-        max_missed_frames: int = 8,
+        max_missed_frames: int = 60,
         iou_match_thresh: float = 0.28,
         center_dist_thresh: float = 0.42,
         alpha_box: float = 0.85,
@@ -660,7 +1470,8 @@ class PersistentCowTracker:
         self.center_dist_thresh = center_dist_thresh
         self.alpha_box = alpha_box
         self.tracks: dict[int, CowTrack] = {}
-        self.next_id = 1
+        self.external_to_local_id: dict[int, int] = {}
+        self.next_track_id: int = 1
         self.kpt_smoother = KeypointSmoother(alpha=alpha_kpt, max_jump_px=120.0)
         self.ambient_temperature_c: float | None = None
         self.ambient_humidity_pct: float | None = None
@@ -672,10 +1483,11 @@ class PersistentCowTracker:
             track.set_environment(temperature_c, humidity_pct)
 
     def reset(self) -> None:
-        """Clears all active tracks and reset ID counter."""
+        """Clears all active tracks and reset ID counter and ID mappings."""
         self.tracks.clear()
-        self.next_id = 1
+        self.external_to_local_id.clear()
         self.kpt_smoother.reset()
+        self.next_track_id = 1
 
     def step(
         self,
@@ -684,7 +1496,7 @@ class PersistentCowTracker:
         raw_clses: np.ndarray | None = None,
         raw_track_ids: np.ndarray | None = None,
     ) -> list[CowTrack]:
-        """Matches current detections to existing tracks, coasts missed tracks, and returns active continuous tracks."""
+        """Matches current detections to existing tracks, coasts missed tracks, and returns active continuous tracks with stable IDs."""
         num_dets = len(raw_boxes) if raw_boxes is not None else 0
         clses = raw_clses if raw_clses is not None and len(raw_clses) == num_dets else np.zeros(num_dets)
         t_ids = raw_track_ids if raw_track_ids is not None and len(raw_track_ids) == num_dets else [None] * num_dets
@@ -692,21 +1504,22 @@ class PersistentCowTracker:
         matched_track_ids = set()
         matched_det_indices = set()
 
-        # Step 1: Match by ByteTrack/YOLO explicit track IDs if available
+        # Step 1: Match by mapped explicit track IDs if available and already active
         for d_idx in range(num_dets):
             assigned_id = t_ids[d_idx]
-            if assigned_id is not None and int(assigned_id) in self.tracks:
-                tid = int(assigned_id)
-                self.tracks[tid].update(raw_boxes[d_idx], raw_confs[d_idx], clses[d_idx], alpha_box=self.alpha_box)
-                matched_track_ids.add(tid)
-                matched_det_indices.add(d_idx)
+            if assigned_id is not None:
+                ext_id = int(assigned_id)
+                local_id = self.external_to_local_id.get(ext_id)
+                if local_id is not None and local_id in self.tracks and local_id not in matched_track_ids:
+                    self.tracks[local_id].update(raw_boxes[d_idx], raw_confs[d_idx], clses[d_idx], alpha_box=self.alpha_box)
+                    matched_track_ids.add(local_id)
+                    matched_det_indices.add(d_idx)
 
         # Step 2: Match remaining detections to unmatched existing tracks via IoU & Center distance
         unmatched_dets = [d for d in range(num_dets) if d not in matched_det_indices]
         unmatched_tracks = [tid for tid in self.tracks if tid not in matched_track_ids]
 
         if unmatched_dets and unmatched_tracks:
-            # Build cost matrix
             matches = []
             for d_idx in unmatched_dets:
                 d_box = raw_boxes[d_idx]
@@ -717,8 +1530,7 @@ class PersistentCowTracker:
                         continue
                     t_box = self.tracks[tid].box
                     iou, ios, center_ratio = compute_box_metrics(d_box, t_box)
-                    # Score combines IoU and center proximity
-                    if iou >= self.iou_match_thresh or (ios >= 0.50 and center_ratio <= self.center_dist_thresh):
+                    if iou >= self.iou_match_thresh or (ios >= 0.35 and center_ratio <= self.center_dist_thresh) or (center_ratio <= 0.35):
                         score = iou * 1.5 + (1.0 - center_ratio)
                         if score > best_score:
                             best_score = score
@@ -731,23 +1543,55 @@ class PersistentCowTracker:
 
             for d_idx, tid in matches:
                 self.tracks[tid].update(raw_boxes[d_idx], raw_confs[d_idx], clses[d_idx], alpha_box=self.alpha_box)
+                raw_id = t_ids[d_idx]
+                if raw_id is not None:
+                    self.external_to_local_id[int(raw_id)] = tid
 
-        # Step 3: Register newly spawned detections as fresh tracks
+        # Step 3: Register newly spawned detections (with strict anti-ghost suppression)
         for d_idx in range(num_dets):
             if d_idx not in matched_det_indices:
+                d_box = raw_boxes[d_idx]
+
+                # Check 3A: Suppress ghost duplicate detections on already-matched cows
+                is_ghost_duplicate = False
+                for mid in matched_track_ids:
+                    iou, ios, center_ratio = compute_box_metrics(d_box, self.tracks[mid].box)
+                    if iou >= 0.32 or ios >= 0.48 or (center_ratio <= 0.32 and iou >= 0.15):
+                        is_ghost_duplicate = True
+                        break
+                if is_ghost_duplicate:
+                    continue  # Discard ghost duplicate to prevent ID hijacking and lameness score collapse
+
+                # Check 3B: Re-associate with any still-unmatched coasting track before creating new ID
+                coasting_match_id = None
+                best_coasting_score = -1.0
+                for tid, trk in self.tracks.items():
+                    if tid not in matched_track_ids:
+                        iou, ios, center_ratio = compute_box_metrics(d_box, trk.box)
+                        if iou >= 0.18 or (ios >= 0.30 and center_ratio <= 0.52) or center_ratio <= 0.38:
+                            score = iou * 1.5 + (1.0 - center_ratio)
+                            if score > best_coasting_score:
+                                best_coasting_score = score
+                                coasting_match_id = tid
+
+                if coasting_match_id is not None:
+                    self.tracks[coasting_match_id].update(raw_boxes[d_idx], raw_confs[d_idx], clses[d_idx], alpha_box=self.alpha_box)
+                    matched_track_ids.add(coasting_match_id)
+                    raw_id = t_ids[d_idx]
+                    if raw_id is not None:
+                        self.external_to_local_id[int(raw_id)] = coasting_match_id
+                    continue
+
                 raw_id = t_ids[d_idx]
-                if raw_id is not None and int(raw_id) > 0 and int(raw_id) not in self.tracks:
-                    new_id = int(raw_id)
-                else:
-                    new_id = self.next_id
-                    while new_id in self.tracks:
-                        new_id += 1
-                    self.next_id = new_id + 1
+                new_id = self.next_track_id
+                self.next_track_id += 1
 
                 new_track = CowTrack(new_id, raw_boxes[d_idx], raw_confs[d_idx], clses[d_idx])
                 new_track.set_environment(self.ambient_temperature_c, self.ambient_humidity_pct)
                 self.tracks[new_id] = new_track
                 matched_track_ids.add(new_id)
+                if raw_id is not None:
+                    self.external_to_local_id[int(raw_id)] = new_id
 
         # Step 4: Coast unmatched existing tracks and prune dead ones
         dead_ids = []
@@ -759,6 +1603,10 @@ class PersistentCowTracker:
 
         for tid in dead_ids:
             del self.tracks[tid]
+            # Clean up mappings pointing to dead track
+            stale_ext = [k for k, v in self.external_to_local_id.items() if v == tid]
+            for k in stale_ext:
+                del self.external_to_local_id[k]
 
         # Return only currently active detected tracks to eliminate duplicate ghost skeletons
         active_list = [t for t in self.tracks.values() if t.missed_frames == 0]

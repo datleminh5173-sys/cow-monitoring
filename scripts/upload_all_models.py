@@ -44,20 +44,32 @@ def get_all_model_files(include_epochs=False):
                     "category": "models"
                 })
 
-    # 2. Toàn bộ file trong runs/ (best.pt, last.pt, ...)
+    # 2. Toàn bộ file trong runs/ (best.pt, last.pt, onnx, engine, json...)
     runs_dir = WORKSPACE_ROOT / "runs"
     if runs_dir.exists():
-        for p in runs_dir.rglob("*.pt"):
-            is_epoch = "epoch" in p.name.lower()
-            if is_epoch and not include_epochs:
-                continue
+        for p in runs_dir.rglob("*"):
+            if p.is_file() and p.suffix.lower() in [".pt", ".onnx", ".engine", ".json"]:
+                is_epoch = "epoch" in p.name.lower()
+                if is_epoch and not include_epochs:
+                    continue
 
-            rel_path = p.relative_to(WORKSPACE_ROOT)
+                rel_path = p.relative_to(WORKSPACE_ROOT)
+                files_to_upload.append({
+                    "local_path": p,
+                    "repo_path": str(rel_path).replace("\\", "/"),
+                    "size_mb": p.stat().st_size / (1024 * 1024),
+                    "category": "runs"
+                })
+
+    # 3. File mô hình ở thư mục gốc (nếu có)
+    for p in WORKSPACE_ROOT.glob("*.pt"):
+        if p.is_file():
+            rel_path = p.name
             files_to_upload.append({
                 "local_path": p,
                 "repo_path": str(rel_path).replace("\\", "/"),
                 "size_mb": p.stat().st_size / (1024 * 1024),
-                "category": "runs"
+                "category": "root"
             })
 
     return files_to_upload

@@ -38,6 +38,8 @@ class VideoSource:
         self.current_frame_idx: int = 0
         self.loop: bool = True
         self.playback_speed: float = 1.0
+        self.discontinuity_flag: bool = False
+        self.needs_frame_process: bool = False
         self._frame_accum: float = 0.0
         self._last_read_time: float = 0.0
         self._cached_videos: list[dict] = []
@@ -72,11 +74,15 @@ class VideoSource:
     def play(self) -> None:
         """Resumes video playback."""
         self.is_paused = False
+        self._last_read_time = time.perf_counter()
+        self._frame_accum = 0.0
+        self.needs_frame_process = True
         print("▶️ [VideoSource] Video playing.")
 
     def pause(self) -> None:
         """Pauses video on the current frame."""
         self.is_paused = True
+        self.needs_frame_process = True
         print("⏸️ [VideoSource] Video paused.")
 
     def resume(self) -> None:
@@ -85,12 +91,17 @@ class VideoSource:
     def toggle_pause(self) -> bool:
         """Toggles video pause state, returns new is_paused state."""
         self.is_paused = not self.is_paused
+        if not self.is_paused:
+            self._last_read_time = time.perf_counter()
+            self._frame_accum = 0.0
+        self.needs_frame_process = True
         return self.is_paused
 
     def replay(self) -> None:
         """Rewinds video back to frame 0 and starts playback."""
         self.seek_frame(0)
         self.is_paused = False
+        self.needs_frame_process = True
 
     def seek_frame(self, frame_idx: int) -> bool:
         """Seeks directly to an exact frame index."""
@@ -103,6 +114,10 @@ class VideoSource:
             if ret and frame is not None and frame.size > 0:
                 self.latest_frame = frame
                 self.current_frame_idx = target_idx
+                self.discontinuity_flag = True
+                self.needs_frame_process = True
+                self._frame_accum = 0.0
+                self._last_read_time = time.perf_counter()
                 return True
             return False
 
@@ -110,14 +125,29 @@ class VideoSource:
         """Seeks by progress percentage (0.0 to 100.0)."""
         if self.frame_count <= 0:
             return False
+        was_paused = self.is_paused
         target_frame = int((max(0.0, min(100.0, pct)) / 100.0) * (self.frame_count - 1))
-        return self.seek_frame(target_frame)
+        success = self.seek_frame(target_frame)
+        self.is_paused = was_paused
+        self.needs_frame_process = True
+        return success
 
     def step_frame(self, delta: int = 1) -> bool:
-        """Steps forward (+) or backward (-) by delta frames."""
-        target_frame = self.current_frame_idx + delta
+        """Steps forward (+) or backward (-) by delta frames and stays paused for precise inspection."""
+        target_frame = self.current_frame_idx + int(delta)
         success = self.seek_frame(target_frame)
         self.is_paused = True  # Pause on target step for precise review
+        self.needs_frame_process = True
+        return success
+
+    def jump_seconds(self, delta_sec: float) -> bool:
+        """Jumps forward or backward by delta_sec without altering the play/pause state."""
+        delta_frames = int(round(float(delta_sec) * (self.fps or 30.0)))
+        target_idx = self.current_frame_idx + delta_frames
+        was_paused = self.is_paused
+        success = self.seek_frame(target_idx)
+        self.is_paused = was_paused
+        self.needs_frame_process = True
         return success
 
     def set_target_fps(self, fps: float) -> None:
@@ -197,6 +227,7 @@ class VideoSource:
                 if ret and frame is not None and frame.size > 0:
                     self.latest_frame = frame
                 self.is_paused = False
+                self.discontinuity_flag = True
                 print(f"🎬 [VideoSource] Instantly loaded video: {target_path.name} ({self.fps:.1f} FPS, {self.frame_count} frames)")
                 return True
             else:
@@ -256,6 +287,7 @@ class VideoSource:
                     ret, frame = self.cap.read()
                     self.current_frame_idx = 0
                     self._frame_accum = 0.0
+                    self.discontinuity_flag = True
                 else:
                     self.is_paused = True
                     return True, self.latest_frame
@@ -324,6 +356,7 @@ class VideoSource:
                             if ret and frame is not None and frame.size > 0:
                                 self.latest_frame = frame
                                 self.current_frame_idx = 0
+                                self.discontinuity_flag = True
                             time.sleep(0.005)
                             continue
                         else:

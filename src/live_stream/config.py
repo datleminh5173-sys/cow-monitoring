@@ -15,12 +15,12 @@ SKELETON_16 = [
     (0, 1),   # Head Top -> Neck
     (1, 2),   # Neck -> Spine
     (2, 9),   # Spine -> Coccyx (Tail Root)
-    # Right Front Leg
-    (1, 3),   # Neck -> R Front Leg Root
+    # Right Front Leg (Bả vai/sống lưng -> chân trước phải)
+    (2, 3),   # Spine (Withers) -> R Front Leg Root
     (3, 4),   # R Front Leg Root -> R Front Knee
     (4, 5),   # R Front Knee -> R Front Hoof
-    # Left Front Leg
-    (1, 6),   # Neck -> L Front Leg Root
+    # Left Front Leg (Bả vai/sống lưng -> chân trước trái)
+    (2, 6),   # Spine (Withers) -> L Front Leg Root
     (6, 7),   # L Front Leg Root -> L Front Knee
     (7, 8),   # L Front Knee -> L Front Hoof
     # Right Hind Leg
@@ -139,6 +139,11 @@ class LiveConfig:
     eartag_conf: float = 0.28     # Ear tag detection confidence threshold
     eartag_model_name: str = "🏷️ YOLO26s Ear Tag Detector v1"
     eartag_model_path: str = ""
+    ocr_model_name: str = "🏷️ CRNN Ear Tag OCR v1"
+    ocr_model_path: str = ""
+    layer_mastitis: bool = True   # Layer 9: Realtime Cow Udder Health & Mastitis Detection
+    mastitis_model_name: str = "🥛 YOLO26m Mastitis & Udder Health"
+    mastitis_model_path: str = ""
     crop_zoom_pose: bool = False  # Set to False for 30+ FPS full-frame pose (Turn ON on UI for 2-stage zoom)
     crop_imgsz: int = 640         # Per-Cow Crop Pose Inference Size (320, 384, 480, 640, 800, 1024)
     engine_type: str = "pytorch"  # "pytorch", "tensorrt", "openvino"

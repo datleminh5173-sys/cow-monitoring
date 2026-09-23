@@ -1,0 +1,11 @@
+{
+  "dataset_version": "v8.8.3_master",
+  "base_source": "D:\\DU_AN_DAT\\cow-monitoring\\data\\active\\stage3_v8_8_2_pose",
+  "base_train_images": 22381,
+  "new_web_annotated_samples": 551,
+  "new_augmentations": 392,
+  "clean_train_images": 23324,
+  "clean_val_images": 586,
+  "clean_test_images": 293,
+  "total_clean_images": 24203
+}

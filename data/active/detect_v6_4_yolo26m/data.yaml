@@ -1,0 +1,9 @@
+# Master Cow Detection Dataset v6.4 (Anti-Occlusion 90% + Extreme Lighting + 360 Multi-Pose + Dense Herds)
+path: D:/DU_AN_DAT/cow-monitoring/data/active/detect_v6_4_yolo26m
+train: images/train
+val: images/val
+test: images/test
+
+# Classes
+names:
+  0: cow

@@ -33,6 +33,8 @@
           <span class="label">Bộ dữ liệu:</span>
           <select id="dataset-select" class="split-dropdown">
             <option value="hard_poses_review">Hard Poses Review (1,350 ảnh)</option>
+            <option value="healthycows">Healthy Cows (515 ảnh)</option>
+            <option value="cow_v1i_yolo26">Cow YOLO26 v1i (130 ảnh)</option>
             <option value="stage1_v7">Stage 1 v7</option>
             <option value="zenodo_5min_frames">Zenodo Barn - 5 phút (72 ảnh cần chấm)</option>
             <option value="stage3_livestock18">Stage 3 - Livestock 18 (888 ảnh)</option>
@@ -145,7 +147,7 @@
       <section class="workspace-center">
         <div class="canvas-toolbar">
           <div class="tool-group">
-            <button id="btn-prev" class="btn-icon" title="Ảnh trước (A / Left)">
+            <button id="btn-prev" class="btn-icon" title="Ảnh trước (P / Left)">
               <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M15 18l-6-6 6-6"/></svg>
             </button>
             <button id="btn-back-last-worked-canvas" class="btn-icon btn-history-sm" title="Quay về ảnh đang chấm dở / ảnh vừa chấm trước đó (Phím B)" style="width: auto; padding: 0 8px; font-size: 11px; display: flex; align-items: center; gap: 4px; color: #c084fc; border: 1px solid rgba(168, 85, 247, 0.4); background: rgba(168, 85, 247, 0.15); border-radius: 6px; cursor: pointer;">
@@ -153,7 +155,7 @@
               Ảnh vừa chấm (B)
             </button>
             <span id="current-image-name" class="image-title">Chưa chọn ảnh</span>
-            <button id="btn-next" class="btn-icon" title="Ảnh sau (D / Right)">
+            <button id="btn-next" class="btn-icon" title="Ảnh sau (Space / N / Right)">
               <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 18l6-6-6-6"/></svg>
             </button>
           </div>
@@ -274,9 +276,10 @@
               <li><kbd>Click trái</kbd> : Đặt / Kéo di chuyển điểm</li>
               <li><kbd>Click phải</kbd> : ❌ Xóa / Ẩn điểm khớp</li>
               <li><kbd>B</kbd> : ↩️ Quay về ảnh vừa chấm</li>
-              <li><kbd>◄ ►</kbd> / <kbd>P N</kbd> : Ảnh trước / sau</li>
+              <li><kbd>Space</kbd> / <kbd>N</kbd> / <kbd>►</kbd> : ⏩ Sang ảnh kế tiếp</li>
+              <li><kbd>P</kbd> / <kbd>◄</kbd> : ⏪ Quay lại ảnh trước</li>
               <li><kbd>1-9, 0, Q-Y</kbd> : Chọn nhanh điểm 1..16</li>
-              <li><kbd>Space / V</kbd> : Đổi trạng thái 2 ➔ 1 ➔ 0</li>
+              <li><kbd>V</kbd> : Đổi trạng thái 2 ➔ 1 ➔ 0</li>
               <li><kbd>Ctrl+Z / S</kbd> : ↺ Undo / 💾 Lưu nhãn</li>
             </ul>
           </details>
