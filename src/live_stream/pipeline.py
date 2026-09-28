@@ -135,10 +135,11 @@ class InferencePipeline:
                     seg_m = self.model_manager.get_seg_model() if config.layer_mask else None
                     depth_m = self.model_manager.get_depth_model() if config.layer_depth else None
 
-                    # --- Turbo High-FPS Mode: 60+ FPS Single-Pass Engine OR Interleaved Dual Engine ---
+                    # --- Dual Engine Architecture: Master Detect v6.3/v6.4 (Primary) + Crop-Zoom Pose ---
                     is_turbo = getattr(config, "turbo_mode", True)
-                    use_crop_zoom = getattr(config, "crop_zoom_pose", False)
-                    single_pass_turbo = is_turbo and (pose_m is not None) and not use_crop_zoom and not config.layer_mask
+                    use_crop_zoom = getattr(config, "crop_zoom_pose", True)
+                    # Only fallback to single-pass if detect model is completely missing
+                    single_pass_turbo = (det_m is None) and (pose_m is not None)
 
                     # Adaptive Turbo Stride:
                     # target_fps >= 100 or >= 500: stride = 3 (1 GPU pass every 3 frames -> 140-175+ FPS)
@@ -197,16 +198,11 @@ class InferencePipeline:
                         skip_detect = is_turbo and (stride > 1) and (self._frame_count % stride != 0) and len(self.persistent_tracker.tracks) > 0
 
                         if not skip_detect:
-                            # --- Branch A: High-Recall Detection (FP16 Accelerated) ---
-                            if config.enable_tracking and det_m is not None:
-                                det_res = det_m.track(
-                                    frame, imgsz=config.imgsz, conf=config.conf, iou=config.iou,
-                                    device=config.device, persist=True, tracker="bytetrack.yaml", verbose=False
-                                )[0]
-                            elif det_m is not None:
+                            # --- Branch A: High-Recall Master Detection (FP16 Accelerated) ---
+                            if det_m is not None:
                                 det_res = det_m.predict(
                                     frame, imgsz=config.imgsz, conf=config.conf, iou=config.iou,
-                                    device=config.device, verbose=False
+                                    device=config.device, half=use_half, verbose=False
                                 )[0]
                             else:
                                 det_res = None
@@ -391,12 +387,13 @@ class InferencePipeline:
                                     p_boxes = raw_boxes
                                     p_kpts = p_kpts_single
                                 else:
-                                    # Dual-model second pass on full frame
-                                    pose_full_res = pose_m(frame, imgsz=config.imgsz, conf=max(0.10, config.conf - 0.10), device=config.device, verbose=False)[0]
+                                    # Dual-model second pass on full frame with FP16 acceleration
+                                    pose_full_res = pose_m(frame, imgsz=config.imgsz, conf=max(0.10, config.conf - 0.10), device=config.device, half=use_half, verbose=False)[0]
                                     p_boxes = pose_full_res.boxes.xyxy.cpu().numpy() if pose_full_res.boxes is not None else np.empty((0, 4))
                                     p_kpts = pose_full_res.keypoints.data.cpu().numpy() if (pose_full_res.keypoints is not None and len(pose_full_res.keypoints) > 0) else np.empty((0, 16, 3))
 
                                 # Match each active tracked cow to the closest pose skeleton
+                                unmatched_trks = []
                                 for trk in active_tracks:
                                     best_k_idx = -1
                                     best_iou = 0.0
@@ -411,18 +408,43 @@ class InferencePipeline:
                                             best_iou = iou
                                             best_k_idx = p_i
 
-                                    if best_iou >= 0.20 and best_k_idx >= 0 and len(p_kpts) > best_k_idx:
+                                    if best_iou >= 0.18 and best_k_idx >= 0 and len(p_kpts) > best_k_idx:
                                         raw_kpt = p_kpts[best_k_idx]
                                         if config.enable_tracking:
                                             real_kpts = self.kpt_smoother.update(trk.track_id, raw_kpt)
                                         else:
                                             real_kpts = raw_kpt
                                         trk.update_pose(real_kpts)
-                                    elif trk.kpts is not None:
+                                    elif trk.kpts is not None and np.any(trk.kpts[:, 2] > 0.15):
                                         pass  # Keep previous smoothed skeleton for continuity
                                     else:
-                                        trk.update_pose(np.zeros((16, 3), dtype=np.float32))
+                                        unmatched_trks.append(trk)
 
+                                # Fast Rescue: Only crop-zoom for cows that had 0 keypoint match
+                                if unmatched_trks:
+                                    try:
+                                        rescue_crops = []
+                                        rescue_metas = []
+                                        for u_trk in unmatched_trks[:4]:
+                                            c_img, meta = letterbox_crop(frame, u_trk.box, target_size=512, pad_ratio=0.18)
+                                            rescue_crops.append(c_img)
+                                            rescue_metas.append(meta)
+                                        if rescue_crops:
+                                            r_res = pose_m(rescue_crops, imgsz=512, conf=0.08, device=config.device, half=use_half, verbose=False)
+                                            for u_trk, res, meta in zip(unmatched_trks, r_res, rescue_metas):
+                                                if res.keypoints is not None and len(res.keypoints) > 0:
+                                                    k_crop = res.keypoints.data[0].cpu().numpy()
+                                                    raw_kpt = unproject_keypoints(k_crop, meta)
+                                                    real_kpts = self.kpt_smoother.update(u_trk.track_id, raw_kpt) if config.enable_tracking else raw_kpt
+                                                    u_trk.update_pose(real_kpts)
+                                                elif u_trk.kpts is None:
+                                                    u_trk.update_pose(np.zeros((16, 3), dtype=np.float32))
+                                    except Exception:
+                                        for u_trk in unmatched_trks:
+                                            if u_trk.kpts is None:
+                                                u_trk.update_pose(np.zeros((16, 3), dtype=np.float32))
+
+                                for trk in active_tracks:
                                     kpts_mapped.append(trk.kpts if trk.kpts is not None else np.zeros((16, 3), dtype=np.float32))
 
                         health_summaries = [trk.get_health_summary() for trk in active_tracks]
@@ -505,7 +527,7 @@ class InferencePipeline:
                                 if eartag_m is not None:
                                     tag_conf = getattr(config, "eartag_conf", 0.25)
                                     tag_imgsz = min(640, config.imgsz)
-                                    tag_res = eartag_m.predict(frame, imgsz=tag_imgsz, conf=tag_conf, device=config.device, verbose=False)[0]
+                                    tag_res = eartag_m.predict(frame, imgsz=tag_imgsz, conf=tag_conf, device=config.device, half=use_half, verbose=False)[0]
                                     new_tags = []
 
                                     if tag_res.boxes is not None and len(tag_res.boxes) > 0:
@@ -592,29 +614,34 @@ class InferencePipeline:
                                         break
                         eartags_list = self._cached_eartags
 
-                    # --- Step 8: 🥛 Realtime Cow Udder Health & Mastitis Classification ---
-                    if getattr(config, "layer_mastitis", True) and len(active_tracks) > 0 and (self._frame_count % 12 == 0):
+                    # --- Step 8: 🥛 Realtime Cow Udder Health & Mastitis Classification (Vectorized Batch) ---
+                    if getattr(config, "layer_mastitis", True) and len(active_tracks) > 0 and (self._frame_count % 16 == 0):
                         try:
                             mastitis_m = self.model_manager.get_mastitis_model()
                             if mastitis_m is not None:
                                 fh, fw = frame.shape[:2]
+                                udder_crops = []
+                                udder_trks = []
                                 for trk in active_tracks:
                                     cb = trk.box
                                     cw = cb[2] - cb[0]
                                     ch = cb[3] - cb[1]
                                     if cw >= 30 and ch >= 30:
-                                        # Crop lower-middle belly/udder zone (lower 40% height, middle 50% width)
                                         ux1 = max(0, int(cb[0] + cw * 0.20))
                                         ux2 = min(fw, int(cb[2] - cw * 0.15))
                                         uy1 = max(0, int(cb[1] + ch * 0.45))
                                         uy2 = min(fh, int(cb[3] - ch * 0.05))
                                         if (ux2 - ux1) >= 20 and (uy2 - uy1) >= 20:
                                             udder_crop = frame[uy1:uy2, ux1:ux2]
-                                            m_res = mastitis_m.predict(udder_crop, imgsz=224, device=config.device, verbose=False)[0]
-                                            top_cls = m_res.names[m_res.probs.top1]
-                                            top_conf = float(m_res.probs.top1conf.item())
-                                            is_mastitis = (top_cls == "mastitis_positive")
-                                            trk.update_mastitis(is_mastitis, top_conf)
+                                            udder_crops.append(udder_crop)
+                                            udder_trks.append(trk)
+                                if udder_crops:
+                                    m_results = mastitis_m.predict(udder_crops, imgsz=224, device=config.device, half=use_half, verbose=False)
+                                    for trk, m_res in zip(udder_trks, m_results):
+                                        top_cls = m_res.names[m_res.probs.top1]
+                                        top_conf = float(m_res.probs.top1conf.item())
+                                        is_mastitis = (top_cls == "mastitis_positive")
+                                        trk.update_mastitis(is_mastitis, top_conf)
                         except Exception:
                             pass
 

@@ -578,7 +578,7 @@ class AnnotationRequestHandler(BaseHTTPRequestHandler):
                                 if e.is_file() and e.name.lower().endswith(('.jpg', '.jpeg', '.png', '.bmp', '.webp'))
                             ]
                             for entry in sorted(valid_files, key=lambda e: e.name):
-                                if s not in ("all", "default") and (ds_root / s).exists():
+                                if s not in ("all", "default"):
                                     rel_path = f"{s}/{entry.name}"
                                 else:
                                     rel_path = entry.name

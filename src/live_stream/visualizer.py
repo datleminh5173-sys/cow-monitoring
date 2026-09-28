@@ -187,23 +187,12 @@ class Visualizer:
                         cv2.circle(canvas, (c_x, c_y), 3, (255, 255, 255), -1, cv2.LINE_AA)
                         cv2.circle(canvas, (c_x, c_y), 4, cow_color, 1, cv2.LINE_AA)
 
-                # 3B. Standard Axis-Aligned Box (Optional Brackets)
-                if config.layer_box:
-                    if config.mode == "all_in_one" and focus_id is None and not is_obb_mode:
-                        c_len = min(18, int((x2 - x1) * 0.25), int((y2 - y1) * 0.25))
-                        cv2.line(canvas, (x1, y1), (x1 + c_len, y1), cow_color, 2, cv2.LINE_AA)
-                        cv2.line(canvas, (x1, y1), (x1, y1 + c_len), cow_color, 2, cv2.LINE_AA)
-                        cv2.line(canvas, (x2, y1), (x2 - c_len, y1), cow_color, 2, cv2.LINE_AA)
-                        cv2.line(canvas, (x2, y1), (x2, y1 + c_len), cow_color, 2, cv2.LINE_AA)
-                        cv2.line(canvas, (x1, y2), (x1 + c_len, y2), cow_color, 2, cv2.LINE_AA)
-                        cv2.line(canvas, (x1, y2), (x1, y2 - c_len), cow_color, 2, cv2.LINE_AA)
-                        cv2.line(canvas, (x2, y2), (x2 - c_len, y2), cow_color, 2, cv2.LINE_AA)
-                        cv2.line(canvas, (x2, y2), (x2 - c_len, y2), cow_color, 2, cv2.LINE_AA)
-                    elif not is_obb_mode:
-                        border_thick = 3 if focus_id == t_id else 2
-                        if not on_black_bg:
-                            cv2.rectangle(canvas, (x1, y1), (x2, y2), (0, 0, 0), border_thick + 2)
-                        cv2.rectangle(canvas, (x1, y1), (x2, y2), (0, 242, 254) if focus_id == t_id else cow_color, border_thick)
+                # 3B. Standard Axis-Aligned Box
+                if config.layer_box and not is_obb_mode:
+                    border_thick = 3 if focus_id == t_id else 2
+                    if not on_black_bg:
+                        cv2.rectangle(canvas, (x1, y1), (x2, y2), (0, 0, 0), border_thick + 2)
+                    cv2.rectangle(canvas, (x1, y1), (x2, y2), (0, 242, 254) if focus_id == t_id else cow_color, border_thick)
 
                 # Focus Target Header Banner
                 if focus_id == t_id:

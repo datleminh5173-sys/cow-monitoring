@@ -123,9 +123,9 @@ class LiveConfig:
     # Herd-Aware Filtering & Anti-Duplicate Parameters
     enable_anti_duplicate: bool = True
     enable_4in1_fusion: bool = True   # Multi-branch fusion between Detect, Seg, Pose, and Depth
-    iou_filter_thresh: float = 0.45  # Duplicate Box Overlap Threshold
-    ios_filter_thresh: float = 0.60  # Containment Overlap Threshold
-    center_ratio_thresh: float = 0.35 # Center proximity for duplicate suppression
+    iou_filter_thresh: float = 0.65  # Duplicate Box Overlap Threshold (Avoid merging adjacent cows)
+    ios_filter_thresh: float = 0.80  # Containment Overlap Threshold
+    center_ratio_thresh: float = 0.25 # Center proximity for duplicate suppression
     
     # Multi-Layer Visual Toggles & Zoom Modes
     layer_mask: bool = False      # Layer 1: Instance Segmentation Mask (Toggleable)
@@ -144,7 +144,7 @@ class LiveConfig:
     layer_mastitis: bool = True   # Layer 9: Realtime Cow Udder Health & Mastitis Detection
     mastitis_model_name: str = "🥛 YOLO26m Mastitis & Udder Health"
     mastitis_model_path: str = ""
-    crop_zoom_pose: bool = False  # Set to False for 30+ FPS full-frame pose (Turn ON on UI for 2-stage zoom)
+    crop_zoom_pose: bool = False  # False: 60+ FPS Full-Frame Dual Mode (Detect + Pose), True: 2-stage per-cow crop zoom
     crop_imgsz: int = 640         # Per-Cow Crop Pose Inference Size (320, 384, 480, 640, 800, 1024)
     engine_type: str = "pytorch"  # "pytorch", "tensorrt", "openvino"
     enable_tta: bool = False      # Test-Time Augmentation

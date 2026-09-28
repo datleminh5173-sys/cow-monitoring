@@ -146,7 +146,14 @@ desktop.ini
 # ---- Large Datasets & Sources ----
 datasets/
 data/sources/
+data/mang an/
 *.odp
+*.drawio.bkp
+docs/.$*
+docs/extracted_media/
+docs/odp_extracted.txt
+test_hl.*
 
 # ---- Vendored repository / external checkout ----
 /xtcocoapi/
+
