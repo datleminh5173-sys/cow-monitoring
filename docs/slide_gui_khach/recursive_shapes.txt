@@ -1,0 +1,287 @@
+
+=== SLIDE 1 ===
+  * [GROUP (6)] Group 2 GRP (sub-shapes: 1)
+      * [FREEFORM (5)] Freeform 3 NO_TXT_IMG
+  * [GROUP (6)] Group 4 GRP (sub-shapes: 1)
+      * [FREEFORM (5)] Freeform 5 NO_TXT_IMG
+  * [TEXT_BOX (17)] TextBox 6 TXT: 2023
+  * [TEXT_BOX (17)] TextBox 7 TXT: For Farm   For Farmer   For Food
+  * [TEXT_BOX (17)] TextBox 8 TXT: Beijing Goke Agriculture Co., Ltd
+  * [AUTO_SHAPE (1)] AutoShape 9 NO_TXT_IMG
+  * [GROUP (6)] Group 10 GRP (sub-shapes: 2)
+      * [FREEFORM (5)] Freeform 11 NO_TXT_IMG
+      * [TEXT_BOX (17)] TextBox 12 TXT: Automation+IOT+VI+AI Husbandry Technology Provider
+  * [GROUP (6)] Group 13 GRP (sub-shapes: 2)
+      * [FREEFORM (5)] Freeform 14 NO_TXT_IMG
+      * [TEXT_BOX (17)] TextBox 15 TXT: ADVANCED FARMINTEGRATEDSOLUTIONS
+  * [GROUP (6)] Group 16 GRP (sub-shapes: 2)
+      * [FREEFORM (5)] Freeform 17 NO_TXT_IMG
+      * [TEXT_BOX (17)] TextBox 18 TXT: FOR FARM      FOR FARMER      FOR FOOD
+  * [TEXT_BOX (17)] TextBox 19 TXT: ỨNG DỤNG AI TRONG GIÁM SÁT BÒ | Automation+IoT+VI+AI Husbandy Technology Provider
+  * [GROUP (6)] Group 20 GRP (sub-shapes: 1)
+      * [FREEFORM (5)] Freeform 21 NO_TXT_IMG
+
+=== SLIDE 2 ===
+  * [FREEFORM (5)] Freeform 2 NO_TXT_IMG
+  * [TEXT_BOX (17)] TextBox 3 TXT: Ý tưởng giải pháp
+  * [TEXT_BOX (17)] TextBox 4 TXT: Tận dụng hình ảnh camera để chuyển dữ liệu video thành thông tin hỗ trợ giám sát đàn bò.
+  * [GROUP (6)] Group 5 GRP (sub-shapes: 2)
+      * [FREEFORM (5)] Freeform 6 NO_TXT_IMG
+      * [TEXT_BOX (17)] TextBox 7 NO_TXT_IMG
+  * [GROUP (6)] Group 8 GRP (sub-shapes: 2)
+      * [FREEFORM (5)] Freeform 9 NO_TXT_IMG
+      * [TEXT_BOX (17)] TextBox 10 NO_TXT_IMG
+  * [GROUP (6)] Group 11 GRP (sub-shapes: 2)
+      * [FREEFORM (5)] Freeform 12 NO_TXT_IMG
+      * [TEXT_BOX (17)] TextBox 13 NO_TXT_IMG
+  * [TEXT_BOX (17)] TextBox 14 TXT: 1. NHẬN DIỆN
+  * [TEXT_BOX (17)] TextBox 15 TXT: Phát hiện vị trí bò trong khung hình bằng mô hình AI; tạo đầu vào cho các bước xử lý tiếp theo.
+  * [TEXT_BOX (17)] TextBox 16 TXT: 2. BIỂU DIỄN TƯ THẾ
+  * [TEXT_BOX (17)] TextBox 17 TXT: Hiển thị khung xương/điểm khớp để quan sát tư thế và chuyển động của bò theo thời gian.
+  * [TEXT_BOX (17)] TextBox 18 TXT: 3. HỖ TRỢ CẢNH BÁO
+  * [TEXT_BOX (17)] TextBox 19 TXT: Nghiên cứu các đặc trưng dáng đi để sàng lọc cá thể cần được kiểm tra thêm.
+  * [TEXT_BOX (17)] TextBox 20 TXT: Thông điệp chính: hệ thống không thay thế bác sĩ thú y; mục tiêu là hỗ trợ theo dõi và ưu tiên kiểm tra.
+  * [GROUP (6)] Group 21 GRP (sub-shapes: 1)
+      * [FREEFORM (5)] Freeform 22 NO_TXT_IMG
+
+=== SLIDE 3 ===
+  * [GROUP (6)] Group 2 GRP (sub-shapes: 1)
+      * [FREEFORM (5)] Freeform 3 NO_TXT_IMG
+  * [GROUP (6)] Group 4 GRP (sub-shapes: 1)
+      * [FREEFORM (5)] Freeform 5 NO_TXT_IMG
+  * [TEXT_BOX (17)] TextBox 6 TXT: Vì sao cần giám sát vận động bò?
+  * [TEXT_BOX (17)] TextBox 7 TXT: Các thách thức thường gặp khi theo dõi đàn bò quy mô lớn — cần xác nhận thêm bằng khảo sát tại trang trại.
+  * [GROUP (6)] Group 8 GRP (sub-shapes: 2)
+      * [FREEFORM (5)] Freeform 9 NO_TXT_IMG
+      * [TEXT_BOX (17)] TextBox 10 NO_TXT_IMG
+  * [GROUP (6)] Group 11 GRP (sub-shapes: 2)
+      * [FREEFORM (5)] Freeform 12 NO_TXT_IMG
+      * [TEXT_BOX (17)] TextBox 13 NO_TXT_IMG
+  * [TEXT_BOX (17)] TextBox 14 TXT: Khó theo dõi liên tục mọi cá thể trong suốt ngày và đêm.
+  * [TEXT_BOX (17)] TextBox 15 TXT: Cần dữ liệu theo thời gian
+  * [TEXT_BOX (17)] TextBox 16 TXT: Ghi nhận lịch sử giúp so sánh chuyển động và phát hiện thay đổi.
+  * [TEXT_BOX (17)] TextBox 17 TXT: Quan sát thủ công
+  * [GROUP (6)] Group 18 GRP (sub-shapes: 2)
+      * [FREEFORM (5)] Freeform 19 NO_TXT_IMG
+      * [TEXT_BOX (17)] TextBox 20 NO_TXT_IMG
+  * [GROUP (6)] Group 21 GRP (sub-shapes: 2)
+      * [FREEFORM (5)] Freeform 22 NO_TXT_IMG
+      * [TEXT_BOX (17)] TextBox 23 NO_TXT_IMG
+  * [TEXT_BOX (17)] TextBox 24 TXT: Dấu hiệu không rõ ràng
+  * [TEXT_BOX (17)] TextBox 25 TXT: Thay đổi dáng đi có thể nhẹ, thoáng qua hoặc khó nhận biết từ xa.
+  * [TEXT_BOX (17)] TextBox 26 TXT: Cần ưu tiên kiểm tra
+  * [TEXT_BOX (17)] TextBox 27 TXT: Cảnh báo sớm có thể giúp nhân sự tập trung vào cá thể nghi ngờ.
+  * [GROUP (6)] Group 28 GRP (sub-shapes: 2)
+      * [FREEFORM (5)] Freeform 29 NO_TXT_IMG
+      * [TEXT_BOX (17)] TextBox 30 NO_TXT_IMG
+  * [GROUP (6)] Group 31 GRP (sub-shapes: 2)
+      * [FREEFORM (5)] Freeform 32 NO_TXT_IMG
+      * [TEXT_BOX (17)] TextBox 33 NO_TXT_IMG
+  * [GROUP (6)] Group 34 GRP (sub-shapes: 2)
+      * [FREEFORM (5)] Freeform 35 NO_TXT_IMG
+      * [TEXT_BOX (17)] TextBox 36 NO_TXT_IMG
+  * [GROUP (6)] Group 37 GRP (sub-shapes: 2)
+      * [FREEFORM (5)] Freeform 38 NO_TXT_IMG
+      * [TEXT_BOX (17)] TextBox 39 NO_TXT_IMG
+
+=== SLIDE 4 ===
+  * [GROUP (6)] Group 2 GRP (sub-shapes: 1)
+      * [FREEFORM (5)] Freeform 3 NO_TXT_IMG
+  * [GROUP (6)] Group 4 GRP (sub-shapes: 1)
+      * [FREEFORM (5)] Freeform 5 NO_TXT_IMG
+  * [TEXT_BOX (17)] TextBox 6 TXT: Luồng xử lý của hệ thống
+  * [TEXT_BOX (17)] TextBox 7 TXT: Mỗi bước tạo ra dữ liệu cho bước tiếp theo; độ chính xác tổng thể phụ thuộc vào chất lượng từng thành phần.
+
+=== SLIDE 5 ===
+  * [GROUP (6)] Group 2 GRP (sub-shapes: 1)
+      * [FREEFORM (5)] Freeform 3 NO_TXT_IMG
+  * [GROUP (6)] Group 4 GRP (sub-shapes: 1)
+      * [FREEFORM (5)] Freeform 5 NO_TXT_IMG
+  * [GROUP (6)] Group 6 GRP (sub-shapes: 1)
+      * [FREEFORM (5)] Freeform 7 NO_TXT_IMG
+  * [GROUP (6)] Group 8 GRP (sub-shapes: 1)
+      * [FREEFORM (5)] Freeform 9 NO_TXT_IMG
+  * [TEXT_BOX (17)] TextBox 10 TXT: Factory and Office Real-Scene Operations
+  * [TEXT_BOX (17)] TextBox 11 TXT: We were an Italian-Chinese factory operation.
+
+=== SLIDE 6 ===
+  * [GROUP (6)] Group 2 GRP (sub-shapes: 1)
+      * [FREEFORM (5)] Freeform 3 NO_TXT_IMG
+  * [FREEFORM (5)] Freeform 4 NO_TXT_IMG
+  * [TEXT_BOX (17)] TextBox 5 TXT: AI Sprinkler System combines real-time temperature and humidity monitoring inside the barn, with video analysis technology to identify and locate the positions of cows accurately. The system precisely controls the activation and duration of individual electromagnetic valves, achieving pinpoint sprinkler effectiveness, ensuring that water is sprayed accurately onto the cows, and effectively serving as a cooling and heatstroke prevention measure.
+
+=== SLIDE 7 ===
+  * [GROUP (6)] Group 2 GRP (sub-shapes: 1)
+      * [FREEFORM (5)] Freeform 3 NO_TXT_IMG
+  * [GROUP (6)] Group 4 GRP (sub-shapes: 1)
+      * [FREEFORM (5)] Freeform 5 NO_TXT_IMG
+  * [MEDIA (16)] Picture 6 NO_TXT_IMG
+
+=== SLIDE 8 ===
+  * [GROUP (6)] Group 2 GRP (sub-shapes: 1)
+      * [FREEFORM (5)] Freeform 3 NO_TXT_IMG
+  * [TEXT_BOX (17)] TextBox 4 TXT: By expanding the AI visual analysis module to detect the real-time grass situation in the barn feedlot, intelligently determine when to spread, when to push, when to collect, notify the management personnel of the recognition results in a timely manner, and at the same time, realize the intelligent scheduling of the pushing robot. | Feeding situation:                   Feeding situation: | need to Distribution                need to pushing
+  * [GROUP (6)] Group 5 GRP (sub-shapes: 1)
+      * [FREEFORM (5)] Freeform 6 NO_TXT_IMG
+  * [GROUP (6)] Group 7 GRP (sub-shapes: 1)
+      * [FREEFORM (5)] Freeform 8 NO_TXT_IMG
+  * [GROUP (6)] Group 9 GRP (sub-shapes: 1)
+      * [FREEFORM (5)] Freeform 10 NO_TXT_IMG
+  * [TEXT_BOX (17)] TextBox 11 TXT: AI Scheduling System
+  * [GROUP (6)] Group 12 GRP (sub-shapes: 1)
+      * [FREEFORM (5)] Freeform 13 NO_TXT_IMG
+
+=== SLIDE 9 ===
+  * [TEXT_BOX (17)] TextBox 2 TXT: Computation Logic
+  * [GROUP (6)] Group 3 GRP (sub-shapes: 1)
+      * [FREEFORM (5)] Freeform 4 NO_TXT_IMG
+  * [TEXT_BOX (17)] TextBox 5 TXT: Multi-stage vision pipeline: from multi-cow tracking & 16-keypoint skeleton to clinical lameness scoring in real-time.
+  * [TEXT_BOX (17)] TextBox 6 TXT: 1
+  * [TEXT_BOX (17)] TextBox 7 TXT: AI Detection
+  * [TEXT_BOX (17)] TextBox 8 TXT: (Detect herd with YOLO26m - Phát hiện cá thể bò đa mục tiêu)
+  * [AUTO_SHAPE (1)] AutoShape 9 NO_TXT_IMG
+  * [TEXT_BOX (17)] TextBox 10 TXT: 2
+  * [TEXT_BOX (17)] TextBox 11 TXT: Identity Tracking
+  * [TEXT_BOX (17)] TextBox 12 TXT: (ByteTrack & Motion Flow - Bám vết gán ID từng con bò)
+  * [AUTO_SHAPE (1)] AutoShape 13 NO_TXT_IMG
+  * [TEXT_BOX (17)] TextBox 14 TXT: 3
+  * [TEXT_BOX (17)] TextBox 15 TXT: 16-Kpt Pose
+  * [TEXT_BOX (17)] TextBox 16 TXT: (Extract anatomical skeleton & zoom - Bóc tách 16 khớp xương bò)
+  * [AUTO_SHAPE (1)] AutoShape 17 NO_TXT_IMG
+  * [TEXT_BOX (17)] TextBox 18 TXT: 4
+  * [TEXT_BOX (17)] TextBox 19 TXT: Kinematic Angle
+  * [TEXT_BOX (17)] TextBox 20 TXT: (Calculate spine arch & bobbing - Tính góc gù sống lưng θ & gật đầu)
+  * [AUTO_SHAPE (1)] AutoShape 21 NO_TXT_IMG
+  * [TEXT_BOX (17)] TextBox 22 TXT: 5
+  * [TEXT_BOX (17)] TextBox 23 TXT: Clinical Scoring
+  * [TEXT_BOX (17)] TextBox 24 TXT: (AHDB Lameness Score 0–3 - Chẩn đoán tự động mức độ què)
+  * [TEXT_BOX (17)] TextBox 25 TXT: 33.2 FPS
+  * [TEXT_BOX (17)] TextBox 26 TXT: Target standard: 30 FPS (Zero-lag)
+  * [TEXT_BOX (17)] TextBox 27 TXT: LAMENESS DATASET
+  * [TEXT_BOX (17)] TextBox 28 TXT: 292 Cases
+  * [TEXT_BOX (17)] TextBox 29 TXT: Severity breakdown: 173 L3 | 37 L2 | 80 L1
+  * [TEXT_BOX (17)] TextBox 30 TXT: Spine Arch Standard
+  * [TEXT_BOX (17)] TextBox 31 TXT: Spine < 132°
+  * [TEXT_BOX (17)] TextBox 32 TXT: Ngưỡng báo động Què nặng (Score 3)
+  * [TEXT_BOX (17)] TextBox 33 TXT: 03
+  * [TEXT_BOX (17)] TextBox 34 TXT: LIVE STREAM ENGINE
+  * [GROUP (6)] Group 35 GRP (sub-shapes: 1)
+      * [FREEFORM (5)] Freeform 36 NO_TXT_IMG
+
+=== SLIDE 10 ===
+  * [GROUP (6)] Group 2 GRP (sub-shapes: 1)
+      * [FREEFORM (5)] Freeform 3 NO_TXT_IMG
+  * [FREEFORM (5)] Freeform 4 NO_TXT_IMG
+  * [FREEFORM (5)] Freeform 5 NO_TXT_IMG
+  * [TEXT_BOX (17)] TextBox 6 TXT: Behavior Analysis
+
+=== SLIDE 11 ===
+  * [GROUP (6)] Group 2 GRP (sub-shapes: 1)
+      * [FREEFORM (5)] Freeform 3 NO_TXT_IMG
+  * [TEXT_BOX (17)] TextBox 4 TXT: AI Monitoring
+  * [GROUP (6)] Group 5 GRP (sub-shapes: 1)
+      * [FREEFORM (5)] Freeform 6 NO_TXT_IMG
+  * [GROUP (6)] Group 7 GRP (sub-shapes: 1)
+      * [FREEFORM (5)] Freeform 8 NO_TXT_IMG
+
+=== SLIDE 12 ===
+  * [MEDIA (16)] Picture 2 NO_TXT_IMG
+  * [MEDIA (16)] Picture 3 NO_TXT_IMG
+  * [GROUP (6)] Group 4 GRP (sub-shapes: 1)
+      * [FREEFORM (5)] Freeform 5 NO_TXT_IMG
+
+=== SLIDE 13 ===
+  * [GROUP (6)] Group 2 GRP (sub-shapes: 1)
+      * [FREEFORM (5)] Freeform 3 NO_TXT_IMG
+  * [FREEFORM (5)] Freeform 4 NO_TXT_IMG
+  * [FREEFORM (5)] Freeform 5 NO_TXT_IMG
+  * [TEXT_BOX (17)] TextBox 6 TXT: Scenario Summary Results
+  * [TEXT_BOX (17)] TextBox 7 TXT: 05
+  * [GROUP (6)] Group 8 GRP (sub-shapes: 1)
+      * [FREEFORM (5)] Freeform 9 NO_TXT_IMG
+
+=== SLIDE 14 ===
+  * [GROUP (6)] Group 2 GRP (sub-shapes: 1)
+      * [FREEFORM (5)] Freeform 3 NO_TXT_IMG
+  * [FREEFORM (5)] Freeform 4 NO_TXT_IMG
+  * [FREEFORM (5)] Freeform 5 NO_TXT_IMG
+  * [FREEFORM (5)] Freeform 6 NO_TXT_IMG
+  * [FREEFORM (5)] Freeform 7 NO_TXT_IMG
+  * [TEXT_BOX (17)] TextBox 8 TXT: Model Summary Results
+  * [GROUP (6)] Group 9 GRP (sub-shapes: 1)
+      * [FREEFORM (5)] Freeform 10 NO_TXT_IMG
+
+=== SLIDE 15 ===
+  * [GROUP (6)] Group 2 GRP (sub-shapes: 1)
+      * [FREEFORM (5)] Freeform 3 NO_TXT_IMG
+  * [GROUP (6)] Group 4 GRP (sub-shapes: 1)
+      * [FREEFORM (5)] Freeform 5 NO_TXT_IMG
+  * [TEXT_BOX (17)] TextBox 6 TXT: 01
+  * [GROUP (6)] Group 7 GRP (sub-shapes: 1)
+      * [FREEFORM (5)] Freeform 8 NO_TXT_IMG
+  * [GROUP (6)] Group 9 GRP (sub-shapes: 1)
+      * [FREEFORM (5)] Freeform 10 NO_TXT_IMG
+  * [GROUP (6)] Group 11 GRP (sub-shapes: 1)
+      * [FREEFORM (5)] Freeform 12 NO_TXT_IMG
+  * [GROUP (6)] Group 13 GRP (sub-shapes: 1)
+      * [FREEFORM (5)] Freeform 14 NO_TXT_IMG
+  * [GROUP (6)] Group 15 GRP (sub-shapes: 1)
+      * [FREEFORM (5)] Freeform 16 NO_TXT_IMG
+  * [TEXT_BOX (17)] TextBox 17 TXT: Mobile Feed Weight Estimation Experiment Results
+  * [TEXT_BOX (17)] TextBox 18 TXT: Windows / Jetson V6 Algorithm Validation · 1m, 1.5m, 2m Multi-Scenario Comparison
+  * [TEXT_BOX (17)] TextBox 19 TXT: Actual weight: 1.5/2m = 32.45 kg; 1m = 11.1 kg
+  * [GROUP (6)] Group 20 GRP (sub-shapes: 1)
+      * [FREEFORM (5)] Freeform 21 NO_TXT_IMG
+  * [GROUP (6)] Group 22 GRP (sub-shapes: 1)
+      * [FREEFORM (5)] Freeform 23 NO_TXT_IMG
+  * [GROUP (6)] Group 24 GRP (sub-shapes: 1)
+      * [FREEFORM (5)] Freeform 25 NO_TXT_IMG
+  * [TEXT_BOX (17)] TextBox 26 TXT: Mobile Feed Weight Estimation Experiment Results
+  * [GROUP (6)] Group 27 GRP (sub-shapes: 1)
+      * [FREEFORM (5)] Freeform 28 NO_TXT_IMG
+  * [TEXT_BOX (17)] TextBox 29 TXT: Windows / Jetson V6 Algorithm Validation · 1m, 1.5m, 2m Multi-Scenario Comparison
+  * [TEXT_BOX (17)] TextBox 30 TXT: Actual weight: 1.5/2m = 32.45 kg; 1m = 11.1 kg
+  * [GROUP (6)] Group 31 GRP (sub-shapes: 1)
+      * [FREEFORM (5)] Freeform 32 NO_TXT_IMG
+  * [GROUP (6)] Group 33 GRP (sub-shapes: 1)
+      * [FREEFORM (5)] Freeform 34 NO_TXT_IMG
+  * [GROUP (6)] Group 35 GRP (sub-shapes: 1)
+      * [FREEFORM (5)] Freeform 36 NO_TXT_IMG
+  * [GROUP (6)] Group 37 GRP (sub-shapes: 1)
+      * [FREEFORM (5)] Freeform 38 NO_TXT_IMG
+  * [TEXT_BOX (17)] TextBox 39 TXT: Mobile Feed Weight Estimation Experiment Results
+  * [TEXT_BOX (17)] TextBox 40 TXT: Windows / Jetson V6 Algorithm Validation · 1m, 1.5m, 2m Multi-Scenario Comparison
+  * [TEXT_BOX (17)] TextBox 41 TXT: Actual weight: 1.5/2m = 32.45 kg; 1m = 11.1 kg
+  * [TEXT_BOX (17)] TextBox 42 TXT: 01
+  * [GROUP (6)] Group 43 GRP (sub-shapes: 1)
+      * [FREEFORM (5)] Freeform 44 NO_TXT_IMG
+  * [GROUP (6)] Group 45 GRP (sub-shapes: 1)
+      * [FREEFORM (5)] Freeform 46 NO_TXT_IMG
+  * [GROUP (6)] Group 47 GRP (sub-shapes: 1)
+      * [FREEFORM (5)] Freeform 48 NO_TXT_IMG
+  * [GROUP (6)] Group 49 GRP (sub-shapes: 1)
+      * [FREEFORM (5)] Freeform 50 NO_TXT_IMG
+  * [TEXT_BOX (17)] TextBox 51 TXT: Mobile Feed Weight Estimation Experiment Results
+  * [GROUP (6)] Group 52 GRP (sub-shapes: 1)
+      * [FREEFORM (5)] Freeform 53 NO_TXT_IMG
+  * [TEXT_BOX (17)] TextBox 54 TXT: Windows / Jetson V6 Algorithm Validation · 1m, 1.5m, 2m Multi-Scenario Comparison
+  * [TEXT_BOX (17)] TextBox 55 TXT: Actual weight: 1.5/2m = 32.45 kg; 1m = 11.1 kg
+
+=== SLIDE 16 ===
+  * [TEXT_BOX (17)] TextBox 2 TXT: Recording Equipment and Field Operation
+  * [GROUP (6)] Group 3 GRP (sub-shapes: 1)
+      * [FREEFORM (5)] Freeform 4 NO_TXT_IMG
+  * [TEXT_BOX (17)] TextBox 5 TXT: Top-down RGB-D capture setup for mobile trough recording.
+  * [GROUP (6)] Group 6 GRP (sub-shapes: 1)
+      * [FREEFORM (5)] Freeform 7 NO_TXT_IMG
+  * [TEXT_BOX (17)] TextBox 8 TXT: Equipment Setup
+  * [TEXT_BOX (17)] TextBox 9 TXT: • Mobile platform: moves at a constant speed along the trough | • Control box: contains the development board, router, | and power unit | • Depth camera: raised by a bracket to capture RGB | and depth images downward | • Embedded screen: directly controls capture, | stop, and offline calculation
+  * [TEXT_BOX (17)] TextBox 10 TXT: Operation Workflow
+  * [TEXT_BOX (17)] TextBox 11 TXT: • Capture the empty-trough reference plane first | • Move along the trough to record the depth sequence | • Select the corresponding height profile and density | • Run the algorithm to output volume and weight
+  * [TEXT_BOX (17)] TextBox 12 TXT: 02
+  * [GROUP (6)] Group 13 GRP (sub-shapes: 1)
+      * [FREEFORM (5)] Freeform 14 NO_TXT_IMG
+  * [GROUP (6)] Group 15 GRP (sub-shapes: 1)
+      * [FREEFORM (5)] Freeform 16 NO_TXT_IMG
+
+=== SLIDE 17 ===

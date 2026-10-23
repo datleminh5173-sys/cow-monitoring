@@ -144,6 +144,8 @@ class LiveConfig:
     layer_mastitis: bool = True   # Layer 9: Realtime Cow Udder Health & Mastitis Detection
     mastitis_model_name: str = "🥛 YOLO26m Mastitis & Udder Health"
     mastitis_model_path: str = ""
+    layer_behavior: bool = True   # Layer 10: Realtime Cow Behavior & Posture HUD (Ăn cỏ / Đứng / Nằm / Đi lại)
+    show_hud_banner: bool = False # Layer 11: Top HUD and In-Frame Cow Counter Banner on video (Default False for clean view)
     crop_zoom_pose: bool = False  # False: 60+ FPS Full-Frame Dual Mode (Detect + Pose), True: 2-stage per-cow crop zoom
     crop_imgsz: int = 640         # Per-Cow Crop Pose Inference Size (320, 384, 480, 640, 800, 1024)
     engine_type: str = "pytorch"  # "pytorch", "tensorrt", "openvino"
@@ -162,7 +164,7 @@ class LiveConfig:
     current_video_path: str | None = None
     loop: bool = True
     enable_tracking: bool = True
-    target_fps: int = 999         # Target stream FPS (30, 60, 90, 120, 999=Max Uncapped)
+    target_fps: int = 30          # Target stream FPS (15, 25, 30, 60, 999=Max Uncapped)
     playback_speed: float = 1.0   # Video playback speed multiplier (0.25x - 2.0x)
     
     # Metrics

@@ -59,5 +59,47 @@ class TestPlayerControls(unittest.TestCase):
         self.assertIn("progress_percent", st)
         self.assertIn("is_paused", st)
 
+    def test_instant_video_switch_and_playlist(self):
+        import time
+        vids = self.vs.get_discovered_videos()
+        self.assertGreater(len(vids), 0)
+
+        # Benchmark video switching speed
+        t0 = time.perf_counter()
+        ok, name = self.vs.next_video()
+        t_elapsed_ms = (time.perf_counter() - t0) * 1000
+        self.assertTrue(ok)
+        self.assertLess(t_elapsed_ms, 150)  # Must switch in sub-150ms
+
+        # Benchmark O(1) playlist lookup
+        self.assertEqual(self.vs.current_index, 1 if len(vids) > 1 else 0)
+
+        # Test add uploaded video
+        fake_upload = {
+            "name": "test_upload_fast.mp4",
+            "path": str(WORKSPACE_ROOT / "runs" / "detect_demo_test" / "test_upload_fast.mp4"),
+            "size_mb": 12.5,
+            "folder": "detect_demo_test",
+            "is_long": False,
+            "duration_str": "15.0s"
+        }
+        self.vs.add_uploaded_video(fake_upload)
+        self.assertEqual(self.vs.playlist[0]["name"], "test_upload_fast.mp4")
+        self.assertEqual(self.vs.current_index, 0)
+
+    def test_fps_controls(self):
+        self.vs.set_target_fps(60)
+        self.assertEqual(self.vs.target_fps, 60.0)
+        st = self.vs.get_player_state()
+        self.assertEqual(st["target_fps"], 60)
+
+        self.vs.set_target_fps(999)
+        self.assertEqual(self.vs.target_fps, 999.0)
+
+        ret, frame = self.vs.read_next_frame()
+        self.assertTrue(ret)
+        self.assertIsNotNone(frame)
+        self.assertTrue(hasattr(self.vs, "is_new_frame"))
+
 if __name__ == "__main__":
     unittest.main()

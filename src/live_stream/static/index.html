@@ -25,6 +25,11 @@
                 <span>YOLO26 Hybrid Detection & Pose Engine</span>
             </div>
             
+            <div class="model-telemetry-pill" id="activeVideoLabel" style="border-color:rgba(14,165,233,0.35); background:rgba(14,165,233,0.08)" title="Video đang phát">
+                <span style="color:var(--cyan-400); font-weight:700">🎬 Video:</span>
+                <span id="headerVideoName" style="color:#fff; font-family:var(--font-mono); margin-left:4px; max-width:180px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap">pmfeed_4_3_16.mp4</span>
+            </div>
+            
             <label for="headerVideoFileInput" class="btn-header-open-video" title="Mở file video từ máy tính">
                 <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
                     <path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/>
@@ -74,6 +79,12 @@
                                 <path d="M20.49 9A9 9 0 0 0 5.64 5.64L1 10m22 4l-4.64 4.36A9 9 0 0 1 3.51 15"/>
                             </svg>
                         </button>
+                        <button class="btn-ctrl" id="btnPrevVideo" onclick="playerPrevVideo()" title="Video trước (Shift+P)">
+                            <span style="font-size:12px; font-weight:bold">⏮</span>
+                        </button>
+                        <button class="btn-ctrl" id="btnNextVideo" onclick="playerNextVideo()" title="Video tiếp theo (Shift+N)">
+                            <span style="font-size:12px; font-weight:bold">⏭</span>
+                        </button>
                         <button class="btn-ctrl" onclick="playerStep(-1)" title="Lùi 1 Frame (←)">
                             <span>◀|</span>
                         </button>
@@ -96,8 +107,12 @@
                     </div>
 
                     <div class="controls-right">
-                        <button class="btn-ctrl btn-loop-toggle active" id="btnLoop" onclick="playerToggleLoop()" title="Lặp video">
-                            <span>Lặp: <strong id="loopStatusText" style="color:var(--emerald-400)">BẬT</strong></span>
+                        <button class="btn-ctrl btn-auto-next active" id="btnAutoNext" onclick="playerToggleAutoNext()" title="Tự động chuyển sang video tiếp theo khi hết video">
+                            <span>Tự chuyển: <strong id="autoNextStatusText" style="color:var(--cyan-400)">BẬT</strong></span>
+                        </button>
+
+                        <button class="btn-ctrl btn-loop-toggle" id="btnLoop" onclick="playerToggleLoop()" title="Lặp video hiện tại">
+                            <span>Lặp: <strong id="loopStatusText" style="color:var(--text-muted)">TẮT</strong></span>
                         </button>
 
                         <div class="speed-selector-box">
@@ -116,11 +131,11 @@
                         <div class="speed-selector-box" style="border-color:rgba(14, 165, 233, 0.35); background:rgba(14, 165, 233, 0.08)">
                             <label style="color:var(--cyan-400)">FPS:</label>
                             <select id="fpsSelect" onchange="setTargetFps(this.value)" style="color:var(--cyan-400); font-weight:700">
-                                <option value="30">30 FPS</option>
-                                <option value="60">60 FPS (Tiêu Chuẩn)</option>
-                                <option value="90">90 FPS (Siêu Mượt)</option>
-                                <option value="120">120 FPS (Tốc Độ Cao)</option>
-                                <option value="999" selected>♾️ Cực Đại (120-175+ FPS)</option>
+                                <option value="15">15 FPS (Tiết Kiệm GPU)</option>
+                                <option value="25">25 FPS (Chuẩn Camera IP)</option>
+                                <option value="30" selected>30 FPS (Tiêu Chuẩn)</option>
+                                <option value="60">60 FPS (Siêu Mượt 60Hz)</option>
+                                <option value="999">♾️ Tối Đa (Max GPU / Tua Nhanh)</option>
                             </select>
                         </div>
 
@@ -128,8 +143,11 @@
                             <span id="btnSplitViewText">Song Song 1:1</span>
                         </button>
 
-                        <button class="btn-ctrl-primary" onclick="openKeypointEditor()" title="Chỉnh sửa keypoint tại khung hình này">
-                            <span>SỬA KEYPOINT</span>
+                        <button class="btn-ctrl-primary" onclick="openEditorWithMode('pose')" title="Chỉnh sửa keypoint / Pose 16 khớp tại khung hình này">
+                            <span>🦴 SỬA POSE</span>
+                        </button>
+                        <button class="btn-ctrl" style="border-color:var(--emerald-400); color:var(--emerald-400); font-weight:700" onclick="openEditorWithMode('detect')" title="Vẽ khung detect (kéo hộp & lăn chuột xoay) cho bò">
+                            <span>📦 VẼ DETECT</span>
                         </button>
 
                         <button class="btn-ctrl" onclick="takeSnapshot()" title="Chụp ảnh khung hình hiện tại">
@@ -169,6 +187,12 @@
                         </svg>
                     </button>
                 </div>
+                <div id="quickLamenessStatusRow" onclick="switchSidebarTab('health')" style="cursor:pointer; display:flex; gap:4px; margin-top:6px; padding:4px 8px; background:rgba(0,0,0,0.35); border:1px solid rgba(255,255,255,0.08); border-radius:4px; font-size:0.67rem; align-items:center; justify-content:space-between;" title="Nhấp để mở chi tiết chẩn đoán Sức Khỏe & Què chân">
+                    <span style="color:var(--text-secondary); font-weight:600">Đánh giá dáng đi:</span>
+                    <span id="quickHealthyBadge" style="color:var(--emerald-400); font-weight:700">🟢 0 Khỏe</span>
+                    <span id="quickWarnBadge" style="color:var(--amber-400); font-weight:700">🟡 0 Cấp 1</span>
+                    <span id="quickAlertBadge" style="color:var(--rose-400); font-weight:700">🔴 0 Què (C2/C3)</span>
+                </div>
             </div>
 
             <!-- 2. Clean 5-Tab Navigation -->
@@ -194,6 +218,7 @@
                         <path d="M22 12h-4l-3 9L9 3l-3 9H2"/>
                     </svg>
                     <span>Sức Khỏe</span>
+                    <span id="tabNavHealthBadge" style="display:none; font-size:0.60rem; padding:1px 5px; border-radius:8px; font-weight:800; background:rgba(239, 68, 68, 0.25); border:1px solid #ef4444; color:#ef4444; margin-left:auto;">0</span>
                 </button>
                 <button class="sidebar-tab-btn" id="tabNavFeed" onclick="switchSidebarTab('feed')">
                     <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
@@ -280,6 +305,10 @@
                                 <span class="chip-title">Thẻ Sức Khỏe & Dáng Đi</span>
                                 <span class="chip-status" id="statusHealth">ON</span>
                             </div>
+                            <div class="toggle-chip active" id="chipBehavior" onclick="toggleLayer('layer_behavior')">
+                                <span class="chip-title">🌾 Hành Động (Ăn/Đứng/Nằm)</span>
+                                <span class="chip-status" id="statusBehavior">ON</span>
+                            </div>
                             <div class="toggle-chip active" id="chipEartag" onclick="toggleLayer('layer_eartag')">
                                 <span class="chip-title">🏷️ Thẻ Tai & Đọc Số OCR</span>
                                 <span class="chip-status" id="statusEartag">ON</span>
@@ -291,6 +320,10 @@
                             <div class="toggle-chip" id="chipDepth" onclick="toggleLayer('layer_depth')">
                                 <span class="chip-title">Độ Sâu 3D Monocular</span>
                                 <span class="chip-status" id="statusDepth">OFF</span>
+                            </div>
+                            <div class="toggle-chip" id="chipHudBanner" onclick="toggleLayer('show_hud_banner')">
+                                <span class="chip-title">📊 Bảng Chữ Trên Video</span>
+                                <span class="chip-status" id="statusHudBanner">OFF</span>
                             </div>
                         </div>
                     </div>
@@ -582,18 +615,34 @@
                         </div>
                     </div>
 
+                    <!-- 1. POSE DATASET CARD -->
                     <div class="panel-card">
                         <div class="panel-card-title">
-                            <span>Dữ Liệu Huấn Luyện Cải Tiến</span>
+                            <span>🦴 Dữ Liệu Huấn Luyện Pose</span>
                             <span class="badge" id="improvedCountBadge">0 Frames</span>
                         </div>
                         <div style="font-size:0.68rem; color:var(--text-secondary); line-height:1.4">
-                            Lưu các frame đã chỉnh sửa keypoint chuẩn vào thư mục <code>data/active/framcai_tien</code> để tái huấn luyện nâng cao độ chính xác.
+                            Lưu 16 khớp xương chuẩn vào thư mục riêng: <code>data/active/framcai_tien</code> để tái huấn luyện Pose.
                         </div>
-                        <button class="btn-ctrl-primary" style="width:100%; margin-top:4px" onclick="openKeypointEditor()">
-                            SỬA KEYPOINT FRAME HIỆN TẠI
+                        <button class="btn-ctrl-primary" style="width:100%; margin-top:4px" onclick="openEditorWithMode('pose')">
+                            🦴 SỬA POSE FRAME HIỆN TẠI
                         </button>
-                        <div id="recentImprovedList" style="font-size:0.65rem; color:var(--text-tertiary); max-height:80px; overflow-y:auto; margin-top:6px"></div>
+                        <div id="recentImprovedList" style="font-size:0.65rem; color:var(--text-tertiary); max-height:70px; overflow-y:auto; margin-top:6px"></div>
+                    </div>
+
+                    <!-- 2. DETECT DATASET CARD (COMPLETELY SEPARATED) -->
+                    <div class="panel-card" style="border-color:rgba(52, 211, 153, 0.35)">
+                        <div class="panel-card-title">
+                            <span style="color:var(--emerald-400)">📦 Dữ Liệu Huấn Luyện Detect</span>
+                            <span class="badge" id="detectImprovedCountBadge" style="background:var(--emerald-500); color:#000">0 Frames</span>
+                        </div>
+                        <div style="font-size:0.68rem; color:var(--text-secondary); line-height:1.4">
+                            Lưu hộp Bounding Box & OBB xoay riêng biệt vào <code>data/active/detect_framcai_tien</code> để train YOLO Detect/OBB độc lập.
+                        </div>
+                        <button class="btn-ctrl" style="width:100%; margin-top:4px; border-color:var(--emerald-400); color:var(--emerald-400); font-weight:700" onclick="openEditorWithMode('detect')">
+                            📦 VẼ DETECT FRAME HIỆN TẠI
+                        </button>
+                        <div id="recentDetectImprovedList" style="font-size:0.65rem; color:var(--text-tertiary); max-height:70px; overflow-y:auto; margin-top:6px"></div>
                     </div>
                 </div>
 
@@ -707,9 +756,19 @@
             <div class="editor-app-header">
                 <div class="editor-brand">
                     <div>
-                        <h2>Hiệu Chỉnh Keypoint 16 Khớp</h2>
-                        <span class="editor-brand-sub">Lưu vào <code>data/active/framcai_tien</code></span>
+                        <h2 id="editorModalTitle">Hiệu Chỉnh Keypoint 16 Khớp</h2>
+                        <span class="editor-brand-sub" id="editorStorageSub">Lưu vào <code>data/active/framcai_tien</code></span>
                     </div>
+                </div>
+
+                <!-- 2 MODE SWITCHER BUTTONS (POSE VS DETECT) -->
+                <div class="editor-mode-switcher">
+                    <button class="editor-mode-btn active" id="btnModePose" onclick="setEditorMode('pose')" title="Chế độ vẽ Pose (16 khớp) như cũ">
+                        🦴 Vẽ Pose
+                    </button>
+                    <button class="editor-mode-btn" id="btnModeDetect" onclick="setEditorMode('detect')" title="Chế độ vẽ Detect (kéo hộp & lăn chuột xoay)">
+                        📦 Vẽ Detect
+                    </button>
                 </div>
 
                 <div class="editor-header-actions">
@@ -717,12 +776,17 @@
                         <label style="font-size:0.70rem; color:var(--text-tertiary)">Chọn bò:</label>
                         <select id="editorCowSelect" onchange="onSelectCow(this.value)" style="background:var(--bg-surface); border:1px solid var(--border-subtle); color:#fff; border-radius:var(--r-xs); padding:4px 8px; font-family:var(--font-mono)"></select>
                     </div>
-                    <button class="editor-btn" onclick="swapCurrentCowLeftRight()" title="Đảo Trái / Phải">Đảo T/P</button>
-                    <button class="editor-btn" onclick="addNewCowBox()" title="Thêm Bò">+ Thêm Bò</button>
+                    <button class="editor-btn" id="btnSwapPoseLR" onclick="swapCurrentCowLeftRight()" title="Đảo Trái / Phải">Đảo T/P</button>
+                    <button class="editor-btn" id="btnAddCowBox" onclick="addNewCowBox()" title="Thêm Bò">+ Thêm Bò</button>
                     <button class="editor-btn" onclick="deleteCurrentCow()" style="color:var(--rose-400)" title="Xóa bò">Xóa</button>
+                    
+                    <label style="display:flex; align-items:center; gap:4px; font-size:0.7rem; color:var(--emerald-400); cursor:pointer; margin:0 4px" title="Tự động lưu sau mỗi lần vẽ / xoay">
+                        <input type="checkbox" id="chkAutoSave" onchange="toggleAutoSave(this.checked)"> Tự Động Lưu
+                    </label>
+
                     <div style="width:1px; height:20px; background:var(--border-subtle); margin:0 4px"></div>
-                    <button class="editor-btn editor-btn-save" onclick="saveImprovedFrame(false)">Lưu Khung Hình</button>
-                    <button class="editor-btn editor-btn-learn" onclick="saveImprovedFrame(true)" title="Lưu và nạp vào huấn luyện">Lưu & Tự Học</button>
+                    <button class="editor-btn editor-btn-save" id="btnEditorSave" onclick="saveCurrentEditorFrame(false)">Lưu Khung Hình</button>
+                    <button class="editor-btn editor-btn-learn" id="btnEditorLearn" onclick="saveCurrentEditorFrame(true)" title="Lưu và nạp vào huấn luyện">Lưu & Tự Học</button>
                     <button class="editor-btn" onclick="closeKeypointEditor(false)">Đóng</button>
                 </div>
             </div>
@@ -735,6 +799,18 @@
                             <span id="editorCowLabel" style="font-family:var(--font-mono); font-weight:700; color:var(--cyan-400)">Bò #1</span>
                             <button class="btn-ctrl" onclick="editorNextCow()" title="Bò tiếp (X)">▶</button>
                         </div>
+
+                        <!-- Detect Mode Angle Toolbar Controls -->
+                        <div class="editor-tool-group" id="detectAngleToolbar" style="display:none; align-items:center; gap:3px">
+                            <span style="font-size:0.68rem; color:var(--text-tertiary)">Góc:</span>
+                            <button class="detect-rot-btn" onclick="rotateActiveCowBox(-5)" title="Xoay trái 5° (Lăn chuột xuống)">↺ -5°</button>
+                            <button class="detect-rot-btn" onclick="rotateActiveCowBox(-1)" title="Xoay trái 1°">↺ -1°</button>
+                            <span id="editorBoxAngleBadge" style="font-family:var(--font-mono); font-weight:700; color:var(--emerald-400); min-width:38px; text-align:center; font-size:0.72rem">0.0°</span>
+                            <button class="detect-rot-btn" onclick="rotateActiveCowBox(1)" title="Xoay phải 1°">↻ +1°</button>
+                            <button class="detect-rot-btn" onclick="rotateActiveCowBox(5)" title="Xoay phải 5° (Lăn chuột lên)">↻ +5°</button>
+                            <button class="detect-rot-btn" onclick="resetActiveCowAngle()" title="Đặt lại góc 0°">0°</button>
+                        </div>
+
                         <div class="editor-tool-group">
                             <button class="btn-ctrl" onclick="zoomCanvas(1.2)">+</button>
                             <button class="btn-ctrl" onclick="zoomCanvas(0.8)">-</button>
@@ -743,29 +819,31 @@
                         </div>
                         <div class="editor-tool-group">
                             <label style="display:flex; align-items:center; gap:4px; font-size:0.7rem"><input type="checkbox" id="editorChkSkeleton" checked onchange="renderEditorCanvas()"> Skeleton</label>
-                            <label style="display:flex; align-items:center; gap:4px; font-size:0.7rem"><input type="checkbox" id="editorChkLabels" checked onchange="renderEditorCanvas()"> Tên Điểm</label>
+                            <label style="display:flex; align-items:center; gap:4px; font-size:0.7rem"><input type="checkbox" id="editorChkLabels" checked onchange="renderEditorCanvas()"> Tên/Góc</label>
                             <label style="display:flex; align-items:center; gap:4px; font-size:0.7rem"><input type="checkbox" id="editorChkBbox" checked onchange="renderEditorCanvas()"> BBox</label>
                         </div>
                     </div>
 
                     <div class="editor-canvas-container" id="editorCanvasWrapper">
                         <canvas id="editorCanvas"></canvas>
-                        <div class="editor-canvas-hint">
+                        <div class="editor-canvas-hint" id="editorCanvasHint">
                             Kéo chuột để di chuyển điểm · Click phải / Space = đổi trạng thái · A/S = chuyển điểm · Z/X = chuyển bò
                         </div>
                     </div>
                 </section>
 
                 <aside class="editor-sidebar-right">
+                    <!-- Cow instance list -->
                     <div class="editor-panel">
                         <div class="editor-panel-header">
-                            <h3>Danh Sách Bò</h3>
+                            <h3 id="editorListPanelTitle">Danh Sách Bò</h3>
                             <span class="sync-badge" id="currentCowBadge">Bò #1</span>
                         </div>
                         <div class="editor-instance-list" id="editorInstanceList"></div>
                     </div>
 
-                    <div class="editor-panel">
+                    <!-- POSE PANELS (Hidden in Detect mode) -->
+                    <div class="editor-panel" id="panelPoseKeypoints">
                         <div class="editor-panel-header">
                             <h3>16 Khớp Giải Phẫu</h3>
                             <span class="sync-badge"><strong id="editorKptPlacedCount">0</strong>/16</span>
@@ -776,7 +854,7 @@
                         <div class="editor-keypoint-grid" id="keypointsScrollList"></div>
                     </div>
 
-                    <div class="editor-panel">
+                    <div class="editor-panel" id="panelPoseVisibility">
                         <div class="editor-panel-header">
                             <h3>Trạng Thái Khớp</h3>
                         </div>
@@ -784,6 +862,46 @@
                             <button class="btn-opt active" id="btnVis2" onclick="setActiveKptVisibility(2)">Visible (2)</button>
                             <button class="btn-opt" id="btnVis1" onclick="setActiveKptVisibility(1)">Occluded (1)</button>
                             <button class="btn-opt" id="btnVis0" onclick="setActiveKptVisibility(0)">Absent (0)</button>
+                        </div>
+                    </div>
+
+                    <!-- DETECT CONTROLS PANEL (Shown in Detect mode) -->
+                    <div class="editor-panel" id="panelDetectControls" style="display:none">
+                        <div class="editor-panel-header">
+                            <h3 style="color:var(--emerald-400)">Hiệu Chỉnh Khung Detect</h3>
+                            <span class="sync-badge" id="detectBoxDimBadge" style="border-color:var(--emerald-400); color:var(--emerald-400)">0×0</span>
+                        </div>
+                        
+                        <div style="display:flex; flex-direction:column; gap:6px; margin-top:2px">
+                            <div style="display:flex; justify-content:space-between; align-items:center; font-size:0.70rem">
+                                <span style="color:var(--text-secondary)">Góc xoay (Angle):</span>
+                                <div style="display:flex; align-items:center; gap:4px">
+                                    <input type="number" id="detectAngleInput" min="-180" max="180" step="1" value="0" onchange="onDetectAngleInputChange(this.value)" style="width:50px; background:#000; border:1px solid #333; color:var(--emerald-400); font-family:var(--font-mono); font-size:0.72rem; text-align:right; padding:2px 4px; border-radius:3px">
+                                    <span style="color:var(--emerald-400)">°</span>
+                                </div>
+                            </div>
+                            <input type="range" id="detectAngleSlider" min="-180" max="180" step="1" value="0" oninput="onDetectAngleSliderChange(this.value)" style="width:100%; accent-color:var(--emerald-400)">
+                            
+                            <div style="display:grid; grid-template-columns:repeat(4, 1fr); gap:3px; margin-top:2px">
+                                <button class="detect-rot-btn" onclick="rotateActiveCowBox(-15)">-15°</button>
+                                <button class="detect-rot-btn" onclick="rotateActiveCowBox(-5)">-5°</button>
+                                <button class="detect-rot-btn" onclick="rotateActiveCowBox(5)">+5°</button>
+                                <button class="detect-rot-btn" onclick="rotateActiveCowBox(15)">+15°</button>
+                            </div>
+                            <div style="display:grid; grid-template-columns:repeat(3, 1fr); gap:3px">
+                                <button class="detect-rot-btn" onclick="setCowAngle(0)" style="font-weight:700">0° Ngang</button>
+                                <button class="detect-rot-btn" onclick="setCowAngle(90)" style="font-weight:700">90° Dọc</button>
+                                <button class="detect-rot-btn" onclick="setCowAngle(180)" style="font-weight:700">180°</button>
+                            </div>
+                        </div>
+
+                        <div style="background:rgba(255,255,255,0.02); border:1px solid #222; border-radius:4px; padding:6px; font-size:0.65rem; color:var(--text-tertiary); line-height:1.5; margin-top:4px">
+                            <strong style="color:var(--emerald-400); display:block; margin-bottom:2px">HƯỚNG DẪN THAO TÁC:</strong>
+                            <div>🖱️ <strong>Kéo chuột:</strong> Vẽ khung chữ nhật mới (chụp màn hình).</div>
+                            <div>🔄 <strong>Lăn chuột:</strong> Xoay khung trái / phải theo chuột.</div>
+                            <div>✥ <strong>Kéo tâm:</strong> Di chuyển khung tới vị trí mong muốn.</div>
+                            <div>⤢ <strong>Kéo 8 điểm (4 góc + 4 cạnh):</strong> Kéo dãn độc lập trên / dưới / trái / phải.</div>
+                            <div>🔍 <strong>Ctrl + Lăn chuột:</strong> Phóng to / thu nhỏ toàn cảnh.</div>
                         </div>
                     </div>
 
@@ -797,6 +915,6 @@
         </div>
     </div>
 
-    <script src="/static/js/app.js?v=20260912_speed_sync"></script>
+    <script src="/static/js/app.js?v=20260929_8points"></script>
 </body>
 </html>

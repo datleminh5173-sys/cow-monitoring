@@ -1276,3 +1276,70 @@ input[type="range"]::-webkit-slider-thumb {
     gap: 2px;
 }
 
+/* =============================================================================
+   8. DETECT MODE & ORIENTED BOX (OBB) STYLES
+   ============================================================================= */
+.editor-mode-switcher {
+    display: flex;
+    align-items: center;
+    background: #121212;
+    border: 1px solid #2d2d2d;
+    border-radius: 4px;
+    padding: 2px;
+    gap: 2px;
+}
+
+.editor-mode-btn {
+    height: 26px;
+    padding: 0 10px;
+    background: transparent;
+    border: none;
+    border-radius: 3px;
+    color: var(--text-tertiary);
+    font-size: 0.70rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    transition: var(--tr-fast);
+}
+
+.editor-mode-btn:hover {
+    color: #fff;
+    background: rgba(255, 255, 255, 0.06);
+}
+
+.editor-mode-btn.active {
+    background: var(--gold-primary);
+    color: #000;
+    font-weight: 800;
+    box-shadow: 0 0 10px var(--gold-glow);
+}
+
+.editor-mode-btn.active.mode-detect {
+    background: var(--emerald-400);
+    color: #000;
+    box-shadow: 0 0 10px rgba(52, 211, 153, 0.4);
+}
+
+.detect-rot-btn {
+    padding: 3px 6px;
+    background: #18181b;
+    border: 1px solid #3f3f46;
+    color: #e4e4e7;
+    border-radius: 3px;
+    font-size: 0.65rem;
+    font-family: var(--font-mono);
+    cursor: pointer;
+    transition: all 0.1s ease;
+}
+
+.detect-rot-btn:hover {
+    background: #27272a;
+    border-color: var(--emerald-400);
+    color: var(--emerald-400);
+}
+
+

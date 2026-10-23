@@ -1,5 +1,5 @@
 """
-Web-based 16-Keypoint Manual & AI-Assisted Annotator Server for Stage 1 Dataset.
+Web-based 17-Keypoint Manual & AI-Assisted Annotator Server for Stage 1 Dataset.
 Serves an interactive HTML5 Canvas web application at http://127.0.0.1:8000.
 """
 
@@ -85,6 +85,16 @@ DATASETS = {
             "train": "TRAIN (91 ảnh)",
             "valid": "VALID (26 ảnh)",
             "test": "TEST (13 ảnh)"
+        }
+    },
+    "bovinos": {
+        "name": "Bovinos Cattle (4,972 ảnh)",
+        "root": WORKSPACE / "data/sources/bovinos",
+        "splits": ["train", "valid", "test"],
+        "display_names": {
+            "train": "TRAIN (3,948 ảnh)",
+            "valid": "VALID (680 ảnh)",
+            "test": "TEST (344 ảnh)"
         }
     },
     "stage1_v7": {
@@ -256,6 +266,50 @@ def resolve_label_path(ds_root: Path, rel_path: str, for_write: bool = False) ->
     return target_dir / f"{stem}.txt"
 
 
+def resolve_detect_label_path(ds_root: Path, rel_path: str, for_write: bool = False) -> Path:
+    """Find or create the full Path of a detect label file corresponding to an image."""
+    img_path = Path(rel_path)
+    stem = img_path.stem
+    parts = img_path.parts
+
+    # If reading, check all existing candidates
+    if not for_write:
+        candidates = [
+            ds_root / "labels_detect" / img_path.parent / f"{stem}.txt",
+            ds_root / img_path.parent / "labels_detect" / f"{stem}.txt",
+            ds_root / "labels_detect" / f"{stem}.txt",
+        ]
+        if len(parts) >= 2:
+            candidates.append(ds_root / parts[0] / "labels_detect" / f"{stem}.txt")
+
+        for c in candidates:
+            if c.exists() and c.is_file():
+                return c
+
+    # If writing or creating
+    if len(parts) >= 2 and (ds_root / parts[0] / "labels_detect").exists():
+        target_dir = ds_root / parts[0] / "labels_detect"
+    elif len(parts) >= 2 and (ds_root / parts[0] / "labels").exists():
+        target_dir = ds_root / parts[0] / "labels_detect"
+    elif (ds_root / "labels_detect").exists():
+        if img_path.parent != Path("."):
+            target_dir = ds_root / "labels_detect" / img_path.parent
+        else:
+            target_dir = ds_root / "labels_detect"
+    elif (ds_root / "labels").exists():
+        if img_path.parent != Path("."):
+            target_dir = ds_root / "labels_detect" / img_path.parent
+        else:
+            target_dir = ds_root / "labels_detect"
+    elif (ds_root / img_path.parent).exists() and img_path.parent != Path("."):
+        target_dir = ds_root / img_path.parent / "labels_detect"
+    else:
+        target_dir = ds_root / "labels_detect"
+
+    target_dir.mkdir(parents=True, exist_ok=True)
+    return target_dir / f"{stem}.txt"
+
+
 def box_iou(box1, box2):
     x1_a, y1_a = box1[0] - box1[2] / 2.0, box1[1] - box1[3] / 2.0
     x2_a, y2_a = box1[0] + box1[2] / 2.0, box1[1] + box1[3] / 2.0
@@ -328,11 +382,37 @@ def get_annotation_status(lbl_file: Path) -> dict:
             res = {"annotated": True, "reviewed": False, "source": AI_SOURCE}
         else:
             lines = [l.strip() for l in content.splitlines() if l.strip() and not l.startswith('#')]
-            has_kpts = any(len(l.split()) == 53 for l in lines)
+            has_kpts = any(len(l.split()) in (53, 56) for l in lines)
             if has_kpts:
                 res = {"annotated": True, "reviewed": False, "source": "legacy"}
             else:
                 res = {"annotated": False, "reviewed": False, "source": "none"}
+
+        STATUS_CACHE[cache_key] = res
+        return res
+    except Exception:
+        return {"annotated": False, "reviewed": False, "source": "none"}
+
+
+def get_detect_annotation_status(lbl_file: Path) -> dict:
+    if not lbl_file.exists():
+        return {"annotated": False, "reviewed": False, "source": "none"}
+    try:
+        st = lbl_file.stat()
+        if st.st_size == 0:
+            return {"annotated": False, "reviewed": False, "source": "none"}
+
+        cache_key = ("detect_" + str(lbl_file), st.st_mtime)
+        if cache_key in STATUS_CACHE:
+            return STATUS_CACHE[cache_key]
+
+        content = lbl_file.read_text(encoding='utf-8', errors='ignore')
+        lines = [l.strip() for l in content.splitlines() if l.strip() and not l.startswith('#')]
+        has_boxes = any(len(l.split()) in (5, 6, 9) for l in lines)
+        if has_boxes:
+            res = {"annotated": True, "reviewed": True, "source": "detect"}
+        else:
+            res = {"annotated": False, "reviewed": False, "source": "none"}
 
         STATUS_CACHE[cache_key] = res
         return res
@@ -399,11 +479,47 @@ def get_all_datasets_daily_stats():
             lbl_dir = ds_root / "labels"
             if lbl_dir.exists():
                 search_dirs.add(lbl_dir)
-            else:
+            lbl_det_dir = ds_root / "labels_detect"
+            if lbl_det_dir.exists():
+                search_dirs.add(lbl_det_dir)
+            if not lbl_dir.exists() and not lbl_det_dir.exists():
                 search_dirs.add(ds_root)
 
     from collections import defaultdict
-    daily_stats = defaultdict(lambda: {"date": "", "files": 0, "cows": 0, "keypoints": 0})
+    daily_stats = defaultdict(lambda: {
+        "date": "",
+        "files": 0,
+        "pose_files": 0,
+        "detect_files": 0,
+        "cows": 0,
+        "pose_cows": 0,
+        "detect_cows": 0,
+        "keypoints": 0,
+        "machines": defaultdict(lambda: {
+            "files": 0,
+            "pose_files": 0,
+            "detect_files": 0,
+            "cows": 0,
+            "pose_cows": 0,
+            "detect_cows": 0,
+            "keypoints": 0
+        })
+    })
+
+    machine_grand_totals = defaultdict(lambda: {
+        "name": "",
+        "files": 0,
+        "pose_files": 0,
+        "detect_files": 0,
+        "cows": 0,
+        "pose_cows": 0,
+        "detect_cows": 0,
+        "keypoints": 0,
+        "last_active": "",
+        "active_days": set()
+    })
+
+    seen_paths = set()
 
     for folder_path in search_dirs:
         if not folder_path.exists():
@@ -415,7 +531,11 @@ def get_all_datasets_daily_stats():
             for f in files:
                 if not f.endswith('.txt') or f in ['dataset.yaml', 'classes.txt', 'readme.txt']:
                     continue
-                tf_path = os.path.join(root, f)
+                tf_path = os.path.realpath(os.path.join(root, f))
+                if tf_path in seen_paths:
+                    continue
+                seen_paths.add(tf_path)
+
                 try:
                     st = os.stat(tf_path)
                     if st.st_size == 0:
@@ -428,8 +548,27 @@ def get_all_datasets_daily_stats():
                         continue
 
                     date_key = time.strftime("%Y-%m-%d", time.localtime(st.st_mtime))
+
+                    # Parse Machine / Annotator
+                    annotator_name = "🖥️ Máy Chủ (Chính)"
+                    for l in content.splitlines():
+                        ls = l.strip()
+                        if ls.startswith('# ANNOTATOR:'):
+                            val = ls[len('# ANNOTATOR:'):].strip()
+                            if val:
+                                annotator_name = val
+                        elif ls.startswith('# CLIENT_IP:') and annotator_name == "🖥️ Máy Chủ (Chính)":
+                            val = ls[len('# CLIENT_IP:'):].strip()
+                            if val and val not in ('127.0.0.1', '::1', 'localhost'):
+                                annotator_name = f"💻 Máy ({val})"
+
                     cows = 0
+                    pose_cows = 0
+                    detect_cows = 0
                     kpts = 0
+                    file_has_pose = False
+                    file_has_detect = False
+
                     for l in content.splitlines():
                         l = l.strip()
                         if not l or l.startswith('#'):
@@ -437,31 +576,115 @@ def get_all_datasets_daily_stats():
                         parts = l.split()
                         if len(parts) >= 53:
                             cows += 1
+                            pose_cows += 1
+                            file_has_pose = True
                             for k_idx in range(5, len(parts), 3):
                                 if k_idx + 2 < len(parts) and float(parts[k_idx + 2]) > 0:
                                     kpts += 1
-                        elif len(parts) == 5:
+                        elif len(parts) in (5, 6):
                             cows += 1
+                            detect_cows += 1
+                            file_has_detect = True
 
+                    # Classify file type
+                    if file_has_pose:
+                        is_pose_file = True
+                        is_detect_file = False
+                    elif file_has_detect or ('# DETECT_ANNOTATION_OBB' in content) or ('labels_detect' in tf_path):
+                        is_pose_file = False
+                        is_detect_file = True
+                    else:
+                        is_pose_file = True
+                        is_detect_file = False
+
+                    # Daily Aggregates
                     st_obj = daily_stats[date_key]
                     st_obj["date"] = date_key
                     st_obj["files"] += 1
+                    if is_pose_file:
+                        st_obj["pose_files"] += 1
+                    if is_detect_file:
+                        st_obj["detect_files"] += 1
                     st_obj["cows"] += cows
+                    st_obj["pose_cows"] += pose_cows
+                    st_obj["detect_cows"] += detect_cows
                     st_obj["keypoints"] += kpts
+
+                    # Machine in Day
+                    m_day = st_obj["machines"][annotator_name]
+                    m_day["files"] += 1
+                    if is_pose_file:
+                        m_day["pose_files"] += 1
+                    if is_detect_file:
+                        m_day["detect_files"] += 1
+                    m_day["cows"] += cows
+                    m_day["pose_cows"] += pose_cows
+                    m_day["detect_cows"] += detect_cows
+                    m_day["keypoints"] += kpts
+
+                    # Machine Grand Totals
+                    m_tot = machine_grand_totals[annotator_name]
+                    m_tot["name"] = annotator_name
+                    m_tot["files"] += 1
+                    if is_pose_file:
+                        m_tot["pose_files"] += 1
+                    if is_detect_file:
+                        m_tot["detect_files"] += 1
+                    m_tot["cows"] += cows
+                    m_tot["pose_cows"] += pose_cows
+                    m_tot["detect_cows"] += detect_cows
+                    m_tot["keypoints"] += kpts
+                    m_tot["active_days"].add(date_key)
+                    if not m_tot["last_active"] or date_key > m_tot["last_active"]:
+                        m_tot["last_active"] = date_key
+
                 except Exception:
                     pass
 
-    sorted_list = sorted(daily_stats.values(), key=lambda x: x["date"], reverse=True)
-    grand_files = sum(x["files"] for x in sorted_list)
-    grand_cows = sum(x["cows"] for x in sorted_list)
-    grand_kpts = sum(x["keypoints"] for x in sorted_list)
+    # Convert inner defaultdicts to regular dicts for JSON serialization
+    sorted_daily = []
+    for date_k in sorted(daily_stats.keys(), reverse=True):
+        d_val = daily_stats[date_k]
+        d_val["machines"] = dict(d_val["machines"])
+        sorted_daily.append(d_val)
+
+    # Machine Totals List sorted by files annotated descending
+    sorted_machines = []
+    for m_k in sorted(machine_grand_totals.keys(), key=lambda k: machine_grand_totals[k]["files"], reverse=True):
+        m_obj = machine_grand_totals[m_k]
+        sorted_machines.append({
+            "name": m_k,
+            "files": m_obj["files"],
+            "pose_files": m_obj["pose_files"],
+            "detect_files": m_obj["detect_files"],
+            "cows": m_obj["cows"],
+            "pose_cows": m_obj["pose_cows"],
+            "detect_cows": m_obj["detect_cows"],
+            "keypoints": m_obj["keypoints"],
+            "active_days_count": len(m_obj["active_days"]),
+            "last_active": m_obj["last_active"]
+        })
+
+    grand_files = sum(x["files"] for x in sorted_daily)
+    grand_pose_files = sum(x["pose_files"] for x in sorted_daily)
+    grand_detect_files = sum(x["detect_files"] for x in sorted_daily)
+    grand_cows = sum(x["cows"] for x in sorted_daily)
+    grand_pose_cows = sum(x["pose_cows"] for x in sorted_daily)
+    grand_detect_cows = sum(x["detect_cows"] for x in sorted_daily)
+    grand_kpts = sum(x["keypoints"] for x in sorted_daily)
 
     res = {
-        "daily": sorted_list,
+        "daily": sorted_daily,
+        "machines": sorted_machines,
         "totals": {
             "files": grand_files,
+            "pose_files": grand_pose_files,
+            "detect_files": grand_detect_files,
             "cows": grand_cows,
-            "keypoints": grand_kpts
+            "pose_cows": grand_pose_cows,
+            "detect_cows": grand_detect_cows,
+            "keypoints": grand_kpts,
+            "machines_count": len(sorted_machines)
         }
     }
     DAILY_STATS_CACHE["timestamp"] = now
@@ -544,6 +767,7 @@ class AnnotationRequestHandler(BaseHTTPRequestHandler):
         # 3. API: List Images (Fast Optimized Scan via os.scandir & mtime Cache)
         if path == "/api/images":
             dataset_key = params.get('dataset', ['hard_poses_review'])[0]
+            mode = params.get('mode', ['pose'])[0]
             ds = get_dataset_config(dataset_key)
             ds_root = ds["root"]
 
@@ -583,8 +807,12 @@ class AnnotationRequestHandler(BaseHTTPRequestHandler):
                                 else:
                                     rel_path = entry.name
 
-                                lbl_file = resolve_label_path(ds_root, rel_path, for_write=False)
-                                annotation = get_annotation_status(lbl_file)
+                                if mode == "detect":
+                                    lbl_file = resolve_detect_label_path(ds_root, rel_path, for_write=False)
+                                    annotation = get_detect_annotation_status(lbl_file)
+                                else:
+                                    lbl_file = resolve_label_path(ds_root, rel_path, for_write=False)
+                                    annotation = get_annotation_status(lbl_file)
 
                                 disp_prefix = ds["display_names"].get(s, s.upper())
                                 display_name = f"[{disp_prefix}] {entry.name}" if (split == 'all' and len(all_splits) > 1) else entry.name
@@ -611,6 +839,18 @@ class AnnotationRequestHandler(BaseHTTPRequestHandler):
             self.send_json(stats_data)
             return
 
+        # 3c. API: Client Machine & IP Info
+        if path == "/api/client-info":
+            client_ip = self.client_address[0] if hasattr(self, 'client_address') and self.client_address else '127.0.0.1'
+            is_local = client_ip in ('127.0.0.1', '::1', 'localhost')
+            default_name = "🖥️ Máy Chủ (Admin)" if is_local else f"💻 Máy ({client_ip})"
+            self.send_json({
+                "client_ip": client_ip,
+                "is_localhost": is_local,
+                "default_name": default_name
+            })
+            return
+
         # 4. API: Get Image File
         if path == "/api/image":
             dataset_key = params.get('dataset', ['hard_poses_review'])[0]
@@ -633,7 +873,54 @@ class AnnotationRequestHandler(BaseHTTPRequestHandler):
             dataset_key = params.get('dataset', ['hard_poses_review'])[0]
             ds = get_dataset_config(dataset_key)
             rel_path = params.get('path', [''])[0]
-            
+            mode = params.get('mode', ['pose'])[0]
+
+            if mode == "detect":
+                lbl_file = resolve_detect_label_path(ds["root"], rel_path, for_write=False)
+                instances = []
+                annotation = get_detect_annotation_status(lbl_file)
+                if lbl_file.exists() and lbl_file.stat().st_size > 0:
+                    try:
+                        lines = [l.strip() for l in lbl_file.read_text(encoding='utf-8').splitlines() if l.strip() and not l.startswith("#")]
+                        for line in lines:
+                            parts = line.split()
+                            if len(parts) >= 5:
+                                bbox = [float(x) for x in parts[1:5]]
+                                angle = float(parts[5]) if len(parts) >= 6 else 0.0
+                                instances.append({
+                                    "bbox": bbox,
+                                    "angle": angle,
+                                    "keypoints": []
+                                })
+                    except Exception:
+                        pass
+                else:
+                    # Fallback to pose bounding boxes if detect label not created yet
+                    pose_file = resolve_label_path(ds["root"], rel_path, for_write=False)
+                    if pose_file.exists() and pose_file.stat().st_size > 0:
+                        try:
+                            lines = [l.strip() for l in pose_file.read_text(encoding='utf-8').splitlines() if l.strip() and not l.startswith("#")]
+                            for line in lines:
+                                parts = line.split()
+                                if len(parts) >= 5:
+                                    bbox = [float(x) for x in parts[1:5]]
+                                    instances.append({
+                                        "bbox": bbox,
+                                        "angle": 0.0,
+                                        "keypoints": []
+                                    })
+                        except Exception:
+                            pass
+
+                self.send_json({
+                    "has_label": len(instances) > 0,
+                    "instances": instances,
+                    "reviewed": annotation["reviewed"],
+                    "source": annotation["source"],
+                    "mode": "detect"
+                })
+                return
+
             lbl_file = resolve_label_path(ds["root"], rel_path, for_write=False)
 
             instances = []
@@ -643,21 +930,24 @@ class AnnotationRequestHandler(BaseHTTPRequestHandler):
                     lines = [l.strip() for l in lbl_file.read_text(encoding='utf-8').splitlines() if l.strip() and not l.startswith("#")]
                     for line in lines:
                         parts = line.split()
-                        if len(parts) == 53:
+                        if len(parts) in (53, 56):
                             bbox = [float(x) for x in parts[1:5]]
+                            num_kpts = (len(parts) - 5) // 3
                             keypoints = []
-                            for i in range(16):
+                            for i in range(num_kpts):
                                 kx = float(parts[5 + i * 3])
                                 ky = float(parts[6 + i * 3])
                                 kv = int(float(parts[7 + i * 3]))
                                 keypoints.append({"x": kx, "y": ky, "v": kv})
+                            while len(keypoints) < 17:
+                                keypoints.append({"x": 0.0, "y": 0.0, "v": 0})
                             instances.append({
                                 "bbox": bbox,
                                 "keypoints": keypoints
                             })
                         elif len(parts) == 5:
                             bbox = [float(x) for x in parts[1:5]]
-                            keypoints = [{"x": 0.0, "y": 0.0, "v": 0} for _ in range(16)]
+                            keypoints = [{"x": 0.0, "y": 0.0, "v": 0} for _ in range(17)]
                             instances.append({
                                 "bbox": bbox,
                                 "keypoints": keypoints
@@ -691,21 +981,79 @@ class AnnotationRequestHandler(BaseHTTPRequestHandler):
             rel_path = data.get('path', '')
             instances = data.get('instances', [])
             source = data.get('source', 'human')
+            mode = data.get('mode', 'pose')
+            annotator = data.get('annotator', '').strip()
+            device = data.get('device', '').strip()
+            client_ip = self.client_address[0] if hasattr(self, 'client_address') and self.client_address else '127.0.0.1'
+
+            if not annotator:
+                if client_ip in ('127.0.0.1', '::1', 'localhost'):
+                    annotator = "🖥️ Máy Chủ (Chính)"
+                else:
+                    annotator = f"💻 Máy ({client_ip})"
+
+            machine_tag = f"# ANNOTATOR: {annotator}\n# CLIENT_IP: {client_ip}\n"
 
             if not rel_path:
                 self.send_json({"success": False, "error": "Invalid path"}, 400)
                 return
 
+            if mode == "detect":
+                lbl_file = resolve_detect_label_path(ds["root"], rel_path, for_write=True)
+                rows = []
+                for inst in instances:
+                    bbox = inst.get('bbox', [0.5, 0.5, 0.8, 0.8])
+                    angle = float(inst.get('angle', 0.0))
+                    row = f"0 {bbox[0]:.6f} {bbox[1]:.6f} {bbox[2]:.6f} {bbox[3]:.6f} {angle:.2f}"
+                    rows.append(row)
+
+                if rows:
+                    footer = f"# DETECT_ANNOTATION_OBB\n# HUMAN_REVIEWED\n{machine_tag}"
+                    lbl_file.write_text("\n".join(rows) + "\n" + footer, encoding='utf-8')
+                else:
+                    if lbl_file.exists():
+                        lbl_file.unlink()
+
+                # Record audit log
+                try:
+                    log_dir = WORKSPACE / "data"
+                    log_dir.mkdir(parents=True, exist_ok=True)
+                    with open(log_dir / "annotation_machine_logs.jsonl", "a", encoding="utf-8") as f_log:
+                        record = {
+                            "time": time.time(),
+                            "date": time.strftime("%Y-%m-%d"),
+                            "dataset": dataset_key,
+                            "path": rel_path,
+                            "mode": "detect",
+                            "instances": len(instances),
+                            "keypoints": 0,
+                            "annotator": annotator,
+                            "client_ip": client_ip,
+                            "device": device
+                        }
+                        f_log.write(json.dumps(record, ensure_ascii=False) + "\n")
+                except Exception:
+                    pass
+
+                invalidate_daily_stats_cache()
+                self.send_json({"success": True, "file": str(lbl_file), "mode": "detect", "annotator": annotator})
+                return
+
             lbl_file = resolve_label_path(ds["root"], rel_path, for_write=True)
 
             rows = []
+            total_kpts_in_save = 0
             for inst in instances:
                 bbox = inst.get('bbox', [0.5, 0.5, 0.8, 0.8])
                 keypoints = inst.get('keypoints', [])
-                if len(keypoints) == 16:
+                if len(keypoints) in (16, 17):
+                    if len(keypoints) == 16:
+                        keypoints = list(keypoints) + [{"x": 0.0, "y": 0.0, "v": 0}]
                     row = ["0"] + [f"{v:.6f}" for v in bbox]
                     for kpt in keypoints:
                         row.extend([f"{kpt['x']:.6f}", f"{kpt['y']:.6f}", str(int(kpt['v']))])
+                        if int(kpt['v']) > 0:
+                            total_kpts_in_save += 1
                     rows.append(" ".join(row))
 
             if rows:
@@ -714,22 +1062,45 @@ class AnnotationRequestHandler(BaseHTTPRequestHandler):
                         "# AI_PREANNOTATED_V7_POSE\n"
                         "# REVIEW_STATUS: NEEDS_HUMAN_REVIEW\n"
                         f"# MODEL: {MODEL_WEIGHTS.as_posix()}\n"
+                        f"{machine_tag}"
                     )
                 elif source == "human_revised":
                     footer = (
                         "# HUMAN_REVIEWED\n"
                         "# REVISED_FROM: AI_PREANNOTATED_V7_POSE\n"
+                        f"{machine_tag}"
                     )
                 else:
-                    footer = "# HUMAN_REVIEWED\n"
+                    footer = f"# HUMAN_REVIEWED\n{machine_tag}"
                 lbl_file.write_text("\n".join(rows) + "\n" + footer, encoding='utf-8')
+
+                # Record audit log
+                try:
+                    log_dir = WORKSPACE / "data"
+                    log_dir.mkdir(parents=True, exist_ok=True)
+                    with open(log_dir / "annotation_machine_logs.jsonl", "a", encoding="utf-8") as f_log:
+                        record = {
+                            "time": time.time(),
+                            "date": time.strftime("%Y-%m-%d"),
+                            "dataset": dataset_key,
+                            "path": rel_path,
+                            "mode": "pose",
+                            "instances": len(instances),
+                            "keypoints": total_kpts_in_save,
+                            "annotator": annotator,
+                            "client_ip": client_ip,
+                            "device": device
+                        }
+                        f_log.write(json.dumps(record, ensure_ascii=False) + "\n")
+                except Exception:
+                    pass
 
             else:
                 if lbl_file.exists():
                     lbl_file.unlink()
 
             invalidate_daily_stats_cache()
-            self.send_json({"success": True, "file": str(lbl_file)})
+            self.send_json({"success": True, "file": str(lbl_file), "annotator": annotator})
             return
 
         # 2. API: Auto Predict AI (Multi-Instance Support)
@@ -752,19 +1123,36 @@ class AnnotationRequestHandler(BaseHTTPRequestHandler):
                 results = model(str(full_img_path), verbose=False)
                 instances = []
                 if len(results) > 0 and results[0].keypoints is not None and len(results[0].keypoints) > 0:
-                    kpts_tensor = results[0].keypoints.xyn.cpu().numpy() # Shape (N_cows, 16, 2)
-                    boxes_tensor = results[0].boxes.xywhn.cpu().numpy()  # Shape (N_cows, 4)
+                    kpts_tensor = results[0].keypoints.xyn.cpu().numpy()
+                    boxes_tensor = results[0].boxes.xywhn.cpu().numpy()
 
                     num_cows = len(boxes_tensor)
                     for c in range(num_cows):
                         kpt_data = kpts_tensor[c]
                         box_data = boxes_tensor[c]
 
+                        num_kpts_detected = len(kpt_data)
                         keypoints = []
-                        for i in range(16):
+                        for i in range(min(16, num_kpts_detected)):
                             kx, ky = float(kpt_data[i][0]), float(kpt_data[i][1])
                             v = 2 if (kx > 0 or ky > 0) else 0
                             keypoints.append({"x": kx, "y": ky, "v": v})
+
+                        # 17th point (index 16: mid_spine between point 2 and point 9)
+                        if num_kpts_detected >= 17:
+                            kx, ky = float(kpt_data[16][0]), float(kpt_data[16][1])
+                            v = 2 if (kx > 0 or ky > 0) else 0
+                            keypoints.append({"x": kx, "y": ky, "v": v})
+                        else:
+                            # 16-point model: interpolate point 16 between point 2 (spine) and point 9 (coccyx)
+                            p2 = keypoints[2] if len(keypoints) > 2 else None
+                            p9 = keypoints[9] if len(keypoints) > 9 else None
+                            if p2 and p9 and p2["v"] > 0 and p9["v"] > 0:
+                                kx16 = (p2["x"] + p9["x"]) / 2.0
+                                ky16 = (p2["y"] + p9["y"]) / 2.0
+                                keypoints.append({"x": float(kx16), "y": float(ky16), "v": 2})
+                            else:
+                                keypoints.append({"x": 0.0, "y": 0.0, "v": 0})
 
                         bbox = [float(x) for x in box_data]
                         instances.append({
@@ -877,7 +1265,7 @@ def run_server(port=5001, enable_tunnel=True):
     httpd = ThreadingHTTPServer(server_address, AnnotationRequestHandler)
     lan_ip = get_lan_ip()
     print(f"===========================================================", flush=True)
-    print(f"  COW 16-KEYPOINT WEB ANNOTATOR SERVER", flush=True)
+    print(f"  COW 17-KEYPOINT WEB ANNOTATOR SERVER", flush=True)
     print(f"  👉 [1] May nay:  http://localhost:{port}", flush=True)
     print(f"  👉 [2] Cung Wi-Fi: http://{lan_ip}:{port}", flush=True)
     print(f"===========================================================", flush=True)

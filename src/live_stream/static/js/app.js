@@ -101,14 +101,62 @@ function initSidebarTab() {
     switchSidebarTab(saved);
 }
 
+function setupCowVideoClickListener() {
+    const liveFeedEl = document.getElementById('liveFeed');
+    if (!liveFeedEl) return;
+    liveFeedEl.style.cursor = 'pointer';
+    liveFeedEl.title = 'Nhấp vào một con bò trên video để xem ngay hành động chi tiết';
+
+    liveFeedEl.addEventListener('click', (e) => {
+        if (!state.health_data || state.health_data.length === 0) return;
+        const rect = liveFeedEl.getBoundingClientRect();
+        if (rect.width <= 0 || rect.height <= 0) return;
+        
+        const clickRelX = (e.clientX - rect.left) / rect.width;
+        const clickRelY = (e.clientY - rect.top) / rect.height;
+
+        const natW = liveFeedEl.naturalWidth || 1280;
+        const natH = liveFeedEl.naturalHeight || 720;
+        const vx = clickRelX * natW;
+        const vy = clickRelY * natH;
+
+        let clickedCow = null;
+        for (const cow of state.health_data) {
+            if (cow.box && cow.box.length === 4) {
+                const [x1, y1, x2, y2] = cow.box;
+                if (vx >= x1 && vx <= x2 && vy >= y1 && vy <= y2) {
+                    clickedCow = cow;
+                    break;
+                }
+            }
+        }
+
+        if (clickedCow) {
+            toggleFocusCow(clickedCow.track_id);
+            const beh = clickedCow.behavior ? clickedCow.behavior.split('(')[0].trim() : 'Đang đứng';
+            const dwell = clickedCow.dwell_sec || {};
+            const notice = document.getElementById('statusNotice');
+            if (notice) {
+                notice.innerText = `🎯 Đang soi Bò #${clickedCow.track_id}: ${beh} (Ăn: ${dwell.feeding || 0}s | Nằm: ${dwell.lying || 0}s | Đứng: ${dwell.standing || 0}s)`;
+            }
+        } else {
+            clearCowFocus();
+            const notice = document.getElementById('statusNotice');
+            if (notice) notice.innerText = '👀 Đã hủy soi - Hiện toàn bộ đàn bò';
+        }
+    });
+}
+
 if (document.readyState === 'loading') {
     document.addEventListener('DOMContentLoaded', () => {
         setupLiveFeedWatchdog();
         initSidebarTab();
+        setupCowVideoClickListener();
     });
 } else {
     setupLiveFeedWatchdog();
     initSidebarTab();
+    setupCowVideoClickListener();
 }
 
 // 2. State Synchronization
@@ -263,14 +311,20 @@ function updateUI() {
     const curModelPath = state.detect_model_path || state.pose_model_path || '';
     const curVideoPath = state.current_video_path || '';
 
-    if (!_hasInitialRender || totalPresets !== _lastModelCount || totalVideos !== _lastVideoCount || curModelPath !== _lastActiveModelPath || curVideoPath !== _lastActiveVideoPath) {
+    if (!_hasInitialRender || totalPresets !== _lastModelCount || totalVideos !== _lastVideoCount || curModelPath !== _lastActiveModelPath) {
         _lastModelCount = totalPresets;
         _lastVideoCount = totalVideos;
         _lastActiveModelPath = curModelPath;
-        _lastActiveVideoPath = curVideoPath;
         _hasInitialRender = true;
         renderModelList();
         renderVideoList();
+    }
+
+    if (curVideoPath && curVideoPath !== _lastActiveVideoPath) {
+        _lastActiveVideoPath = curVideoPath;
+        highlightActiveVideo(curVideoPath);
+        const vName = curVideoPath.split(/[\\/]/).pop();
+        updatePlayerHeader(vName);
     }
     
     // Update Export Panel Current Video Name
@@ -398,9 +452,11 @@ function updateToggleChips() {
     setChip('chipBox', 'statusBox', !!state.layer_box);
     setChip('chipId', 'statusId', !!state.layer_id);
     setChip('chipHealth', 'statusHealth', !!state.layer_health);
+    setChip('chipBehavior', 'statusBehavior', state.layer_behavior !== false);
     setChip('chipEartag', 'statusEartag', !!state.layer_eartag);
     setChip('chipMastitis', 'statusMastitis', !!state.layer_mastitis);
     setChip('chipDepth', 'statusDepth', !!state.layer_depth);
+    setChip('chipHudBanner', 'statusHudBanner', !!state.show_hud_banner);
 }
 
 async function toggleFocusCow(trackId) {
@@ -589,6 +645,18 @@ function renderHealthAnalytics() {
         };
         const conditionText = (cow.conditions || []).map(c => conditionLabels[c] || c).join(', ');
 
+        const locoScore = cow.locomotion_score || 0;
+        let locoBadge = '';
+        if (locoScore === 3 || cow.health_status === 'ALERT_LAMENESS_SEVERE') {
+            locoBadge = '<span style="font-size:0.72rem; font-weight:800; padding:2px 8px; border-radius:4px; background:rgba(239,68,68,0.25); border:1px solid #ef4444; color:#ff4d4d">🔴 QUÈ CẤP 3 (NẶNG)</span>';
+        } else if (locoScore === 2) {
+            locoBadge = '<span style="font-size:0.72rem; font-weight:800; padding:2px 8px; border-radius:4px; background:rgba(249,115,22,0.25); border:1px solid #f97316; color:#ff8c1a">🟠 QUÈ CẤP 2 (RÕ RỆT)</span>';
+        } else if (locoScore === 1 || (cow.health_status || '').includes('WARN')) {
+            locoBadge = '<span style="font-size:0.72rem; font-weight:800; padding:2px 8px; border-radius:4px; background:rgba(234,179,8,0.25); border:1px solid #eab308; color:#ffd000">🟡 CẤP 1 (KHẬP KHIỄNG)</span>';
+        } else {
+            locoBadge = '<span style="font-size:0.72rem; font-weight:800; padding:2px 8px; border-radius:4px; background:rgba(16,185,129,0.20); border:1px solid #10b981; color:#10b981">🟢 ĐIỂM 0: KHỎE MẠNH</span>';
+        }
+
         return `
             <div class="cow-health-card ${isFocused ? 'focused-cow-card' : ''}" 
                  onclick="toggleFocusCow(${cow.track_id})"
@@ -599,8 +667,19 @@ function renderHealthAnalytics() {
                     <div style="font-weight:700; font-size:0.85rem; color:#fff; display:flex; align-items:center; gap:6px; flex-wrap:wrap">
                         <span>🐄 Bò #${cow.track_id}</span>
                         ${cow.eartag ? `<span style="font-size:0.7rem; font-weight:700; padding:2px 6px; border-radius:4px; background:rgba(255,200,0,0.18); border:1px solid rgba(255,200,0,0.5); color:#ffc800">🏷️ #${cow.eartag}</span>` : ''}
-                        <span style="font-size:0.7rem; font-weight:600; padding:2px 6px; border-radius:4px; background:rgba(0,242,254,0.15); color:var(--accent-cyan)">
-                            ${cow.behavior || 'Đứng'}
+                        ${locoBadge}
+                        <span style="font-size:0.70rem; font-weight:700; padding:2px 7px; border-radius:4px; ${
+                            cow.behavior_code === 'feeding' ? 'background:rgba(245,158,11,0.22); color:#fbbf24; border:1px solid #f59e0b;' :
+                            cow.behavior_code === 'lying' ? 'background:rgba(168,85,247,0.22); color:#c084fc; border:1px solid #a855f7;' :
+                            cow.behavior_code === 'walking' ? 'background:rgba(14,165,233,0.20); color:#38bdf8; border:1px solid #0ea5e9;' :
+                            'background:rgba(16,185,129,0.20); color:#34d399; border:1px solid #10b981;'
+                        }">
+                            ${
+                                cow.behavior_code === 'feeding' ? '🌾 ĐANG ĂN CỎ / MÁNG' :
+                                cow.behavior_code === 'lying' ? '🛏️ ĐANG NẰM NGHỈ' :
+                                cow.behavior_code === 'walking' ? '🚶 ĐANG ĐI LẠI' :
+                                '🧍 ĐANG ĐỨNG YÊN'
+                            }
                         </span>
                         ${isFocused ? '<span style="font-size:0.65rem; background:var(--accent-cyan); color:#000; font-weight:800; padding:1px 5px; border-radius:3px">🎯 ĐANG SOI</span>' : ''}
                     </div>
@@ -609,7 +688,15 @@ function renderHealthAnalytics() {
                     </div>
                 </div>
 
-                    <div style="font-size:0.75rem; margin-bottom:4px; font-weight:600; color:${scoreColor}">
+                <!-- Dwell Time Breakdown -->
+                <div style="display:flex; justify-content:space-between; font-size:0.67rem; color:var(--text-sub); margin-bottom:5px; background:rgba(0,0,0,0.30); padding:4px 8px; border-radius:4px; border:1px solid rgba(255,255,255,0.06)">
+                    <span>🌾 Ăn: <strong style="color:var(--amber-400)">${cow.dwell_sec?.feeding || 0}s</strong></span>
+                    <span>🛏️ Nằm: <strong style="color:#c084fc">${cow.dwell_sec?.lying || 0}s</strong></span>
+                    <span>🧍 Đứng: <strong style="color:var(--emerald-400)">${cow.dwell_sec?.standing || 0}s</strong></span>
+                    <span>🚶 Đi: <strong style="color:var(--cyan-400)">${cow.dwell_sec?.walking || 0}s</strong></span>
+                </div>
+
+                <div style="font-size:0.75rem; margin-bottom:4px; font-weight:600; color:${scoreColor}">
                     ${cow.health_label || '🟢 Khỏe mạnh'}
                 </div>
 
@@ -801,17 +888,54 @@ function renderModelList() {
     `;
 }
 
+let _showAllVideos = false;
+let _lastActiveVideoName = '';
+
+function toggleShowAllVideos() {
+    _showAllVideos = !_showAllVideos;
+    renderVideoList();
+}
+
+function updatePlayerHeader(videoName) {
+    if (!videoName) return;
+    const headerEl = document.getElementById('headerVideoName');
+    if (headerEl) headerEl.innerText = videoName;
+    const exportEl = document.getElementById('exportCurrentVideoName');
+    if (exportEl) exportEl.innerText = videoName;
+}
+
+function highlightActiveVideo(pathOrName) {
+    if (!pathOrName) return;
+    const items = document.querySelectorAll('#videoListContainer .card-item');
+    items.forEach(el => {
+        const p = el.getAttribute('data-path') || '';
+        const n = el.getAttribute('data-name') || '';
+        const isActive = (p === pathOrName) || (pathOrName.includes(n)) || (n && pathOrName.endsWith(n));
+        if (isActive) {
+            el.classList.add('active');
+        } else {
+            el.classList.remove('active');
+        }
+    });
+}
+
 function renderVideoList() {
     const container = document.getElementById('videoListContainer');
     if (!container || !state.videos) return;
 
-    container.innerHTML = state.videos.map(v => {
-        const isActive = state.current_video_path && state.current_video_path.includes(v.name);
+    const allVideos = state.videos;
+    const MAX_INITIAL = 35;
+    const displayVideos = _showAllVideos ? allVideos : allVideos.slice(0, MAX_INITIAL);
+    const remainingCount = allVideos.length - MAX_INITIAL;
+
+    const cardsHtml = displayVideos.map(v => {
+        const isActive = state.current_video_path && (state.current_video_path === v.path || state.current_video_path.includes(v.name));
         const isLong = v.is_long || v.size_mb >= 50;
         const durText = v.duration_str ? ` • ⏱️ ${v.duration_str}` : '';
         const badge = isLong ? `<span class="tag" style="background:rgba(255, 170, 0, 0.2); color:#ffaa00; border:1px solid rgba(255,170,0,0.4); font-weight:700; margin-right:6px">🔥 VIDEO DÀI</span>` : '';
+        const safePath = v.path.replace(/\\/g, '\\\\').replace(/"/g, '&quot;');
         return `
-            <div class="card-item ${isActive ? 'active' : ''}" onclick="selectVideo('${v.path.replace(/\\/g, '\\\\')}')">
+            <div class="card-item ${isActive ? 'active' : ''}" data-path="${safePath}" data-name="${v.name}" onclick="selectVideo('${safePath}')">
                 <div>
                     <div style="font-weight:700">${v.name}</div>
                     <div style="color:var(--text-muted); font-size:0.65rem">${v.folder} • ${v.size_mb} MB${durText}</div>
@@ -823,6 +947,29 @@ function renderVideoList() {
             </div>
         `;
     }).join('');
+
+    let expandHtml = '';
+    if (remainingCount > 0) {
+        if (!_showAllVideos) {
+            expandHtml = `
+                <div style="text-align:center; padding:8px">
+                    <button class="btn-ctrl" onclick="toggleShowAllVideos()" style="width:100%; justify-content:center; font-size:0.72rem; color:var(--cyan-400)">
+                        📂 Xem toàn bộ kho clip dữ liệu (+${remainingCount} video)
+                    </button>
+                </div>
+            `;
+        } else {
+            expandHtml = `
+                <div style="text-align:center; padding:8px">
+                    <button class="btn-ctrl" onclick="toggleShowAllVideos()" style="width:100%; justify-content:center; font-size:0.72rem; color:var(--text-muted)">
+                        Thu gọn danh sách video
+                    </button>
+                </div>
+            `;
+        }
+    }
+
+    container.innerHTML = cardsHtml + expandHtml;
 }
 
 // 4. API Calls & 2-Way Sync
@@ -901,7 +1048,9 @@ async function toggleLayer(layerName) {
                 layer_box: state.layer_box,
                 layer_id: state.layer_id,
                 layer_depth: state.layer_depth,
-                layer_eartag: state.layer_eartag
+                layer_eartag: state.layer_eartag,
+                layer_behavior: state.layer_behavior,
+                show_hud_banner: state.show_hud_banner
             })
         });
         const layerLabels = {
@@ -910,8 +1059,11 @@ async function toggleLayer(layerName) {
             'layer_skeleton': '🦴 Khung Xương (Pose)',
             'layer_box': '🎯 Hộp Vuông (Box)',
             'layer_id': '🏷️ Mã ID Tracking',
+            'layer_health': '🩺 Thẻ Sức Khỏe & Dáng Đi',
+            'layer_behavior': '🌾 Hành Động (Ăn/Đứng/Nằm)',
             'layer_eartag': '🏷️ Thẻ Tai Bò (Ear Tag)',
-            'layer_depth': '🌊 Lớp Phủ Độ Sâu 3D'
+            'layer_depth': '🌊 Lớp Phủ Độ Sâu 3D',
+            'show_hud_banner': '📊 Bảng Chữ Trên Video'
         };
         const notice = document.getElementById('statusNotice');
         if (notice) notice.innerText = `⚡ ${layerLabels[layerName] || layerName}: ${newVal ? 'BẬT (ON)' : 'TẮT (OFF)'}`;
@@ -954,18 +1106,22 @@ function resetExportUI() {
 
 async function selectVideo(path) {
     state.current_video_path = path;
-    renderVideoList();
+    highlightActiveVideo(path);
     const notice = document.getElementById('statusNotice');
     if (notice) notice.innerText = '🎬 Đang chuyển video...';
     try {
-        await fetch('/api/select_video', {
+        const res = await fetch('/api/select_video', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({ path: path })
         });
+        const data = await res.json();
+        if (data && data.state) {
+            player = { ...player, ...data.state };
+            updatePlayerHeader(player.video_name);
+        }
         resetExportUI();
         if (notice) notice.innerText = '✅ Đang Live Video!';
-        fetchState();
     } catch (err) {
         if (notice) notice.innerText = `❌ Lỗi: ${err.message}`;
     }
@@ -1115,7 +1271,7 @@ async function uploadAndLive(file) {
     if (!file) return;
     const notice = document.getElementById('statusNotice');
     const sizeMb = (file.size / (1024 * 1024)).toFixed(1);
-    notice.innerText = `⏳ Đang tải lên: ${file.name} (${sizeMb} MB)...`;
+    if (notice) notice.innerText = `⏳ Đang tải lên: ${file.name} (${sizeMb} MB)...`;
 
     const formData = new FormData();
     formData.append('file', file);
@@ -1125,15 +1281,19 @@ async function uploadAndLive(file) {
         const data = await res.json();
         if (res.ok && data.status === 'success') {
             resetExportUI();
-            notice.innerText = `✅ Đang phát: ${file.name}`;
-            await fetchState();
-            const liveFeedEl = document.getElementById('liveFeed');
-            liveFeedEl.src = '/video_feed?t=' + Date.now();
+            if (notice) notice.innerText = `✅ Đang phát: ${file.name}`;
+            state.current_video_path = data.path;
+            if (data.state) {
+                player = { ...player, ...data.state };
+                updatePlayerHeader(player.video_name);
+            }
+            highlightActiveVideo(data.path);
+            fetchState();
         } else {
-            notice.innerText = `❌ Lỗi: ${data.message || 'Không thể nạp video'}`;
+            if (notice) notice.innerText = `❌ Lỗi: ${data.message || 'Không thể nạp video'}`;
         }
     } catch (err) {
-        notice.innerText = `❌ Lỗi kết nối: ${err.message}`;
+        if (notice) notice.innerText = `❌ Lỗi kết nối: ${err.message}`;
     }
 }
 
@@ -1497,6 +1657,7 @@ const LOGICAL_KEYPOINT_CYCLE_ORDER = [
 
 let editor = {
     isOpen: false,
+    mode: 'pose', // 'pose' or 'detect'
     image: new Image(),
     rawBase64: '',
     imgWidth: 1280,
@@ -1514,7 +1675,18 @@ let editor = {
     lastMouseY: 0,
     canvas: null,
     ctx: null,
-    historyStack: []
+    historyStack: [],
+
+    // Detect mode variables
+    isDrawingNewBox: false,
+    drawStartPos: { x: 0, y: 0 },
+    drawCurrentPos: { x: 0, y: 0 },
+    isDraggingBox: false,
+    boxDragStart: { x: 0, y: 0 },
+    isResizingBox: false,
+    resizeHandle: null,
+    autoSave: false,
+    autoSaveTimer: null
 };
 
 function getActiveEditorCow() {
@@ -1522,6 +1694,7 @@ function getActiveEditorCow() {
         editor.objects = [{
             id: 1,
             box: [editor.imgWidth * 0.2, editor.imgHeight * 0.2, editor.imgWidth * 0.8, editor.imgHeight * 0.8],
+            angle: 0.0,
             keypoints: Array.from({ length: 16 }, (_, i) => ({ id: i, name: `kpt_${i}`, x: 0, y: 0, v: 0 }))
         }];
         editor.selectedCowIdx = 0;
@@ -1529,10 +1702,102 @@ function getActiveEditorCow() {
     if (editor.selectedCowIdx >= editor.objects.length) {
         editor.selectedCowIdx = Math.max(0, editor.objects.length - 1);
     }
-    return editor.objects[editor.selectedCowIdx];
+    const cur = editor.objects[editor.selectedCowIdx];
+    if (cur.angle === undefined || cur.angle === null) cur.angle = 0.0;
+    return cur;
 }
 
-async function openKeypointEditor() {
+function setEditorMode(mode, doRedraw = true) {
+    editor.mode = mode === 'detect' ? 'detect' : 'pose';
+
+    // 1. Update Mode Switcher Buttons
+    const btnPose = document.getElementById('btnModePose');
+    const btnDetect = document.getElementById('btnModeDetect');
+    if (btnPose) {
+        if (editor.mode === 'pose') {
+            btnPose.classList.add('active');
+            btnPose.classList.remove('mode-detect');
+        } else {
+            btnPose.classList.remove('active');
+        }
+    }
+    if (btnDetect) {
+        if (editor.mode === 'detect') {
+            btnDetect.classList.add('active', 'mode-detect');
+        } else {
+            btnDetect.classList.remove('active', 'mode-detect');
+        }
+    }
+
+    // 2. Update Header Brand & Subtitle
+    const titleEl = document.getElementById('editorModalTitle');
+    const subEl = document.getElementById('editorStorageSub');
+    const btnSwap = document.getElementById('btnSwapPoseLR');
+    const btnAdd = document.getElementById('btnAddCowBox');
+    const btnSave = document.getElementById('btnEditorSave');
+    const btnLearn = document.getElementById('btnEditorLearn');
+    const listTitle = document.getElementById('editorListPanelTitle');
+
+    if (editor.mode === 'detect') {
+        if (titleEl) titleEl.innerText = 'Vẽ Khung Detect & Xoay Hộp Bò';
+        if (subEl) subEl.innerHTML = 'Lưu riêng vào <code>data/active/detect_framcai_tien</code>';
+        if (btnSwap) btnSwap.style.display = 'none';
+        if (btnAdd) btnAdd.innerText = '+ Vẽ Khung';
+        if (btnSave) btnSave.innerText = 'Lưu Khung Detect';
+        if (btnLearn) btnLearn.innerText = 'Lưu & Tự Học Detect';
+        if (listTitle) listTitle.innerText = 'Danh Sách Khung Detect';
+    } else {
+        if (titleEl) titleEl.innerText = 'Hiệu Chỉnh Keypoint 16 Khớp';
+        if (subEl) subEl.innerHTML = 'Lưu vào <code>data/active/framcai_tien</code>';
+        if (btnSwap) btnSwap.style.display = 'inline-flex';
+        if (btnAdd) btnAdd.innerText = '+ Thêm Bò';
+        if (btnSave) btnSave.innerText = 'Lưu Khung Hình';
+        if (btnLearn) btnLearn.innerText = 'Lưu & Tự Học';
+        if (listTitle) listTitle.innerText = 'Danh Sách Bò';
+    }
+
+    // 3. Toggle Sidebar Panels
+    const panelPoseKpts = document.getElementById('panelPoseKeypoints');
+    const panelPoseVis = document.getElementById('panelPoseVisibility');
+    const panelDetect = document.getElementById('panelDetectControls');
+    const detectToolbar = document.getElementById('detectAngleToolbar');
+
+    if (panelPoseKpts) panelPoseKpts.style.display = editor.mode === 'pose' ? 'block' : 'none';
+    if (panelPoseVis) panelPoseVis.style.display = editor.mode === 'pose' ? 'block' : 'none';
+    if (panelDetect) panelDetect.style.display = editor.mode === 'detect' ? 'block' : 'none';
+    if (detectToolbar) detectToolbar.style.display = editor.mode === 'detect' ? 'inline-flex' : 'none';
+
+    // 4. Update Canvas Hint
+    const hint = document.getElementById('editorCanvasHint');
+    if (hint) {
+        if (editor.mode === 'detect') {
+            hint.innerHTML = '🖱️ Kéo chuột: Vẽ hộp mới (chụp màn hình) · 🔄 Lăn chuột: Xoay hộp Trái/Phải · ✥ Kéo tâm: Di chuyển · ⤢ Kéo góc: Phóng to/Thu nhỏ · Ctrl+Lăn chuột: Phóng to màn hình';
+        } else {
+            hint.innerHTML = 'Kéo chuột để di chuyển điểm · Click phải / Space = đổi trạng thái · A/S = chuyển điểm · Z/X = chuyển bò';
+        }
+    }
+
+    // 5. Update UI Controls
+    renderInstanceTabs();
+    if (editor.mode === 'detect') {
+        renderDetectControls();
+    } else {
+        renderKeypointList();
+    }
+
+    if (doRedraw) {
+        drawEditor();
+    }
+}
+
+function openEditorWithMode(mode = 'pose') {
+    openKeypointEditor(mode);
+}
+
+async function openKeypointEditor(targetMode = null) {
+    if (targetMode) {
+        editor.mode = targetMode === 'detect' ? 'detect' : 'pose';
+    }
     const notice = document.getElementById('statusNotice');
     if (notice) notice.innerText = '⏸️ Đang tạm dừng video & trích xuất frame HD...';
 
@@ -1553,12 +1818,23 @@ async function openKeypointEditor() {
         editor.selectedKptId = 0;
         editor.historyStack = [];
 
-        // Ensure keypoint list format conforms to 16 keypoints
+        // Ensure keypoint list format conforms to 16 keypoints and angle is set
         editor.objects.forEach((obj, idx) => {
+            if (obj.angle === undefined || obj.angle === null) {
+                obj.angle = 0.0;
+            }
             if (!obj.keypoints || obj.keypoints.length === 0) {
                 obj.keypoints = Array.from({ length: 16 }, (_, i) => ({ id: i, name: `kpt_${i}`, x: 0, y: 0, v: 0 }));
             }
         });
+
+        // Restore Auto-save setting if saved
+        const savedAuto = localStorage.getItem('cow_editor_autosave');
+        if (savedAuto !== null) {
+            editor.autoSave = savedAuto === '1';
+        }
+        const chkAuto = document.getElementById('chkAutoSave');
+        if (chkAuto) chkAuto.checked = editor.autoSave;
 
         // Show Modal
         const backdrop = document.getElementById('editorModalBackdrop');
@@ -1573,13 +1849,18 @@ async function openKeypointEditor() {
         editor.image.onload = () => {
             initCanvasEvents();
             resetCanvasZoom();
+            setEditorMode(editor.mode, false);
             renderInstanceTabs();
-            renderKeypointList();
+            if (editor.mode === 'detect') {
+                renderDetectControls();
+            } else {
+                renderKeypointList();
+            }
             drawEditor();
         };
         editor.image.src = editor.rawBase64;
 
-        if (notice) notice.innerText = '🛠️ Đã vào chế độ chỉnh sửa Keypoint giống Web Annotator!';
+        if (notice) notice.innerText = editor.mode === 'detect' ? '📦 Đã vào chế độ vẽ khung Detect!' : '🛠️ Đã vào chế độ chỉnh sửa Keypoint!';
     } catch (err) {
         console.error('Failed to open editor:', err);
         alert('Lỗi nạp frame editor: ' + err.message);
@@ -1610,13 +1891,20 @@ function renderInstanceTabs() {
     editor.objects.forEach((cow, idx) => {
         const count = cow.keypoints ? cow.keypoints.filter(k => k.v > 0).length : 0;
         const isActive = idx === editor.selectedCowIdx;
+        const w = cow.box ? Math.round(Math.max(1, cow.box[2] - cow.box[0])) : 0;
+        const h = cow.box ? Math.round(Math.max(1, cow.box[3] - cow.box[1])) : 0;
+        const angle = Math.round((cow.angle || 0) * 10) / 10;
 
         // Render tab button in sidebar
         if (listEl) {
             const tab = document.createElement('div');
             tab.className = `editor-instance-tab ${isActive ? 'active' : ''}`;
             tab.onclick = () => selectCowInstance(idx);
-            tab.innerHTML = `🐄 Con bò #${idx + 1} (${count}/16)`;
+            if (editor.mode === 'detect') {
+                tab.innerHTML = `📦 Bò #${idx + 1} (${w}×${h} | ${angle}°)`;
+            } else {
+                tab.innerHTML = `🐄 Con bò #${idx + 1} (${count}/16)`;
+            }
             listEl.appendChild(tab);
         }
 
@@ -1624,7 +1912,11 @@ function renderInstanceTabs() {
         if (selectEl) {
             const opt = document.createElement('option');
             opt.value = idx;
-            opt.innerText = `Bò #${idx + 1} (${count}/16 khớp)`;
+            if (editor.mode === 'detect') {
+                opt.innerText = `Bò #${idx + 1} (${w}×${h} px, ${angle}°)`;
+            } else {
+                opt.innerText = `Bò #${idx + 1} (${count}/16 khớp)`;
+            }
             if (isActive) opt.selected = true;
             selectEl.appendChild(opt);
         }
@@ -1632,6 +1924,9 @@ function renderInstanceTabs() {
 
     if (badgeEl) badgeEl.innerText = `Bò #${editor.selectedCowIdx + 1}`;
     if (labelEl) labelEl.innerText = `Bò #${editor.selectedCowIdx + 1}`;
+    if (editor.mode === 'detect') {
+        renderDetectControls();
+    }
 }
 
 function selectCowInstance(idx) {
@@ -1641,8 +1936,227 @@ function selectCowInstance(idx) {
 
     zoomToCow(idx);
     renderInstanceTabs();
-    renderKeypointList();
+    if (editor.mode === 'detect') {
+        renderDetectControls();
+    } else {
+        renderKeypointList();
+    }
     drawEditor();
+}
+
+// =============================================================================
+// DETECT MODE & ROTATED BOUNDING BOX (OBB) MATH & CONTROLS
+// =============================================================================
+function renderDetectControls() {
+    const cow = getActiveEditorCow();
+    if (!cow || !cow.box) return;
+
+    const angle = cow.angle || 0.0;
+    const w = Math.round(Math.max(1, cow.box[2] - cow.box[0]));
+    const h = Math.round(Math.max(1, cow.box[3] - cow.box[1]));
+
+    const slider = document.getElementById('detectAngleSlider');
+    const input = document.getElementById('detectAngleInput');
+    const badge = document.getElementById('editorBoxAngleBadge');
+    const dimBadge = document.getElementById('detectBoxDimBadge');
+
+    if (slider) slider.value = Math.round(angle);
+    if (input) input.value = Math.round(angle * 10) / 10;
+    if (badge) badge.innerText = `${angle > 0 ? '+' : ''}${Math.round(angle * 10) / 10}°`;
+    if (dimBadge) dimBadge.innerText = `${w}×${h}`;
+}
+
+function onDetectAngleSliderChange(val) {
+    setCowAngle(parseFloat(val) || 0);
+}
+
+function onDetectAngleInputChange(val) {
+    setCowAngle(parseFloat(val) || 0);
+}
+
+function setCowAngle(angleDeg) {
+    const cow = getActiveEditorCow();
+    if (!cow) return;
+
+    let a = angleDeg;
+    while (a > 180) a -= 360;
+    while (a < -180) a += 360;
+    cow.angle = Math.round(a * 10) / 10;
+
+    renderDetectControls();
+    renderInstanceTabs();
+    drawEditor();
+
+    if (editor.autoSave) {
+        scheduleDetectAutoSave();
+    }
+}
+
+function rotateActiveCowBox(deltaAngle) {
+    const cow = getActiveEditorCow();
+    if (!cow) return;
+    setCowAngle((cow.angle || 0) + deltaAngle);
+}
+
+function resetActiveCowAngle() {
+    setCowAngle(0);
+}
+
+function toggleAutoSave(enabled) {
+    editor.autoSave = Boolean(enabled);
+    localStorage.setItem('cow_editor_autosave', editor.autoSave ? '1' : '0');
+    const chk = document.getElementById('chkAutoSave');
+    if (chk) chk.checked = editor.autoSave;
+    const statusText = document.getElementById('editorStatusText');
+    if (statusText) statusText.innerText = editor.autoSave ? '⚡ Tự động lưu: ĐÃ BẬT' : '⚡ Tự động lưu: ĐÃ TẮT';
+}
+
+function scheduleDetectAutoSave() {
+    if (!editor.autoSave) return;
+    if (editor.autoSaveTimer) clearTimeout(editor.autoSaveTimer);
+
+    const statusText = document.getElementById('editorStatusText');
+    if (statusText) statusText.innerText = '⏳ Đang tự động lưu...';
+
+    editor.autoSaveTimer = setTimeout(() => {
+        if (editor.mode === 'detect') {
+            saveDetectFrame(false, true);
+        } else {
+            saveImprovedFrame(false, true);
+        }
+    }, 1200);
+}
+
+function imagePointToBoxLocal(x, y, cow) {
+    const cx = (cow.box[0] + cow.box[2]) / 2;
+    const cy = (cow.box[1] + cow.box[3]) / 2;
+    const angleRad = (cow.angle || 0) * Math.PI / 180;
+    const dx = x - cx;
+    const dy = y - cy;
+    const cosA = Math.cos(-angleRad);
+    const sinA = Math.sin(-angleRad);
+    return {
+        lx: dx * cosA - dy * sinA,
+        ly: dx * sinA + dy * cosA,
+        cx, cy,
+        w: Math.max(1, cow.box[2] - cow.box[0]),
+        h: Math.max(1, cow.box[3] - cow.box[1])
+    };
+}
+
+function isPointInsideCowBox(x, y, cow) {
+    if (!cow || !cow.box) return false;
+    const { lx, ly, w, h } = imagePointToBoxLocal(x, y, cow);
+    return Math.abs(lx) <= w / 2 + 6 && Math.abs(ly) <= h / 2 + 6;
+}
+
+function findBoxAtCoords(x, y) {
+    for (let i = editor.objects.length - 1; i >= 0; i--) {
+        if (isPointInsideCowBox(x, y, editor.objects[i])) {
+            return i;
+        }
+    }
+    return -1;
+}
+
+function getCornerHandleAtCoords(x, y, cow) {
+    if (!cow || !cow.box) return null;
+    const { lx, ly, w, h } = imagePointToBoxLocal(x, y, cow);
+    const handleSize = Math.max(10, 14 / editor.zoom);
+    const hw = w / 2;
+    const hh = h / 2;
+
+    // 8 handles in local coordinates:
+    if (Math.abs(lx - (-hw)) <= handleSize && Math.abs(ly - (-hh)) <= handleSize) return 'tl';
+    if (Math.abs(lx - 0) <= handleSize && Math.abs(ly - (-hh)) <= handleSize) return 't';
+    if (Math.abs(lx - hw) <= handleSize && Math.abs(ly - (-hh)) <= handleSize) return 'tr';
+    if (Math.abs(lx - hw) <= handleSize && Math.abs(ly - 0) <= handleSize) return 'r';
+    if (Math.abs(lx - hw) <= handleSize && Math.abs(ly - hh) <= handleSize) return 'br';
+    if (Math.abs(lx - 0) <= handleSize && Math.abs(ly - hh) <= handleSize) return 'b';
+    if (Math.abs(lx - (-hw)) <= handleSize && Math.abs(ly - hh) <= handleSize) return 'bl';
+    if (Math.abs(lx - (-hw)) <= handleSize && Math.abs(ly - 0) <= handleSize) return 'l';
+    return null;
+}
+
+function getBoxResizeCursor(handle, angle = 0) {
+    const handleAngles = {
+        'tl': 45,
+        't': 90,
+        'tr': 135,
+        'r': 0,
+        'br': 45,
+        'b': 90,
+        'bl': 135,
+        'l': 0
+    };
+    const baseAngle = handleAngles[handle] !== undefined ? handleAngles[handle] : 0;
+    let totalAngle = ((baseAngle + angle) % 180 + 180) % 180;
+    if (totalAngle >= 22.5 && totalAngle < 67.5) return 'nwse-resize';
+    if (totalAngle >= 67.5 && totalAngle < 112.5) return 'ns-resize';
+    if (totalAngle >= 112.5 && totalAngle < 157.5) return 'nesw-resize';
+    return 'ew-resize';
+}
+
+function resizeActiveCowBox(x, y, handle) {
+    const cow = getActiveEditorCow();
+    if (!cow || !cow.box || !handle) return;
+
+    const initBox = editor.resizeInitialBox || cow.box;
+    const initCx = (initBox[0] + initBox[2]) / 2;
+    const initCy = (initBox[1] + initBox[3]) / 2;
+    const initW = Math.max(10, initBox[2] - initBox[0]);
+    const initH = Math.max(10, initBox[3] - initBox[1]);
+    const angle = editor.resizeInitialAngle !== undefined ? editor.resizeInitialAngle : (cow.angle || 0);
+
+    const angleRad = (angle * Math.PI) / 180;
+    const dx = x - initCx;
+    const dy = y - initCy;
+    const cosA = Math.cos(-angleRad);
+    const sinA = Math.sin(-angleRad);
+
+    const localX = dx * cosA - dy * sinA;
+    const localY = dx * sinA + dy * cosA;
+
+    let x1 = -initW / 2;
+    let x2 = initW / 2;
+    let y1 = -initH / 2;
+    let y2 = initH / 2;
+
+    const minW = 20;
+    const minH = 20;
+
+    if (handle === 'tl') {
+        x1 = Math.min(localX, x2 - minW);
+        y1 = Math.min(localY, y2 - minH);
+    } else if (handle === 't') { // Kéo trên: dưới cố định
+        y1 = Math.min(localY, y2 - minH);
+    } else if (handle === 'tr') {
+        x2 = Math.max(localX, x1 + minW);
+        y1 = Math.min(localY, y2 - minH);
+    } else if (handle === 'r') { // Kéo phải: trái cố định
+        x2 = Math.max(localX, x1 + minW);
+    } else if (handle === 'br') {
+        x2 = Math.max(localX, x1 + minW);
+        y2 = Math.max(localY, y1 + minH);
+    } else if (handle === 'b') { // Kéo dưới: trên cố định
+        y2 = Math.max(localY, y1 + minH);
+    } else if (handle === 'bl') {
+        x1 = Math.min(localX, x2 - minW);
+        y2 = Math.max(localY, y1 + minH);
+    } else if (handle === 'l') { // Kéo trái: phải cố định
+        x1 = Math.min(localX, x2 - minW);
+    }
+
+    const newW = x2 - x1;
+    const newH = y2 - y1;
+    const localMidX = (x1 + x2) / 2;
+    const localMidY = (y1 + y2) / 2;
+
+    const newCx = initCx + localMidX * Math.cos(angleRad) - localMidY * Math.sin(angleRad);
+    const newCy = initCy + localMidX * Math.sin(angleRad) + localMidY * Math.cos(angleRad);
+
+    cow.box = [newCx - newW / 2, newCy - newH / 2, newCx + newW / 2, newCy + newH / 2];
+    renderDetectControls();
 }
 
 function zoomToCow(idx) {
@@ -1885,6 +2399,51 @@ function initCanvasEvents() {
         const mouseY = e.clientY - rect.top;
         const imgPos = canvasToImageCoords(mouseX, mouseY);
 
+        // DETECT MODE HANDLING
+        if (editor.mode === 'detect') {
+            if (e.button === 0) {
+                // Check 1: Corner resize handle on active cow
+                const activeCow = getActiveEditorCow();
+                const handle = getCornerHandleAtCoords(imgPos.x, imgPos.y, activeCow);
+                if (handle) {
+                    editor.isResizingBox = true;
+                    editor.resizeHandle = handle;
+                    editor.resizeInitialBox = [...activeCow.box];
+                    editor.resizeInitialAngle = activeCow.angle || 0;
+                    return;
+                }
+
+                // Check 2: Hit inside any cow box
+                const hitIdx = findBoxAtCoords(imgPos.x, imgPos.y);
+                if (hitIdx >= 0) {
+                    editor.selectedCowIdx = hitIdx;
+                    editor.isDraggingBox = true;
+                    editor.boxDragStart = { x: imgPos.x, y: imgPos.y };
+                    renderInstanceTabs();
+                    renderDetectControls();
+                    drawEditor();
+                    return;
+                }
+
+                // Check 3: Click on empty space -> Start drawing screenshot-style box!
+                editor.isDrawingNewBox = true;
+                editor.drawStartPos = { x: imgPos.x, y: imgPos.y };
+                editor.drawCurrentPos = { x: imgPos.x, y: imgPos.y };
+                drawEditor();
+            } else if (e.button === 2) {
+                e.preventDefault();
+                const hitIdx = findBoxAtCoords(imgPos.x, imgPos.y);
+                if (hitIdx >= 0) {
+                    editor.selectedCowIdx = hitIdx;
+                    renderInstanceTabs();
+                    renderDetectControls();
+                    drawEditor();
+                }
+            }
+            return;
+        }
+
+        // POSE MODE HANDLING (ORIGINAL)
         if (e.button === 2) {
             // Right Click: Toggle visibility of nearest keypoint
             e.preventDefault();
@@ -1921,14 +2480,58 @@ function initCanvasEvents() {
     };
 
     window.onmousemove = (e) => {
-        if (!editor.isOpen) return;
+        if (!editor.isOpen || !editor.canvas) return;
+        const rect = editor.canvas.getBoundingClientRect();
+        const mouseX = e.clientX - rect.left;
+        const mouseY = e.clientY - rect.top;
+        const imgPos = canvasToImageCoords(mouseX, mouseY);
 
+        // DETECT MODE HANDLING
+        if (editor.mode === 'detect') {
+            if (editor.isDrawingNewBox) {
+                editor.drawCurrentPos = {
+                    x: Math.max(0, Math.min(editor.imgWidth, imgPos.x)),
+                    y: Math.max(0, Math.min(editor.imgHeight, imgPos.y))
+                };
+                drawEditor();
+            } else if (editor.isDraggingBox) {
+                const cow = getActiveEditorCow();
+                if (cow && cow.box) {
+                    const dx = imgPos.x - editor.boxDragStart.x;
+                    const dy = imgPos.y - editor.boxDragStart.y;
+                    cow.box[0] += dx;
+                    cow.box[1] += dy;
+                    cow.box[2] += dx;
+                    cow.box[3] += dy;
+                    editor.boxDragStart = { x: imgPos.x, y: imgPos.y };
+                    if (cow.keypoints) {
+                        cow.keypoints.forEach(k => { k.x += dx; k.y += dy; });
+                    }
+                    drawEditor();
+                }
+            } else if (editor.isResizingBox) {
+                resizeActiveCowBox(imgPos.x, imgPos.y, editor.resizeHandle);
+                const activeCow = getActiveEditorCow();
+                editor.canvas.style.cursor = getBoxResizeCursor(editor.resizeHandle, (activeCow ? activeCow.angle : 0) || 0);
+                drawEditor();
+            } else {
+                // Hover cursor effects
+                const activeCow = getActiveEditorCow();
+                const handle = getCornerHandleAtCoords(imgPos.x, imgPos.y, activeCow);
+                if (handle) {
+                    editor.canvas.style.cursor = getBoxResizeCursor(handle, (activeCow ? activeCow.angle : 0) || 0);
+                } else if (isPointInsideCowBox(imgPos.x, imgPos.y, activeCow)) {
+                    editor.canvas.style.cursor = 'move';
+                } else {
+                    editor.canvas.style.cursor = 'crosshair';
+                }
+            }
+            return;
+        }
+
+        // POSE MODE HANDLING (ORIGINAL)
+        editor.canvas.style.cursor = 'default';
         if (editor.isDraggingKpt && editor.draggedKpt) {
-            const rect = canvas.getBoundingClientRect();
-            const mouseX = e.clientX - rect.left;
-            const mouseY = e.clientY - rect.top;
-            const imgPos = canvasToImageCoords(mouseX, mouseY);
-
             editor.draggedKpt.x = Math.max(0, Math.min(editor.imgWidth, imgPos.x));
             editor.draggedKpt.y = Math.max(0, Math.min(editor.imgHeight, imgPos.y));
             if (editor.draggedKpt.v === 0) editor.draggedKpt.v = 2; // Auto-activate if dragged
@@ -1955,6 +2558,62 @@ function initCanvasEvents() {
     };
 
     window.onmouseup = () => {
+        if (editor.mode === 'detect') {
+            if (editor.isDrawingNewBox) {
+                editor.isDrawingNewBox = false;
+                const sw = Math.abs(editor.drawCurrentPos.x - editor.drawStartPos.x);
+                const sh = Math.abs(editor.drawCurrentPos.y - editor.drawStartPos.y);
+                if (sw >= 15 && sh >= 15) {
+                    const x1 = Math.round(Math.min(editor.drawStartPos.x, editor.drawCurrentPos.x));
+                    const y1 = Math.round(Math.min(editor.drawStartPos.y, editor.drawCurrentPos.y));
+                    const x2 = Math.round(Math.max(editor.drawStartPos.x, editor.drawCurrentPos.x));
+                    const y2 = Math.round(Math.max(editor.drawStartPos.y, editor.drawCurrentPos.y));
+
+                    const newId = editor.objects.length + 1;
+                    const newCow = {
+                        id: newId,
+                        box: [x1, y1, x2, y2],
+                        angle: 0.0,
+                        keypoints: Array.from({ length: 16 }, (_, i) => ({
+                            id: i,
+                            name: `kpt_${i}`,
+                            x: Math.round((x1 + x2) / 2),
+                            y: Math.round((y1 + y2) / 2),
+                            v: 0
+                        }))
+                    };
+                    editor.objects.push(newCow);
+                    editor.selectedCowIdx = editor.objects.length - 1;
+
+                    renderInstanceTabs();
+                    renderDetectControls();
+                    drawEditor();
+
+                    const notice = document.getElementById('editorStatusText');
+                    if (notice) notice.innerText = `✨ Đã vẽ khung Bò #${newId} [${x2 - x1}×${y2 - y1}] px`;
+
+                    if (editor.autoSave) {
+                        scheduleDetectAutoSave();
+                    }
+                } else {
+                    drawEditor();
+                }
+            } else if (editor.isDraggingBox || editor.isResizingBox) {
+                editor.isDraggingBox = false;
+                editor.isResizingBox = false;
+                editor.resizeHandle = null;
+                editor.resizeInitialBox = null;
+                editor.resizeInitialAngle = null;
+                renderInstanceTabs();
+                renderDetectControls();
+                drawEditor();
+                if (editor.autoSave) {
+                    scheduleDetectAutoSave();
+                }
+            }
+            return;
+        }
+
         if (editor.isDraggingKpt) {
             editor.isDraggingKpt = false;
             editor.draggedKpt = null;
@@ -1968,8 +2627,26 @@ function initCanvasEvents() {
 
     canvas.onwheel = (e) => {
         e.preventDefault();
-        const delta = e.deltaY < 0 ? 1.15 : 0.85;
-        zoomCanvas(delta, e.clientX, e.clientY);
+        if (editor.mode === 'detect') {
+            if (e.ctrlKey) {
+                // Ctrl + Wheel: Zoom canvas
+                const delta = e.deltaY < 0 ? 1.15 : 0.85;
+                zoomCanvas(delta, e.clientX, e.clientY);
+            } else {
+                // Wheel rotates the box left / right!
+                let deltaAngle = 0;
+                if (Math.abs(e.deltaX) > Math.abs(e.deltaY)) {
+                    deltaAngle = e.deltaX > 0 ? 2.5 : -2.5;
+                } else {
+                    deltaAngle = e.deltaY < 0 ? 2.5 : -2.5;
+                }
+                rotateActiveCowBox(deltaAngle);
+            }
+        } else {
+            // Pose mode: standard zoom
+            const delta = e.deltaY < 0 ? 1.15 : 0.85;
+            zoomCanvas(delta, e.clientX, e.clientY);
+        }
     };
 }
 
@@ -2041,7 +2718,7 @@ function renderEditorCanvas() {
     drawEditor();
 }
 
-// Main Render Loop for Keypoint Editor (Exactly like Web Annotator)
+// Main Render Loop for Keypoint & Detect Editor
 function drawEditor() {
     const ctx = editor.ctx;
     const canvas = editor.canvas;
@@ -2064,97 +2741,232 @@ function drawEditor() {
         ctx.drawImage(editor.image, 0, 0, editor.imgWidth, editor.imgHeight);
     }
 
-    // 2. Draw Each Cow Object
-    editor.objects.forEach((cow, cowIdx) => {
-        const isSelectedCow = cowIdx === editor.selectedCowIdx;
-        const alpha = isSelectedCow ? 1.0 : 0.35;
-        ctx.globalAlpha = alpha;
+    // 2. DRAW OBJECTS BASED ON CURRENT MODE
+    if (editor.mode === 'detect') {
+        // DETECT MODE: RENDER ROTATED BOUNDING BOXES (OBB)
+        editor.objects.forEach((cow, cowIdx) => {
+            const isSelectedCow = cowIdx === editor.selectedCowIdx;
+            const alpha = isSelectedCow ? 1.0 : 0.45;
+            ctx.globalAlpha = alpha;
 
-        // Draw Bounding Box
-        if (showBbox && cow.box && cow.box.length === 4) {
-            const [bx1, by1, bx2, by2] = cow.box;
-            ctx.strokeStyle = isSelectedCow ? '#38bdf8' : '#94a3b8';
-            ctx.lineWidth = (isSelectedCow ? 2.5 : 1.5) / editor.zoom;
-            ctx.setLineDash(isSelectedCow ? [6 / editor.zoom, 4 / editor.zoom] : [3 / editor.zoom, 3 / editor.zoom]);
-            ctx.strokeRect(bx1, by1, bx2 - bx1, by2 - by1);
-            ctx.setLineDash([]);
+            if (cow.box && cow.box.length === 4) {
+                const [bx1, by1, bx2, by2] = cow.box;
+                const cx = (bx1 + bx2) / 2;
+                const cy = (by1 + by2) / 2;
+                const bw = Math.max(1, bx2 - bx1);
+                const bh = Math.max(1, by2 - by1);
+                const angle = cow.angle || 0.0;
+                const rad = angle * Math.PI / 180;
 
-            // Cow ID Badge
-            ctx.fillStyle = isSelectedCow ? '#38bdf8' : '#94a3b8';
-            ctx.font = `bold ${Math.max(10, 12 / editor.zoom)}px Inter, sans-serif`;
-            ctx.fillText(`Cow #${cowIdx + 1}`, bx1 + 4 / editor.zoom, by1 - 4 > 12 ? by1 - 4 : by1 + 14 / editor.zoom);
-        }
+                ctx.save();
+                ctx.translate(cx, cy);
+                ctx.rotate(rad);
 
-        if (!cow.keypoints) return;
-        const kMap = {};
-        cow.keypoints.forEach(k => kMap[k.id] = k);
+                const hw = bw / 2;
+                const hh = bh / 2;
 
-        // 3. Draw Skeleton Connections
-        if (showSkeleton) {
-            SKELETON_CONNECTIONS.forEach(([i1, i2]) => {
-                const p1 = kMap[i1];
-                const p2 = kMap[i2];
-                if (p1 && p2 && p1.v > 0 && p2.v > 0) {
-                    ctx.beginPath();
-                    ctx.moveTo(p1.x, p1.y);
-                    ctx.lineTo(p2.x, p2.y);
-                    ctx.strokeStyle = KEYPOINT_COLORS[i1];
-                    ctx.lineWidth = (isSelectedCow ? 3 : 1.5) / editor.zoom;
-                    if (p1.v === 1 || p2.v === 1) {
-                        ctx.setLineDash([5 / editor.zoom, 3 / editor.zoom]);
-                    } else {
-                        ctx.setLineDash([]);
-                    }
-                    ctx.stroke();
+                // Box Fill
+                ctx.fillStyle = isSelectedCow ? 'rgba(52, 211, 153, 0.16)' : 'rgba(14, 165, 233, 0.08)';
+                ctx.fillRect(-hw, -hh, bw, bh);
+
+                // Box Outline
+                ctx.strokeStyle = isSelectedCow ? '#34d399' : '#38bdf8';
+                ctx.lineWidth = (isSelectedCow ? 2.8 : 1.6) / editor.zoom;
+                if (!isSelectedCow) {
+                    ctx.setLineDash([5 / editor.zoom, 3 / editor.zoom]);
+                } else {
                     ctx.setLineDash([]);
                 }
-            });
-        }
+                ctx.strokeRect(-hw, -hh, bw, bh);
+                ctx.setLineDash([]);
 
-        // 4. Draw Keypoint Dots
-        cow.keypoints.forEach(kpt => {
-            if (kpt.v === 0 && !isSelectedCow) return;
-
-            const isSelectedKpt = isSelectedCow && kpt.id === editor.selectedKptId;
-            const radius = (isSelectedCow ? 6 : 4) / editor.zoom;
-
-            // Outer glow if selected
-            if (isSelectedKpt) {
+                // Direction Vector & Pointer (Head / Front at top -hh)
                 ctx.beginPath();
-                ctx.arc(kpt.x, kpt.y, radius * 2.2, 0, Math.PI * 2);
-                ctx.fillStyle = 'rgba(56, 189, 248, 0.4)';
+                ctx.moveTo(0, 0);
+                ctx.lineTo(0, -hh);
+                ctx.strokeStyle = isSelectedCow ? '#10b981' : '#0284c7';
+                ctx.lineWidth = 2.0 / editor.zoom;
+                ctx.stroke();
+
+                ctx.beginPath();
+                ctx.arc(0, -hh - 8 / editor.zoom, 5 / editor.zoom, 0, Math.PI * 2);
+                ctx.fillStyle = isSelectedCow ? '#10b981' : '#0284c7';
                 ctx.fill();
-            }
+                ctx.strokeStyle = '#ffffff';
+                ctx.lineWidth = 1.2 / editor.zoom;
+                ctx.stroke();
 
-            // Dot circle
-            ctx.beginPath();
-            ctx.arc(kpt.x, kpt.y, radius, 0, Math.PI * 2);
-            ctx.fillStyle = KEYPOINT_COLORS[kpt.id] || '#38bdf8';
-            ctx.fill();
-            ctx.strokeStyle = kpt.v === 2 ? '#ffffff' : (kpt.v === 1 ? '#f59e0b' : '#ef4444');
-            ctx.lineWidth = (isSelectedKpt ? 2.5 : 1.5) / editor.zoom;
-            ctx.stroke();
+                // Center Pivot Anchor
+                const ps = 5 / editor.zoom;
+                ctx.beginPath();
+                ctx.moveTo(-ps, 0); ctx.lineTo(ps, 0);
+                ctx.moveTo(0, -ps); ctx.lineTo(0, ps);
+                ctx.strokeStyle = isSelectedCow ? '#34d399' : '#38bdf8';
+                ctx.lineWidth = 1.8 / editor.zoom;
+                ctx.stroke();
 
-            // Label keypoint number
-            if (showLabels && isSelectedCow && kpt.v > 0) {
-                ctx.fillStyle = '#ffffff';
-                ctx.font = `bold ${Math.max(9, 11 / editor.zoom)}px Inter, sans-serif`;
-                ctx.shadowColor = 'rgba(0,0,0,0.8)';
-                ctx.shadowBlur = 4;
-                ctx.fillText(`${kpt.id}`, kpt.x + radius + 4 / editor.zoom, kpt.y + 4 / editor.zoom);
-                ctx.shadowBlur = 0;
+                // Corner Handles if Selected
+                if (isSelectedCow) {
+                    const hs = 8 / editor.zoom;
+                    ctx.fillStyle = '#ffffff';
+                    ctx.strokeStyle = '#059669';
+                    ctx.lineWidth = 1.5 / editor.zoom;
+                    const handles = [
+                        [-hw, -hh], // 0: tl
+                        [0, -hh],   // 1: t (cạnh trên)
+                        [hw, -hh],  // 2: tr
+                        [hw, 0],    // 3: r (cạnh phải)
+                        [hw, hh],   // 4: br
+                        [0, hh],    // 5: b (cạnh dưới)
+                        [-hw, hh],  // 6: bl
+                        [-hw, 0]    // 7: l (cạnh trái)
+                    ];
+                    handles.forEach(([hx, hy], idx) => {
+                        ctx.fillStyle = '#ffffff';
+                        ctx.fillRect(hx - hs / 2, hy - hs / 2, hs, hs);
+                        ctx.strokeStyle = (idx % 2 === 1) ? '#0284c7' : '#059669';
+                        ctx.strokeRect(hx - hs / 2, hy - hs / 2, hs, hs);
+                    });
+                }
+
+                // Tag Label & Angle
+                if (showLabels) {
+                    ctx.fillStyle = isSelectedCow ? '#34d399' : '#38bdf8';
+                    ctx.font = `bold ${Math.max(10, 12 / editor.zoom)}px Inter, sans-serif`;
+                    ctx.shadowColor = 'rgba(0,0,0,0.85)';
+                    ctx.shadowBlur = 4;
+                    const sign = angle > 0 ? '+' : '';
+                    ctx.fillText(`Cow #${cowIdx + 1} [${Math.round(bw)}×${Math.round(bh)} | ${sign}${Math.round(angle * 10) / 10}°]`, -hw + 4 / editor.zoom, -hh - 5 / editor.zoom);
+                    ctx.shadowBlur = 0;
+                }
+
+                ctx.restore();
             }
+            ctx.globalAlpha = 1.0;
         });
 
-        ctx.globalAlpha = 1.0;
-    });
+        // 3. Draw Screenshot Snipping Drag Box Preview
+        if (editor.isDrawingNewBox) {
+            const sx = Math.min(editor.drawStartPos.x, editor.drawCurrentPos.x);
+            const sy = Math.min(editor.drawStartPos.y, editor.drawCurrentPos.y);
+            const sw = Math.abs(editor.drawCurrentPos.x - editor.drawStartPos.x);
+            const sh = Math.abs(editor.drawCurrentPos.y - editor.drawStartPos.y);
+
+            ctx.save();
+            ctx.strokeStyle = '#34d399';
+            ctx.lineWidth = 2.2 / editor.zoom;
+            ctx.setLineDash([6 / editor.zoom, 4 / editor.zoom]);
+            ctx.strokeRect(sx, sy, sw, sh);
+            ctx.fillStyle = 'rgba(52, 211, 153, 0.20)';
+            ctx.fillRect(sx, sy, sw, sh);
+
+            // Snipping pill showing dimensions
+            const pillW = 125 / editor.zoom;
+            const pillH = 20 / editor.zoom;
+            ctx.fillStyle = '#064e3b';
+            ctx.fillRect(sx, sy - pillH - 4 / editor.zoom, pillW, pillH);
+            ctx.strokeStyle = '#34d399';
+            ctx.lineWidth = 1 / editor.zoom;
+            ctx.strokeRect(sx, sy - pillH - 4 / editor.zoom, pillW, pillH);
+            ctx.fillStyle = '#ffffff';
+            ctx.font = `bold ${Math.max(10, 11 / editor.zoom)}px Inter, sans-serif`;
+            ctx.fillText(`✂️ ${Math.round(sw)} × ${Math.round(sh)} px`, sx + 6 / editor.zoom, sy - 8 / editor.zoom);
+            ctx.restore();
+        }
+
+    } else {
+        // POSE MODE: RENDER SKELETON & KEYPOINTS (ORIGINAL)
+        editor.objects.forEach((cow, cowIdx) => {
+            const isSelectedCow = cowIdx === editor.selectedCowIdx;
+            const alpha = isSelectedCow ? 1.0 : 0.35;
+            ctx.globalAlpha = alpha;
+
+            // Draw Bounding Box
+            if (showBbox && cow.box && cow.box.length === 4) {
+                const [bx1, by1, bx2, by2] = cow.box;
+                ctx.strokeStyle = isSelectedCow ? '#38bdf8' : '#94a3b8';
+                ctx.lineWidth = (isSelectedCow ? 2.5 : 1.5) / editor.zoom;
+                ctx.setLineDash(isSelectedCow ? [6 / editor.zoom, 4 / editor.zoom] : [3 / editor.zoom, 3 / editor.zoom]);
+                ctx.strokeRect(bx1, by1, bx2 - bx1, by2 - by1);
+                ctx.setLineDash([]);
+
+                // Cow ID Badge
+                ctx.fillStyle = isSelectedCow ? '#38bdf8' : '#94a3b8';
+                ctx.font = `bold ${Math.max(10, 12 / editor.zoom)}px Inter, sans-serif`;
+                ctx.fillText(`Cow #${cowIdx + 1}`, bx1 + 4 / editor.zoom, by1 - 4 > 12 ? by1 - 4 : by1 + 14 / editor.zoom);
+            }
+
+            if (!cow.keypoints) return;
+            const kMap = {};
+            cow.keypoints.forEach(k => kMap[k.id] = k);
+
+            // Draw Skeleton Connections
+            if (showSkeleton) {
+                SKELETON_CONNECTIONS.forEach(([i1, i2]) => {
+                    const p1 = kMap[i1];
+                    const p2 = kMap[i2];
+                    if (p1 && p2 && p1.v > 0 && p2.v > 0) {
+                        ctx.beginPath();
+                        ctx.moveTo(p1.x, p1.y);
+                        ctx.lineTo(p2.x, p2.y);
+                        ctx.strokeStyle = KEYPOINT_COLORS[i1];
+                        ctx.lineWidth = (isSelectedCow ? 3 : 1.5) / editor.zoom;
+                        if (p1.v === 1 || p2.v === 1) {
+                            ctx.setLineDash([5 / editor.zoom, 3 / editor.zoom]);
+                        } else {
+                            ctx.setLineDash([]);
+                        }
+                        ctx.stroke();
+                        ctx.setLineDash([]);
+                    }
+                });
+            }
+
+            // Draw Keypoint Dots
+            cow.keypoints.forEach(kpt => {
+                if (kpt.v === 0 && !isSelectedCow) return;
+
+                const isSelectedKpt = isSelectedCow && kpt.id === editor.selectedKptId;
+                const radius = (isSelectedCow ? 6 : 4) / editor.zoom;
+
+                // Outer glow if selected
+                if (isSelectedKpt) {
+                    ctx.beginPath();
+                    ctx.arc(kpt.x, kpt.y, radius * 2.2, 0, Math.PI * 2);
+                    ctx.fillStyle = 'rgba(56, 189, 248, 0.4)';
+                    ctx.fill();
+                }
+
+                // Dot circle
+                ctx.beginPath();
+                ctx.arc(kpt.x, kpt.y, radius, 0, Math.PI * 2);
+                ctx.fillStyle = KEYPOINT_COLORS[kpt.id] || '#38bdf8';
+                ctx.fill();
+                ctx.strokeStyle = kpt.v === 2 ? '#ffffff' : (kpt.v === 1 ? '#f59e0b' : '#ef4444');
+                ctx.lineWidth = (isSelectedKpt ? 2.5 : 1.5) / editor.zoom;
+                ctx.stroke();
+
+                // Label keypoint number
+                if (showLabels && isSelectedCow && kpt.v > 0) {
+                    ctx.fillStyle = '#ffffff';
+                    ctx.font = `bold ${Math.max(9, 11 / editor.zoom)}px Inter, sans-serif`;
+                    ctx.shadowColor = 'rgba(0,0,0,0.8)';
+                    ctx.shadowBlur = 4;
+                    ctx.fillText(`${kpt.id}`, kpt.x + radius + 4 / editor.zoom, kpt.y + 4 / editor.zoom);
+                    ctx.shadowBlur = 0;
+                }
+            });
+
+            ctx.globalAlpha = 1.0;
+        });
+    }
 
     ctx.restore();
 }
 
-async function saveImprovedFrame(autoLearn = false) {
+async function saveImprovedFrame(autoLearn = false, silent = false) {
     const statusText = document.getElementById('editorStatusText');
-    if (statusText) statusText.innerText = autoLearn ? '⚡ Đang lưu & Model đang tự học...' : '💾 Đang lưu dữ liệu vào data/active/framcai_tien...';
+    if (statusText) statusText.innerText = autoLearn ? '⚡ Đang lưu & Model Pose tự học...' : '💾 Đang lưu dữ liệu vào data/active/framcai_tien...';
 
     try {
         const payload = {
@@ -2171,18 +2983,99 @@ async function saveImprovedFrame(autoLearn = false) {
 
         const data = await res.json();
         if (data.status === 'success') {
-            closeKeypointEditor(true);
-            const notice = document.getElementById('statusNotice');
-            if (notice) {
-                notice.innerText = `🎉 ${data.message} ${autoLearn ? '(Model đã tự học 1 batch)' : ''}`;
+            if (!silent) {
+                closeKeypointEditor(true);
+                const notice = document.getElementById('statusNotice');
+                if (notice) {
+                    notice.innerText = `🎉 ${data.message} ${autoLearn ? '(Model đã tự học 1 batch)' : ''}`;
+                }
+            } else {
+                if (statusText) statusText.innerText = `💾 Đã tự động lưu Pose lúc ${new Date().toLocaleTimeString()} (#${data.total_improved_frames})`;
             }
             fetchImprovedStats();
         } else {
-            alert('Lỗi lưu frame: ' + (data.message || 'Lỗi server'));
+            if (!silent) alert('Lỗi lưu frame: ' + (data.message || 'Lỗi server'));
         }
     } catch (err) {
         console.error('Failed to save improved frame:', err);
-        alert('Lỗi kết nối khi lưu: ' + err.message);
+        if (!silent) alert('Lỗi kết nối khi lưu: ' + err.message);
+    }
+}
+
+async function saveDetectFrame(autoLearn = false, silent = false) {
+    const statusText = document.getElementById('editorStatusText');
+    if (statusText) statusText.innerText = autoLearn ? '⚡ Đang lưu & Model Detect tự học...' : '💾 Đang lưu dữ liệu vào data/active/detect_framcai_tien...';
+
+    try {
+        const payload = {
+            image_base64: editor.rawBase64,
+            objects: editor.objects.map(o => ({
+                id: o.id || 1,
+                box: o.box,
+                angle: o.angle || 0.0,
+                cls_id: 0,
+                name: 'cow'
+            })),
+            auto_learn: autoLearn
+        };
+
+        const res = await fetch('/api/save_detect_frame', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(payload)
+        });
+
+        const data = await res.json();
+        if (data.status === 'success') {
+            if (!silent) {
+                closeKeypointEditor(true);
+                const notice = document.getElementById('statusNotice');
+                if (notice) {
+                    notice.innerText = `🎉 ${data.message} ${autoLearn ? '(Model Detect đã tự học 1 batch)' : ''}`;
+                }
+            } else {
+                if (statusText) statusText.innerText = `💾 Đã tự động lưu Detect lúc ${new Date().toLocaleTimeString()} (#${data.total_detect_frames})`;
+            }
+            fetchDetectImprovedStats();
+        } else {
+            if (!silent) alert('Lỗi lưu frame detect: ' + (data.message || 'Lỗi server'));
+        }
+    } catch (err) {
+        console.error('Failed to save detect frame:', err);
+        if (!silent) alert('Lỗi kết nối khi lưu: ' + err.message);
+    }
+}
+
+function saveCurrentEditorFrame(autoLearn = false) {
+    if (editor.mode === 'detect') {
+        saveDetectFrame(autoLearn, false);
+    } else {
+        saveImprovedFrame(autoLearn, false);
+    }
+}
+
+async function fetchDetectImprovedStats() {
+    try {
+        const res = await fetch('/api/detect_improved_stats');
+        const data = await res.json();
+
+        const badge = document.getElementById('detectImprovedCountBadge');
+        if (badge) badge.innerText = `${data.total_count || 0} Frames`;
+
+        const list = document.getElementById('recentDetectImprovedList');
+        if (list && data.recent_samples) {
+            if (data.recent_samples.length === 0) {
+                list.innerHTML = '<em>Chưa có frame detect nào được lưu.</em>';
+            } else {
+                list.innerHTML = data.recent_samples.slice(-4).reverse().map(s => `
+                    <div style="padding:2px 0; border-bottom:1px solid rgba(255,255,255,0.05)">
+                        📦 <strong>${s.sample_id}</strong> (${s.cows_count} hộp) - ${s.timestamp}
+                    </div>
+                `).join('');
+            }
+        }
+    } catch (err) {
+        console.warn('Failed to fetch detect improved stats:', err);
     }
 }
 
@@ -2271,6 +3164,25 @@ async function fetchPlayerState() {
             else btnLoop.classList.remove('active');
         }
 
+        // Update Auto-Next Status
+        const autoNextText = document.getElementById('autoNextStatusText');
+        const btnAutoNext = document.getElementById('btnAutoNext');
+        if (autoNextText) {
+            autoNextText.innerText = player.auto_next ? 'BẬT' : 'TẮT';
+            autoNextText.style.color = player.auto_next ? 'var(--cyan-400)' : 'var(--text-muted)';
+        }
+        if (btnAutoNext) {
+            if (player.auto_next) btnAutoNext.classList.add('active');
+            else btnAutoNext.classList.remove('active');
+        }
+
+        // Sync active video if changed on backend (e.g. via auto-next)
+        if (player.video_name && player.video_name !== _lastActiveVideoName) {
+            _lastActiveVideoName = player.video_name;
+            updatePlayerHeader(player.video_name);
+            highlightActiveVideo(player.video_name);
+        }
+
         // Update Speed Select
         const speedSel = document.getElementById('speedSelect');
         if (speedSel && document.activeElement !== speedSel) {
@@ -2282,34 +3194,70 @@ async function fetchPlayerState() {
     }
 }
 
-async function playerTogglePlay() {
+async function playerPlay() {
     try {
-        const res = await fetch('/api/player_toggle', { method: 'POST' });
+        player.is_paused = false;
+        const playIcon = document.getElementById('playIcon');
+        if (playIcon) playIcon.innerText = '⏸️';
+        const notice = document.getElementById('statusNotice');
+        if (notice) notice.innerText = '▶️ Video đang phát';
+
+        const res = await fetch('/api/player_play', { method: 'POST' });
         const data = await res.json();
         if (data && data.state) {
             player = { ...player, ...data.state };
         }
-        player.is_paused = data.is_paused ?? player.is_paused;
-        const playIcon = document.getElementById('playIcon');
+        player.is_paused = data.is_paused ?? false;
         if (playIcon) playIcon.innerText = player.is_paused ? '▶️' : '⏸️';
-        const notice = document.getElementById('statusNotice');
-        if (notice) notice.innerText = player.is_paused ? '⏸️ Video đã tạm dừng' : '▶️ Video đang phát';
-        fetchPlayerState();
     } catch (err) {
-        console.error('Play toggle error:', err);
+        console.error('Play error:', err);
+    }
+}
+
+async function playerPause() {
+    try {
+        player.is_paused = true;
+        const playIcon = document.getElementById('playIcon');
+        if (playIcon) playIcon.innerText = '▶️';
+        const notice = document.getElementById('statusNotice');
+        if (notice) notice.innerText = '⏸️ Video đã tạm dừng';
+
+        const res = await fetch('/api/player_pause', { method: 'POST' });
+        const data = await res.json();
+        if (data && data.state) {
+            player = { ...player, ...data.state };
+        }
+        player.is_paused = data.is_paused ?? true;
+        if (playIcon) playIcon.innerText = player.is_paused ? '▶️' : '⏸️';
+    } catch (err) {
+        console.error('Pause error:', err);
+    }
+}
+
+async function playerTogglePlay() {
+    if (player.is_paused) {
+        await playerPlay();
+    } else {
+        await playerPause();
     }
 }
 
 async function playerReplay() {
     try {
+        player.is_paused = false;
+        const playIcon = document.getElementById('playIcon');
+        if (playIcon) playIcon.innerText = '⏸️';
+        const notice = document.getElementById('statusNotice');
+        if (notice) notice.innerText = '🔄 Đã phát lại video từ đầu';
+
         const res = await fetch('/api/player_replay', { method: 'POST' });
         const data = await res.json();
         if (data && data.state) {
             player = { ...player, ...data.state };
         }
-        fetchPlayerState();
-        const notice = document.getElementById('statusNotice');
-        if (notice) notice.innerText = '🔄 Đã phát lại video từ đầu';
+        player.is_paused = data.is_paused ?? false;
+        if (playIcon) playIcon.innerText = player.is_paused ? '▶️' : '⏸️';
+        setTimeout(fetchPlayerState, 100);
     } catch (err) {
         console.error('Replay error:', err);
     }
@@ -2398,7 +3346,7 @@ async function setTargetFps(fpsVal) {
         }, 300);
     }
 
-    const fpsLabel = fps >= 500 ? '♾️ CỰC ĐẠI (120-175+ FPS)' : `${fps} FPS`;
+    const fpsLabel = fps >= 500 ? '♾️ TỐI ĐA (Max GPU / Tua Nhanh)' : `${fps} FPS`;
     const notice = document.getElementById('statusNotice');
     if (notice) notice.innerText = `🎯 Đã đổi tốc độ khung hình: ${fpsLabel}`;
 
@@ -2422,17 +3370,75 @@ async function setTargetFps(fpsVal) {
 async function playerToggleLoop() {
     const nextLoop = !player.loop;
     try {
-        await fetch('/api/player_loop', {
+        const res = await fetch('/api/player_loop', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({ loop: nextLoop })
         });
         player.loop = nextLoop;
+        if (nextLoop) player.auto_next = false;
         fetchPlayerState();
         const notice = document.getElementById('statusNotice');
         if (notice) notice.innerText = `🔁 Lặp lại video: ${nextLoop ? 'BẬT' : 'TẮT'}`;
     } catch (err) {
         console.error('Loop error:', err);
+    }
+}
+
+async function playerNextVideo() {
+    const notice = document.getElementById('statusNotice');
+    if (notice) notice.innerText = '⏭️ Chuyển video tiếp theo...';
+    try {
+        const res = await fetch('/api/player_next', { method: 'POST' });
+        const data = await res.json();
+        if (data && data.state) {
+            player = { ...player, ...data.state };
+            _lastActiveVideoName = player.video_name;
+            updatePlayerHeader(player.video_name);
+            highlightActiveVideo(player.video_name);
+            if (notice) notice.innerText = `🎬 Đang phát: ${player.video_name}`;
+        }
+    } catch (err) {
+        console.warn('Next video error:', err);
+        if (notice) notice.innerText = `❌ Lỗi: ${err.message}`;
+    }
+}
+
+async function playerPrevVideo() {
+    const notice = document.getElementById('statusNotice');
+    if (notice) notice.innerText = '⏮️ Chuyển video trước...';
+    try {
+        const res = await fetch('/api/player_prev', { method: 'POST' });
+        const data = await res.json();
+        if (data && data.state) {
+            player = { ...player, ...data.state };
+            _lastActiveVideoName = player.video_name;
+            updatePlayerHeader(player.video_name);
+            highlightActiveVideo(player.video_name);
+            if (notice) notice.innerText = `🎬 Đang phát: ${player.video_name}`;
+        }
+    } catch (err) {
+        console.warn('Prev video error:', err);
+        if (notice) notice.innerText = `❌ Lỗi: ${err.message}`;
+    }
+}
+
+async function playerToggleAutoNext() {
+    const nextVal = !player.auto_next;
+    try {
+        const res = await fetch('/api/player_auto_next', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ auto_next: nextVal })
+        });
+        const data = await res.json();
+        player.auto_next = nextVal;
+        if (nextVal) player.loop = false;
+        fetchPlayerState();
+        const notice = document.getElementById('statusNotice');
+        if (notice) notice.innerText = `🔁 Tự động chuyển video: ${nextVal ? 'BẬT' : 'TẮT'}`;
+    } catch (err) {
+        console.warn('Auto-next toggle error:', err);
     }
 }
 
@@ -2444,6 +3450,9 @@ function initTimelineScrubber() {
     const hoverLine = document.getElementById('timelineHoverLine');
     const tooltip = document.getElementById('timelineTooltip');
     if (!container) return;
+
+    let seekAbortController = null;
+    let wasPlayingBeforeScrub = false;
 
     function calculatePercentFromEvent(e) {
         const rect = container.getBoundingClientRect();
@@ -2472,18 +3481,29 @@ function initTimelineScrubber() {
     }
 
     async function sendSeek(pct) {
+        if (seekAbortController) {
+            seekAbortController.abort();
+        }
+        seekAbortController = new AbortController();
         try {
             const res = await fetch('/api/player_seek', {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ percent: pct })
+                body: JSON.stringify({ percent: pct }),
+                signal: seekAbortController.signal
             });
             const data = await res.json();
             if (data && data.state) {
+                const curPaused = player.is_paused;
                 player = { ...player, ...data.state };
+                if (isScrubbing) {
+                    player.is_paused = curPaused;
+                }
             }
         } catch (err) {
-            console.warn('Seek error:', err);
+            if (err.name !== 'AbortError') {
+                console.warn('Seek error:', err);
+            }
         }
     }
 
@@ -2516,6 +3536,7 @@ function initTimelineScrubber() {
     function onScrubStart(e) {
         e.preventDefault();
         isScrubbing = true;
+        wasPlayingBeforeScrub = !player.is_paused;
         container.classList.add('dragging');
         
         const pct = calculatePercentFromEvent(e);
@@ -2533,12 +3554,12 @@ function initTimelineScrubber() {
         const pct = calculatePercentFromEvent(e);
         updateScrubberUI(pct);
 
-        // Throttle backend calls during drag (every 60ms)
+        // Throttle backend calls during drag (every 75ms)
         if (!scrubThrottleTimeout) {
             scrubThrottleTimeout = setTimeout(() => {
                 sendSeek(pct);
                 scrubThrottleTimeout = null;
-            }, 60);
+            }, 75);
         }
     }
 
@@ -2546,16 +3567,27 @@ function initTimelineScrubber() {
     window.addEventListener('touchmove', onScrubMove, { passive: false });
 
     // End Dragging
-    function onScrubEnd(e) {
+    async function onScrubEnd(e) {
         if (!isScrubbing) return;
         isScrubbing = false;
         container.classList.remove('dragging');
         if (tooltip) tooltip.style.display = 'none';
         if (hoverLine) hoverLine.style.width = '0%';
 
+        if (scrubThrottleTimeout) {
+            clearTimeout(scrubThrottleTimeout);
+            scrubThrottleTimeout = null;
+        }
+
         const pct = calculatePercentFromEvent(e);
-        sendSeek(pct);
-        setTimeout(fetchPlayerState, 150);
+        await sendSeek(pct);
+
+        // If it was playing before scrubbing, keep playing!
+        if (wasPlayingBeforeScrub) {
+            playerPlay();
+        } else {
+            setTimeout(fetchPlayerState, 100);
+        }
     }
 
     window.addEventListener('mouseup', onScrubEnd);
@@ -2569,12 +3601,12 @@ window.addEventListener('keydown', (e) => {
     }
 
     // -------------------------------------------------------------------------
-    // A. Editor Keyboard Shortcuts (Active when Keypoint Editor is Open)
+    // A. Editor Keyboard Shortcuts (Active when Keypoint/Detect Editor is Open)
     // -------------------------------------------------------------------------
     if (editor && editor.isOpen) {
         if (e.ctrlKey && (e.key === 's' || e.key === 'S')) {
             e.preventDefault();
-            saveImprovedFrame(false);
+            saveCurrentEditorFrame(false);
             return;
         }
 
@@ -2582,7 +3614,40 @@ window.addEventListener('keydown', (e) => {
         if (e.key === 'Escape') {
             e.preventDefault();
             closeKeypointEditor(true);
-        } else if (key === 'z') {
+            return;
+        }
+
+        // Mode toggle shortcut
+        if (key === 'm') {
+            e.preventDefault();
+            setEditorMode(editor.mode === 'pose' ? 'detect' : 'pose');
+            return;
+        }
+
+        if (editor.mode === 'detect') {
+            if (e.key === 'Delete' || e.key === 'Backspace') {
+                e.preventDefault();
+                deleteCurrentCow();
+            } else if (key === 'z') {
+                e.preventDefault();
+                editorPrevCow();
+            } else if (key === 'x') {
+                e.preventDefault();
+                editorNextCow();
+            } else if (key === 'q' || key === 'arrowleft') {
+                e.preventDefault();
+                rotateActiveCowBox(-2);
+            } else if (key === 'e' || key === 'arrowright') {
+                e.preventDefault();
+                rotateActiveCowBox(2);
+            } else if (key === 'r') {
+                e.preventDefault();
+                resetActiveCowAngle();
+            }
+            return;
+        }
+
+        if (key === 'z') {
             e.preventDefault();
             editorPrevCow();
         } else if (key === 'x') {
@@ -2638,6 +3703,12 @@ window.addEventListener('keydown', (e) => {
         playerJump(-5);
     } else if (e.key === 'l') {
         playerJump(5);
+    } else if (e.key === 'n' || (e.shiftKey && (e.key === 'N' || e.key === 'n'))) {
+        e.preventDefault();
+        playerNextVideo();
+    } else if (e.key === 'p' || (e.shiftKey && (e.key === 'P' || e.key === 'p'))) {
+        e.preventDefault();
+        playerPrevVideo();
     } else if (e.code === 'Home') {
         e.preventDefault();
         playerReplay();
@@ -2658,6 +3729,8 @@ setInterval(fetchPlayerState, 300);
 // Sync stats on load
 fetchImprovedStats();
 setInterval(fetchImprovedStats, 5000);
+fetchDetectImprovedStats();
+setInterval(fetchDetectImprovedStats, 5000);
 
 // Initial Sync
 fetchState();
@@ -3156,6 +4229,28 @@ async function renderHealthAnalytics() {
         if (alertEl) alertEl.innerText = data.alert_count || 0;
         if (activeBadge) activeBadge.innerText = `${data.total_active_cows || 0} con`;
 
+        // Always sync quick sidebar header badges & Health tab badge
+        const qHealthy = document.getElementById('quickHealthyBadge');
+        const qWarn = document.getElementById('quickWarnBadge');
+        const qAlert = document.getElementById('quickAlertBadge');
+        const tabBadge = document.getElementById('tabNavHealthBadge');
+        if (qHealthy) qHealthy.innerText = `🟢 ${data.healthy_count || 0} Khỏe`;
+        if (qWarn) qWarn.innerText = `🟡 ${data.warning_count || 0} Cấp 1`;
+        if (qAlert) qAlert.innerText = `🔴 ${data.alert_count || 0} Què (C2/C3)`;
+
+        if (tabBadge) {
+            const urgentTotal = (data.alert_count || 0) + (data.warning_count || 0);
+            if (urgentTotal > 0) {
+                tabBadge.style.display = 'inline-block';
+                tabBadge.innerText = `${urgentTotal}`;
+                tabBadge.style.background = (data.alert_count > 0) ? 'rgba(239, 68, 68, 0.25)' : 'rgba(245, 158, 11, 0.25)';
+                tabBadge.style.borderColor = (data.alert_count > 0) ? '#ef4444' : '#f59e0b';
+                tabBadge.style.color = (data.alert_count > 0) ? '#ef4444' : '#f59e0b';
+            } else {
+                tabBadge.style.display = 'none';
+            }
+        }
+
         // Filter cows
         let cows = data.cows;
         if (_currentHealthFilter === 'healthy') {
@@ -3235,9 +4330,9 @@ async function renderHealthAnalytics() {
                         <span style="font-size:0.75rem; font-weight:800; color:var(--cyan-400); font-family:var(--font-mono);">${healthScore} pts</span>
                     </div>
 
-                    <div style="display:flex; justify-content:space-between; align-items:center; font-size:0.68rem; color:var(--text-secondary); margin-top:3px;">
-                        <span style="font-weight:600;">${statusBadgeText}</span>
-                        <span style="background:rgba(255,255,255,0.06); padding:1px 5px; border-radius:3px;">${behavior}</span>
+                    <div style="display:flex; justify-content:space-between; align-items:center; font-size:0.68rem; color:var(--text-secondary); margin-top:4px;">
+                        <span style="font-weight:700; padding:2px 7px; border-radius:4px; background:${locoScore === 3 ? 'rgba(239,68,68,0.22)' : locoScore === 2 ? 'rgba(249,115,22,0.22)' : locoScore === 1 ? 'rgba(234,179,8,0.22)' : 'rgba(16,185,129,0.18)'}; border:1px solid ${locoScore === 3 ? '#ef4444' : locoScore === 2 ? '#f97316' : locoScore === 1 ? '#eab308' : '#10b981'}; color:#fff">${statusBadgeText}</span>
+                        <span style="background:rgba(255,255,255,0.08); padding:2px 6px; border-radius:4px; font-weight:600; color:var(--accent-cyan); border:1px solid rgba(0,242,254,0.25)">${behavior}</span>
                     </div>
 
                     ${cow.mastitis_status === 'mastitis' ? `
@@ -3290,10 +4385,7 @@ async function renderHealthAnalytics() {
 
 // 9. Periodic Background Workers
 setInterval(() => {
-    const healthPanel = document.getElementById('panelHealth');
-    if (healthPanel && healthPanel.classList.contains('active')) {
-        renderHealthAnalytics();
-    }
+    renderHealthAnalytics();
 
     const feedPanel = document.getElementById('panelFeed');
     if (feedPanel && feedPanel.classList.contains('active')) {

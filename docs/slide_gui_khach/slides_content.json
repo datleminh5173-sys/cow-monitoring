@@ -1,0 +1,1212 @@
+[
+  {
+    "slide_num": 1,
+    "shapes": [
+      {
+        "id": 0,
+        "name": "Group 2",
+        "type": "GROUP (6)"
+      },
+      {
+        "id": 1,
+        "name": "Group 4",
+        "type": "GROUP (6)"
+      },
+      {
+        "id": 2,
+        "name": "TextBox 6",
+        "type": "TEXT_BOX (17)",
+        "text": [
+          "2023"
+        ]
+      },
+      {
+        "id": 3,
+        "name": "TextBox 7",
+        "type": "TEXT_BOX (17)",
+        "text": [
+          "For Farm   For Farmer   For Food"
+        ]
+      },
+      {
+        "id": 4,
+        "name": "TextBox 8",
+        "type": "TEXT_BOX (17)",
+        "text": [
+          "Beijing Goke Agriculture Co., Ltd "
+        ]
+      },
+      {
+        "id": 5,
+        "name": "AutoShape 9",
+        "type": "AUTO_SHAPE (1)",
+        "text": []
+      },
+      {
+        "id": 6,
+        "name": "Group 10",
+        "type": "GROUP (6)"
+      },
+      {
+        "id": 7,
+        "name": "Group 13",
+        "type": "GROUP (6)"
+      },
+      {
+        "id": 8,
+        "name": "Group 16",
+        "type": "GROUP (6)"
+      },
+      {
+        "id": 9,
+        "name": "TextBox 19",
+        "type": "TEXT_BOX (17)",
+        "text": [
+          "ỨNG DỤNG AI TRONG GIÁM SÁT BÒ",
+          "Automation+IoT+VI+AI Husbandy Technology Provider"
+        ]
+      },
+      {
+        "id": 10,
+        "name": "Group 20",
+        "type": "GROUP (6)"
+      }
+    ]
+  },
+  {
+    "slide_num": 2,
+    "shapes": [
+      {
+        "id": 0,
+        "name": "Freeform 2",
+        "type": "FREEFORM (5)",
+        "text": []
+      },
+      {
+        "id": 1,
+        "name": "TextBox 3",
+        "type": "TEXT_BOX (17)",
+        "text": [
+          "Ý tưởng giải pháp"
+        ]
+      },
+      {
+        "id": 2,
+        "name": "TextBox 4",
+        "type": "TEXT_BOX (17)",
+        "text": [
+          "Tận dụng hình ảnh camera để chuyển dữ liệu video thành thông tin hỗ trợ giám sát đàn bò."
+        ]
+      },
+      {
+        "id": 3,
+        "name": "Group 5",
+        "type": "GROUP (6)"
+      },
+      {
+        "id": 4,
+        "name": "Group 8",
+        "type": "GROUP (6)"
+      },
+      {
+        "id": 5,
+        "name": "Group 11",
+        "type": "GROUP (6)"
+      },
+      {
+        "id": 6,
+        "name": "TextBox 14",
+        "type": "TEXT_BOX (17)",
+        "text": [
+          "1. NHẬN DIỆN"
+        ]
+      },
+      {
+        "id": 7,
+        "name": "TextBox 15",
+        "type": "TEXT_BOX (17)",
+        "text": [
+          "Phát hiện vị trí bò trong khung hình bằng mô hình AI; tạo đầu vào cho các bước xử lý tiếp theo."
+        ]
+      },
+      {
+        "id": 8,
+        "name": "TextBox 16",
+        "type": "TEXT_BOX (17)",
+        "text": [
+          "2. BIỂU DIỄN TƯ THẾ"
+        ]
+      },
+      {
+        "id": 9,
+        "name": "TextBox 17",
+        "type": "TEXT_BOX (17)",
+        "text": [
+          "Hiển thị khung xương/điểm khớp để quan sát tư thế và chuyển động của bò theo thời gian."
+        ]
+      },
+      {
+        "id": 10,
+        "name": "TextBox 18",
+        "type": "TEXT_BOX (17)",
+        "text": [
+          "3. HỖ TRỢ CẢNH BÁO"
+        ]
+      },
+      {
+        "id": 11,
+        "name": "TextBox 19",
+        "type": "TEXT_BOX (17)",
+        "text": [
+          "Nghiên cứu các đặc trưng dáng đi để sàng lọc cá thể cần được kiểm tra thêm."
+        ]
+      },
+      {
+        "id": 12,
+        "name": "TextBox 20",
+        "type": "TEXT_BOX (17)",
+        "text": [
+          "Thông điệp chính: hệ thống không thay thế bác sĩ thú y; mục tiêu là hỗ trợ theo dõi và ưu tiên kiểm tra."
+        ]
+      },
+      {
+        "id": 13,
+        "name": "Group 21",
+        "type": "GROUP (6)"
+      }
+    ]
+  },
+  {
+    "slide_num": 3,
+    "shapes": [
+      {
+        "id": 0,
+        "name": "Group 2",
+        "type": "GROUP (6)"
+      },
+      {
+        "id": 1,
+        "name": "Group 4",
+        "type": "GROUP (6)"
+      },
+      {
+        "id": 2,
+        "name": "TextBox 6",
+        "type": "TEXT_BOX (17)",
+        "text": [
+          "Vì sao cần giám sát vận động bò?"
+        ]
+      },
+      {
+        "id": 3,
+        "name": "TextBox 7",
+        "type": "TEXT_BOX (17)",
+        "text": [
+          "Các thách thức thường gặp khi theo dõi đàn bò quy mô lớn — cần xác nhận thêm bằng khảo sát tại trang trại."
+        ]
+      },
+      {
+        "id": 4,
+        "name": "Group 8",
+        "type": "GROUP (6)"
+      },
+      {
+        "id": 5,
+        "name": "Group 11",
+        "type": "GROUP (6)"
+      },
+      {
+        "id": 6,
+        "name": "TextBox 14",
+        "type": "TEXT_BOX (17)",
+        "text": [
+          "Khó theo dõi liên tục mọi cá thể trong suốt ngày và đêm."
+        ]
+      },
+      {
+        "id": 7,
+        "name": "TextBox 15",
+        "type": "TEXT_BOX (17)",
+        "text": [
+          "Cần dữ liệu theo thời gian"
+        ]
+      },
+      {
+        "id": 8,
+        "name": "TextBox 16",
+        "type": "TEXT_BOX (17)",
+        "text": [
+          "Ghi nhận lịch sử giúp so sánh chuyển động và phát hiện thay đổi."
+        ]
+      },
+      {
+        "id": 9,
+        "name": "TextBox 17",
+        "type": "TEXT_BOX (17)",
+        "text": [
+          "Quan sát thủ công"
+        ]
+      },
+      {
+        "id": 10,
+        "name": "Group 18",
+        "type": "GROUP (6)"
+      },
+      {
+        "id": 11,
+        "name": "Group 21",
+        "type": "GROUP (6)"
+      },
+      {
+        "id": 12,
+        "name": "TextBox 24",
+        "type": "TEXT_BOX (17)",
+        "text": [
+          "Dấu hiệu không rõ ràng"
+        ]
+      },
+      {
+        "id": 13,
+        "name": "TextBox 25",
+        "type": "TEXT_BOX (17)",
+        "text": [
+          "Thay đổi dáng đi có thể nhẹ, thoáng qua hoặc khó nhận biết từ xa."
+        ]
+      },
+      {
+        "id": 14,
+        "name": "TextBox 26",
+        "type": "TEXT_BOX (17)",
+        "text": [
+          "Cần ưu tiên kiểm tra"
+        ]
+      },
+      {
+        "id": 15,
+        "name": "TextBox 27",
+        "type": "TEXT_BOX (17)",
+        "text": [
+          "Cảnh báo sớm có thể giúp nhân sự tập trung vào cá thể nghi ngờ."
+        ]
+      },
+      {
+        "id": 16,
+        "name": "Group 28",
+        "type": "GROUP (6)"
+      },
+      {
+        "id": 17,
+        "name": "Group 31",
+        "type": "GROUP (6)"
+      },
+      {
+        "id": 18,
+        "name": "Group 34",
+        "type": "GROUP (6)"
+      },
+      {
+        "id": 19,
+        "name": "Group 37",
+        "type": "GROUP (6)"
+      }
+    ]
+  },
+  {
+    "slide_num": 4,
+    "shapes": [
+      {
+        "id": 0,
+        "name": "Group 2",
+        "type": "GROUP (6)"
+      },
+      {
+        "id": 1,
+        "name": "Group 4",
+        "type": "GROUP (6)"
+      },
+      {
+        "id": 2,
+        "name": "TextBox 6",
+        "type": "TEXT_BOX (17)",
+        "text": [
+          "Luồng xử lý của hệ thống"
+        ]
+      },
+      {
+        "id": 3,
+        "name": "TextBox 7",
+        "type": "TEXT_BOX (17)",
+        "text": [
+          "Mỗi bước tạo ra dữ liệu cho bước tiếp theo; độ chính xác tổng thể phụ thuộc vào chất lượng từng thành phần."
+        ]
+      }
+    ]
+  },
+  {
+    "slide_num": 5,
+    "shapes": [
+      {
+        "id": 0,
+        "name": "Group 2",
+        "type": "GROUP (6)"
+      },
+      {
+        "id": 1,
+        "name": "Group 4",
+        "type": "GROUP (6)"
+      },
+      {
+        "id": 2,
+        "name": "Group 6",
+        "type": "GROUP (6)"
+      },
+      {
+        "id": 3,
+        "name": "Group 8",
+        "type": "GROUP (6)"
+      },
+      {
+        "id": 4,
+        "name": "TextBox 10",
+        "type": "TEXT_BOX (17)",
+        "text": [
+          "Factory and Office Real-Scene Operations"
+        ]
+      },
+      {
+        "id": 5,
+        "name": "TextBox 11",
+        "type": "TEXT_BOX (17)",
+        "text": [
+          "We were an Italian-Chinese factory operation."
+        ]
+      }
+    ]
+  },
+  {
+    "slide_num": 6,
+    "shapes": [
+      {
+        "id": 0,
+        "name": "Group 2",
+        "type": "GROUP (6)"
+      },
+      {
+        "id": 1,
+        "name": "Freeform 4",
+        "type": "FREEFORM (5)",
+        "text": []
+      },
+      {
+        "id": 2,
+        "name": "TextBox 5",
+        "type": "TEXT_BOX (17)",
+        "text": [
+          "AI Sprinkler System combines real-time temperature and humidity monitoring inside the barn, with video analysis technology to identify and locate the positions of cows accurately. The system precisely controls the activation and duration of individual electromagnetic valves, achieving pinpoint sprinkler effectiveness, ensuring that water is sprayed accurately onto the cows, and effectively serving as a cooling and heatstroke prevention measure. "
+        ]
+      }
+    ]
+  },
+  {
+    "slide_num": 7,
+    "shapes": [
+      {
+        "id": 0,
+        "name": "Group 2",
+        "type": "GROUP (6)"
+      },
+      {
+        "id": 1,
+        "name": "Group 4",
+        "type": "GROUP (6)"
+      },
+      {
+        "id": 2,
+        "name": "Picture 6",
+        "type": "MEDIA (16)"
+      }
+    ]
+  },
+  {
+    "slide_num": 8,
+    "shapes": [
+      {
+        "id": 0,
+        "name": "Group 2",
+        "type": "GROUP (6)"
+      },
+      {
+        "id": 1,
+        "name": "TextBox 4",
+        "type": "TEXT_BOX (17)",
+        "text": [
+          "By expanding the AI visual analysis module to detect the real-time grass situation in the barn feedlot, intelligently determine when to spread, when to push, when to collect, notify the management personnel of the recognition results in a timely manner, and at the same time, realize the intelligent scheduling of the pushing robot.",
+          "Feeding situation:                   Feeding situation: ",
+          "need to Distribution                need to pushing"
+        ]
+      },
+      {
+        "id": 2,
+        "name": "Group 5",
+        "type": "GROUP (6)"
+      },
+      {
+        "id": 3,
+        "name": "Group 7",
+        "type": "GROUP (6)"
+      },
+      {
+        "id": 4,
+        "name": "Group 9",
+        "type": "GROUP (6)"
+      },
+      {
+        "id": 5,
+        "name": "TextBox 11",
+        "type": "TEXT_BOX (17)",
+        "text": [
+          "AI Scheduling System"
+        ]
+      },
+      {
+        "id": 6,
+        "name": "Group 12",
+        "type": "GROUP (6)"
+      }
+    ]
+  },
+  {
+    "slide_num": 9,
+    "shapes": [
+      {
+        "id": 0,
+        "name": "TextBox 2",
+        "type": "TEXT_BOX (17)",
+        "text": [
+          "Computation Logic"
+        ]
+      },
+      {
+        "id": 1,
+        "name": "Group 3",
+        "type": "GROUP (6)"
+      },
+      {
+        "id": 2,
+        "name": "TextBox 5",
+        "type": "TEXT_BOX (17)",
+        "text": [
+          "Multi-stage vision pipeline: from multi-cow tracking & 16-keypoint skeleton to clinical lameness scoring in real-time."
+        ]
+      },
+      {
+        "id": 3,
+        "name": "TextBox 6",
+        "type": "TEXT_BOX (17)",
+        "text": [
+          "1"
+        ]
+      },
+      {
+        "id": 4,
+        "name": "TextBox 7",
+        "type": "TEXT_BOX (17)",
+        "text": [
+          "AI Detection"
+        ]
+      },
+      {
+        "id": 5,
+        "name": "TextBox 8",
+        "type": "TEXT_BOX (17)",
+        "text": [
+          "(Detect herd with YOLO26m - Phát hiện cá thể bò đa mục tiêu)"
+        ]
+      },
+      {
+        "id": 6,
+        "name": "AutoShape 9",
+        "type": "AUTO_SHAPE (1)",
+        "text": []
+      },
+      {
+        "id": 7,
+        "name": "TextBox 10",
+        "type": "TEXT_BOX (17)",
+        "text": [
+          "2"
+        ]
+      },
+      {
+        "id": 8,
+        "name": "TextBox 11",
+        "type": "TEXT_BOX (17)",
+        "text": [
+          "Identity Tracking"
+        ]
+      },
+      {
+        "id": 9,
+        "name": "TextBox 12",
+        "type": "TEXT_BOX (17)",
+        "text": [
+          "(ByteTrack & Motion Flow - Bám vết gán ID từng con bò)"
+        ]
+      },
+      {
+        "id": 10,
+        "name": "AutoShape 13",
+        "type": "AUTO_SHAPE (1)",
+        "text": []
+      },
+      {
+        "id": 11,
+        "name": "TextBox 14",
+        "type": "TEXT_BOX (17)",
+        "text": [
+          "3"
+        ]
+      },
+      {
+        "id": 12,
+        "name": "TextBox 15",
+        "type": "TEXT_BOX (17)",
+        "text": [
+          "16-Kpt Pose"
+        ]
+      },
+      {
+        "id": 13,
+        "name": "TextBox 16",
+        "type": "TEXT_BOX (17)",
+        "text": [
+          "(Extract anatomical skeleton & zoom - Bóc tách 16 khớp xương bò)"
+        ]
+      },
+      {
+        "id": 14,
+        "name": "AutoShape 17",
+        "type": "AUTO_SHAPE (1)",
+        "text": []
+      },
+      {
+        "id": 15,
+        "name": "TextBox 18",
+        "type": "TEXT_BOX (17)",
+        "text": [
+          "4"
+        ]
+      },
+      {
+        "id": 16,
+        "name": "TextBox 19",
+        "type": "TEXT_BOX (17)",
+        "text": [
+          "Kinematic Angle"
+        ]
+      },
+      {
+        "id": 17,
+        "name": "TextBox 20",
+        "type": "TEXT_BOX (17)",
+        "text": [
+          "(Calculate spine arch & bobbing - Tính góc gù sống lưng θ & gật đầu)"
+        ]
+      },
+      {
+        "id": 18,
+        "name": "AutoShape 21",
+        "type": "AUTO_SHAPE (1)",
+        "text": []
+      },
+      {
+        "id": 19,
+        "name": "TextBox 22",
+        "type": "TEXT_BOX (17)",
+        "text": [
+          "5"
+        ]
+      },
+      {
+        "id": 20,
+        "name": "TextBox 23",
+        "type": "TEXT_BOX (17)",
+        "text": [
+          "Clinical Scoring"
+        ]
+      },
+      {
+        "id": 21,
+        "name": "TextBox 24",
+        "type": "TEXT_BOX (17)",
+        "text": [
+          "(AHDB Lameness Score 0–3 - Chẩn đoán tự động mức độ què)"
+        ]
+      },
+      {
+        "id": 22,
+        "name": "TextBox 25",
+        "type": "TEXT_BOX (17)",
+        "text": [
+          "33.2 FPS"
+        ]
+      },
+      {
+        "id": 23,
+        "name": "TextBox 26",
+        "type": "TEXT_BOX (17)",
+        "text": [
+          "Target standard: 30 FPS (Zero-lag)"
+        ]
+      },
+      {
+        "id": 24,
+        "name": "TextBox 27",
+        "type": "TEXT_BOX (17)",
+        "text": [
+          "LAMENESS DATASET"
+        ]
+      },
+      {
+        "id": 25,
+        "name": "TextBox 28",
+        "type": "TEXT_BOX (17)",
+        "text": [
+          "292 Cases"
+        ]
+      },
+      {
+        "id": 26,
+        "name": "TextBox 29",
+        "type": "TEXT_BOX (17)",
+        "text": [
+          "Severity breakdown: 173 L3 | 37 L2 | 80 L1"
+        ]
+      },
+      {
+        "id": 27,
+        "name": "TextBox 30",
+        "type": "TEXT_BOX (17)",
+        "text": [
+          "Spine Arch Standard"
+        ]
+      },
+      {
+        "id": 28,
+        "name": "TextBox 31",
+        "type": "TEXT_BOX (17)",
+        "text": [
+          "Spine < 132°"
+        ]
+      },
+      {
+        "id": 29,
+        "name": "TextBox 32",
+        "type": "TEXT_BOX (17)",
+        "text": [
+          "Ngưỡng báo động Què nặng (Score 3)"
+        ]
+      },
+      {
+        "id": 30,
+        "name": "TextBox 33",
+        "type": "TEXT_BOX (17)",
+        "text": [
+          "03"
+        ]
+      },
+      {
+        "id": 31,
+        "name": "TextBox 34",
+        "type": "TEXT_BOX (17)",
+        "text": [
+          "LIVE STREAM ENGINE"
+        ]
+      },
+      {
+        "id": 32,
+        "name": "Group 35",
+        "type": "GROUP (6)"
+      }
+    ]
+  },
+  {
+    "slide_num": 10,
+    "shapes": [
+      {
+        "id": 0,
+        "name": "Group 2",
+        "type": "GROUP (6)"
+      },
+      {
+        "id": 1,
+        "name": "Freeform 4",
+        "type": "FREEFORM (5)",
+        "text": []
+      },
+      {
+        "id": 2,
+        "name": "Freeform 5",
+        "type": "FREEFORM (5)",
+        "text": []
+      },
+      {
+        "id": 3,
+        "name": "TextBox 6",
+        "type": "TEXT_BOX (17)",
+        "text": [
+          "Behavior Analysis"
+        ]
+      }
+    ]
+  },
+  {
+    "slide_num": 11,
+    "shapes": [
+      {
+        "id": 0,
+        "name": "Group 2",
+        "type": "GROUP (6)"
+      },
+      {
+        "id": 1,
+        "name": "TextBox 4",
+        "type": "TEXT_BOX (17)",
+        "text": [
+          "AI Monitoring"
+        ]
+      },
+      {
+        "id": 2,
+        "name": "Group 5",
+        "type": "GROUP (6)"
+      },
+      {
+        "id": 3,
+        "name": "Group 7",
+        "type": "GROUP (6)"
+      }
+    ]
+  },
+  {
+    "slide_num": 12,
+    "shapes": [
+      {
+        "id": 0,
+        "name": "Picture 2",
+        "type": "MEDIA (16)"
+      },
+      {
+        "id": 1,
+        "name": "Picture 3",
+        "type": "MEDIA (16)"
+      },
+      {
+        "id": 2,
+        "name": "Group 4",
+        "type": "GROUP (6)"
+      }
+    ]
+  },
+  {
+    "slide_num": 13,
+    "shapes": [
+      {
+        "id": 0,
+        "name": "Group 2",
+        "type": "GROUP (6)"
+      },
+      {
+        "id": 1,
+        "name": "Freeform 4",
+        "type": "FREEFORM (5)",
+        "text": []
+      },
+      {
+        "id": 2,
+        "name": "Freeform 5",
+        "type": "FREEFORM (5)",
+        "text": []
+      },
+      {
+        "id": 3,
+        "name": "TextBox 6",
+        "type": "TEXT_BOX (17)",
+        "text": [
+          "Scenario Summary Results"
+        ]
+      },
+      {
+        "id": 4,
+        "name": "TextBox 7",
+        "type": "TEXT_BOX (17)",
+        "text": [
+          "05"
+        ]
+      },
+      {
+        "id": 5,
+        "name": "Group 8",
+        "type": "GROUP (6)"
+      }
+    ]
+  },
+  {
+    "slide_num": 14,
+    "shapes": [
+      {
+        "id": 0,
+        "name": "Group 2",
+        "type": "GROUP (6)"
+      },
+      {
+        "id": 1,
+        "name": "Freeform 4",
+        "type": "FREEFORM (5)",
+        "text": []
+      },
+      {
+        "id": 2,
+        "name": "Freeform 5",
+        "type": "FREEFORM (5)",
+        "text": []
+      },
+      {
+        "id": 3,
+        "name": "Freeform 6",
+        "type": "FREEFORM (5)",
+        "text": []
+      },
+      {
+        "id": 4,
+        "name": "Freeform 7",
+        "type": "FREEFORM (5)",
+        "text": []
+      },
+      {
+        "id": 5,
+        "name": "TextBox 8",
+        "type": "TEXT_BOX (17)",
+        "text": [
+          "Model Summary Results"
+        ]
+      },
+      {
+        "id": 6,
+        "name": "Group 9",
+        "type": "GROUP (6)"
+      }
+    ]
+  },
+  {
+    "slide_num": 15,
+    "shapes": [
+      {
+        "id": 0,
+        "name": "Group 2",
+        "type": "GROUP (6)"
+      },
+      {
+        "id": 1,
+        "name": "Group 4",
+        "type": "GROUP (6)"
+      },
+      {
+        "id": 2,
+        "name": "TextBox 6",
+        "type": "TEXT_BOX (17)",
+        "text": [
+          "01"
+        ]
+      },
+      {
+        "id": 3,
+        "name": "Group 7",
+        "type": "GROUP (6)"
+      },
+      {
+        "id": 4,
+        "name": "Group 9",
+        "type": "GROUP (6)"
+      },
+      {
+        "id": 5,
+        "name": "Group 11",
+        "type": "GROUP (6)"
+      },
+      {
+        "id": 6,
+        "name": "Group 13",
+        "type": "GROUP (6)"
+      },
+      {
+        "id": 7,
+        "name": "Group 15",
+        "type": "GROUP (6)"
+      },
+      {
+        "id": 8,
+        "name": "TextBox 17",
+        "type": "TEXT_BOX (17)",
+        "text": [
+          "Mobile Feed Weight Estimation Experiment Results"
+        ]
+      },
+      {
+        "id": 9,
+        "name": "TextBox 18",
+        "type": "TEXT_BOX (17)",
+        "text": [
+          "Windows / Jetson V6 Algorithm Validation · 1m, 1.5m, 2m Multi-Scenario Comparison"
+        ]
+      },
+      {
+        "id": 10,
+        "name": "TextBox 19",
+        "type": "TEXT_BOX (17)",
+        "text": [
+          "Actual weight: 1.5/2m = 32.45 kg; 1m = 11.1 kg"
+        ]
+      },
+      {
+        "id": 11,
+        "name": "Group 20",
+        "type": "GROUP (6)"
+      },
+      {
+        "id": 12,
+        "name": "Group 22",
+        "type": "GROUP (6)"
+      },
+      {
+        "id": 13,
+        "name": "Group 24",
+        "type": "GROUP (6)"
+      },
+      {
+        "id": 14,
+        "name": "TextBox 26",
+        "type": "TEXT_BOX (17)",
+        "text": [
+          "Mobile Feed Weight Estimation Experiment Results"
+        ]
+      },
+      {
+        "id": 15,
+        "name": "Group 27",
+        "type": "GROUP (6)"
+      },
+      {
+        "id": 16,
+        "name": "TextBox 29",
+        "type": "TEXT_BOX (17)",
+        "text": [
+          "Windows / Jetson V6 Algorithm Validation · 1m, 1.5m, 2m Multi-Scenario Comparison"
+        ]
+      },
+      {
+        "id": 17,
+        "name": "TextBox 30",
+        "type": "TEXT_BOX (17)",
+        "text": [
+          "Actual weight: 1.5/2m = 32.45 kg; 1m = 11.1 kg"
+        ]
+      },
+      {
+        "id": 18,
+        "name": "Group 31",
+        "type": "GROUP (6)"
+      },
+      {
+        "id": 19,
+        "name": "Group 33",
+        "type": "GROUP (6)"
+      },
+      {
+        "id": 20,
+        "name": "Group 35",
+        "type": "GROUP (6)"
+      },
+      {
+        "id": 21,
+        "name": "Group 37",
+        "type": "GROUP (6)"
+      },
+      {
+        "id": 22,
+        "name": "TextBox 39",
+        "type": "TEXT_BOX (17)",
+        "text": [
+          "Mobile Feed Weight Estimation Experiment Results"
+        ]
+      },
+      {
+        "id": 23,
+        "name": "TextBox 40",
+        "type": "TEXT_BOX (17)",
+        "text": [
+          "Windows / Jetson V6 Algorithm Validation · 1m, 1.5m, 2m Multi-Scenario Comparison"
+        ]
+      },
+      {
+        "id": 24,
+        "name": "TextBox 41",
+        "type": "TEXT_BOX (17)",
+        "text": [
+          "Actual weight: 1.5/2m = 32.45 kg; 1m = 11.1 kg"
+        ]
+      },
+      {
+        "id": 25,
+        "name": "TextBox 42",
+        "type": "TEXT_BOX (17)",
+        "text": [
+          "01"
+        ]
+      },
+      {
+        "id": 26,
+        "name": "Group 43",
+        "type": "GROUP (6)"
+      },
+      {
+        "id": 27,
+        "name": "Group 45",
+        "type": "GROUP (6)"
+      },
+      {
+        "id": 28,
+        "name": "Group 47",
+        "type": "GROUP (6)"
+      },
+      {
+        "id": 29,
+        "name": "Group 49",
+        "type": "GROUP (6)"
+      },
+      {
+        "id": 30,
+        "name": "TextBox 51",
+        "type": "TEXT_BOX (17)",
+        "text": [
+          "Mobile Feed Weight Estimation Experiment Results"
+        ]
+      },
+      {
+        "id": 31,
+        "name": "Group 52",
+        "type": "GROUP (6)"
+      },
+      {
+        "id": 32,
+        "name": "TextBox 54",
+        "type": "TEXT_BOX (17)",
+        "text": [
+          "Windows / Jetson V6 Algorithm Validation · 1m, 1.5m, 2m Multi-Scenario Comparison"
+        ]
+      },
+      {
+        "id": 33,
+        "name": "TextBox 55",
+        "type": "TEXT_BOX (17)",
+        "text": [
+          "Actual weight: 1.5/2m = 32.45 kg; 1m = 11.1 kg"
+        ]
+      }
+    ]
+  },
+  {
+    "slide_num": 16,
+    "shapes": [
+      {
+        "id": 0,
+        "name": "TextBox 2",
+        "type": "TEXT_BOX (17)",
+        "text": [
+          "Recording Equipment and Field Operation"
+        ]
+      },
+      {
+        "id": 1,
+        "name": "Group 3",
+        "type": "GROUP (6)"
+      },
+      {
+        "id": 2,
+        "name": "TextBox 5",
+        "type": "TEXT_BOX (17)",
+        "text": [
+          "Top-down RGB-D capture setup for mobile trough recording."
+        ]
+      },
+      {
+        "id": 3,
+        "name": "Group 6",
+        "type": "GROUP (6)"
+      },
+      {
+        "id": 4,
+        "name": "TextBox 8",
+        "type": "TEXT_BOX (17)",
+        "text": [
+          "Equipment Setup"
+        ]
+      },
+      {
+        "id": 5,
+        "name": "TextBox 9",
+        "type": "TEXT_BOX (17)",
+        "text": [
+          "• Mobile platform: moves at a constant speed along the trough",
+          "• Control box: contains the development board, router,",
+          " and power unit",
+          "• Depth camera: raised by a bracket to capture RGB",
+          " and depth images downward",
+          "• Embedded screen: directly controls capture,",
+          " stop, and offline calculation"
+        ]
+      },
+      {
+        "id": 6,
+        "name": "TextBox 10",
+        "type": "TEXT_BOX (17)",
+        "text": [
+          "Operation Workflow"
+        ]
+      },
+      {
+        "id": 7,
+        "name": "TextBox 11",
+        "type": "TEXT_BOX (17)",
+        "text": [
+          "• Capture the empty-trough reference plane first",
+          "• Move along the trough to record the depth sequence",
+          "• Select the corresponding height profile and density",
+          "• Run the algorithm to output volume and weight"
+        ]
+      },
+      {
+        "id": 8,
+        "name": "TextBox 12",
+        "type": "TEXT_BOX (17)",
+        "text": [
+          "02"
+        ]
+      },
+      {
+        "id": 9,
+        "name": "Group 13",
+        "type": "GROUP (6)"
+      },
+      {
+        "id": 10,
+        "name": "Group 15",
+        "type": "GROUP (6)"
+      }
+    ]
+  },
+  {
+    "slide_num": 17,
+    "shapes": []
+  }
+]

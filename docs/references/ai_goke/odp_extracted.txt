@@ -1,0 +1,360 @@
+2023
+For Farm
+Beijing Goke Agriculture Co., Ltd
+Automation+IOT+VI+AI Husbandry Technology Provider
+ADVANCED FARMINTEGRATEDSOLUTIONS
+ADVANCED FARM INTEGRATED SOLUTIONS
+Automation+IoT+VI+AI Husbandy Technology Provider
+FOR FARM
+5000+
+Serving Farms
+3 Million+
+Dairy & Beef Cattle
+5 Million+
+Sheep & Goats
+100 +
+Active Patents
+200 +
+Global Employees
+GOKE Agriculture is an international technology innovation enterprise that provides smart planning, intelligent equipment robots, high-efficiency environmental protection solutions, industry big data platform construction and analysis, as well as data services for the global agriculture and ruminant animal industry.
+GOKE holds 8 self-developed invention patents, 32 utility model patents, 117 software copyrights, and multiple jointly developed projects with top domestic universities. With
+over 23years
+of industry experience, GOKE possesses rich technological experience in the industry and accumulated biological data algorithms. Product exports to the
+United States, Mexico, Europe, Africa, Southeast Asia, Russia,and other countries
+.
+Company Profile
+Company headquarter
+标记
+Factory-Shandong
+标记
+大型抛丸机
+OEM Factory
+R&D Center-Beijing
+R&D Center-Qingzhou
+R&D Center-Hohhot
+R&D Center-Xian
+Farm planning and design
+Visual Recognition
+Digital animal husbandry
+Mechanical Automation
+PLC Automatic Control
+Robot Technology
+Big Data Technology
+AI Technology
+Digital animal husbandry
+Robot Technology
+AI Technology
+标记
+标记
+标记
+标记
+R&D Center- Malaysia
+标记
+Farm Robot
+AI Technology
+Factory and Office Real-Scene Operations
+We were an Italian-Chinese factory operation.
+Environment Control System
+AI Sprinkler System combines real-time temperature and humidity monitoring inside the barn, with video analysis technology to identify and locate the positions of cows accurately. The system precisely controls the activation and duration of individual electromagnetic valves, achieving pinpoint sprinkler effectiveness, ensuring that water is sprayed accurately onto the cows, and effectively serving as a cooling and heatstroke prevention measure.
+By expanding the AI visual analysis module to detect the real-time grass situation in the barn feedlot, intelligently determine when to spread, when to push, when to collect, notify the management personnel of the recognition results in a timely manner, and at the same time, realize the intelligent scheduling of the pushing robot.
+Feeding situation:
+need to Distribution
+AI
+S
+cheduling System
+Behavior Analysis
+Drinking:0
+AI Monitoring
+5d38ace1510971c63bb805c0d61d7b83.jpg
+01
+Mobile Feed Weight Estimation
+Experiment Results
+Windows / Jetson V6 Algorithm Validation · 1m, 1.5m, 2m Multi-Scenario Comparison
+Actual weight: 1.5/2m = 32.45 kg; 1m = 11.1 kg
+Mobile Feed Weight Estimation
+Experiment Results
+Windows / Jetson V6 Algorithm Validation · 1m, 1.5m, 2m Multi-Scenario Comparison
+Actual weight: 1.5/2m = 32.45 kg; 1m = 11.1 kg
+cover_right_visual.png
+Mobile Feed Weight
+Estimation Experiment
+Results
+Windows / Jetson V6 Algorithm Validation · 1m, 1.5m, 2m Multi-Scenario Comparison
+Actual weight: 1.5/2m = 32.45 kg; 1m = 11.1 kg
+01
+cover_right_visual_clean.png
+Mobile Feed Weight
+Estimation Experiment
+Results
+Windows / Jetson V6 Algorithm Validation · 1m, 1.5m, 2m Multi-Scenario Comparison
+Actual weight: 1.5/2m = 32.45 kg; 1m = 11.1 kg
+Recording Equipment and Field Operation
+Top-down RGB-D capture setup for mobile trough recording.
+5d38ace1510971c63bb805c0d61d7b83.jpg
+Equipment Setup
+• Mobile platform: moves at a constant speed along the trough
+• Control box: contains the development board, router,
+• Depth camera: raised by a bracket to capture RGB
+• Embedded screen: directly controls capture,
+Operation Workflow
+• Capture the empty-trough reference plane first
+• Move along the trough to record the depth sequence
+• Select the corresponding height profile and density
+• Run the algorithm to output volume and weight
+02
+2
+Computation Logic
+Only newly updated local cross-sections are compared with the empty-trough baseline.
+1
+AI Segment
+Detect trough
+with YOLO
+2
+Edge Direction
+Fit central
+trough edge
+3
+Cross-Section
+Sampling
+Sample centerline
+perpendicular to edge
+4
+Height Integral
+Subtract baseline
+and accumulate area
+5
+Weight Estimate
+Volume × density
+gives weight
+1.5m / 2m Density
+85.44 kg/m3
+Actual
+weight
+: 32.45 kg
+1m Density
+31.32 kg/m3
+Actual
+weight
+: 11.1 kg
+Height Profile
+Manual profile
+Avoid filename-only auto judgment
+03
+Five Recording Scenario Examples
+Left: RGB image; right: depth pseudo-color image. Covers 1.5m, 2m, 1m, and indoor/outdoor conditions.
+1.5m Indoor
+2m Indoor
+1.5m Outdoor
+2m Outdoor
+1m
+04
+用户附件
+用户附件
+用户附件
+用户附件
+用户附件
+Scenario Summary Results
+Scenario
+Trials
+Actual Weight
+Mean Estimate
+Mean Absolute Error
+Relative Error
+Range
+1.5m Indoor
+6
+32.45 kg
+28.53 kg
+3.92 kg
+12.1%
+26.61–30.48 kg
+1.5m Outdoor
+2
+32.45 kg
+36.28 kg
+3.83 kg
+11.8%
+34.10–38.45 kg
+2m Indoor
+3
+32.45 kg
+35.87 kg
+3.42 kg
+10.5%
+33.52–37.42 kg
+2m Outdoor
+2
+32.45 kg
+32.83 kg
+0.58 kg
+1.8%
+32.25–33.40 kg
+1m
+7
+11.10 kg
+11.04 kg
+0.89 kg
+8.0%
+9.81–12.76 kg
+0
+5
+5
+Single Recording Result Details
+Record
+Scenario
+Volume (m³)
+Est. Weight (kg)
+Error (kg)
+test1
+1.5m Indoor
+0.
+3191
+2
+7.27
+-
+5.18
+test2
+1.5m Indoor
+0.3
+115
+26.
+61
+-
+5.84
+test3
+1.5m Indoor
+0.
+3507
+2
+9.96
+-
+2.49
+test4
+1.5m Indoor
+0.3
+570
+30.48
+-
+1.97
+test5
+1.5m Indoor
+0.
+3258
+2
+7.83
+-
+4.62
+test6
+1.5m Indoor
+0.3
+398
+2
+9.03
+-
+3.42
+out-test1
+1.5m Outdoor
+0.45
+00
+38.
+45
++6.
+00
+out-test2
+1.5m Outdoor
+0.39
+91
+3
+4.10
++1.
+65
+2-test1
+2m Indoor
+0.3
+923
+33.52
++1.07
+2-test2
+2m Indoor
+0.
+4379
+3
+7.42
++
+4.97
+2-test3
+2m Indoor
+0.
+4293
+3
+6.68
++4.23
+2-out-test1
+2m Outdoor
+0.3
+909
+33.40
++0.95
+2-out-test2
+2m Outdoor
+0.3117
+32.25
+-
+0.
+20
+Record
+Volume (m³)
+Est. Weight (kg)
+Error (kg)
+1-test1
+0.
+4074
+1
+2.76
++1.66
+1-test2
+0.
+3282
+10.28
+-0.82
+1-test3
+0.3
+434
+1
+0.76
+-0.34
+1-test4
+0.3
+950
+1
+2.37
++
+1.27
+1-test5
+0.3
+131
+9.81
+-1.29
+1-test6
+0.3
+385
+1
+0.60
+-0.50
+1-test7
+0.
+3426
+10.
+73
+-0.37
+0
+6
+1.5m / 2m Density
+85.44 kg/m3
+1.5m / 2m Actual Weight
+32.45
+1m Density
+31.32
+1m Actual Weight
+11.10
+Thanks

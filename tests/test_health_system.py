@@ -26,17 +26,17 @@ class HealthSystemTests(unittest.TestCase):
         self.assertEqual(p1.label, "normal")
 
         # Mild arch walking (Score 1)
-        p2 = clf.evaluate_biomechanics(138.0, 0.20, posture="walking")
+        p2 = clf.evaluate_biomechanics(156.0, 0.14, posture="walking")
         self.assertEqual(p2.locomotion_score, 1)
         self.assertEqual(p2.label, "mild")
 
         # Moderate arch / lame walking (Score 2)
-        p3 = clf.evaluate_biomechanics(134.0, 0.28, posture="walking")
+        p3 = clf.evaluate_biomechanics(148.0, 0.20, posture="walking")
         self.assertEqual(p3.locomotion_score, 2)
         self.assertEqual(p3.label, "lame")
 
         # Severe limp & arch (Score 3)
-        p4 = clf.evaluate_biomechanics(125.0, 0.40, posture="walking", arch_height=16.0)
+        p4 = clf.evaluate_biomechanics(138.0, 0.32, posture="walking", arch_height=12.0)
         self.assertEqual(p4.locomotion_score, 3)
         self.assertEqual(p4.label, "very_lame")
 
@@ -233,7 +233,7 @@ class HealthSystemTests(unittest.TestCase):
         track.behavior_code = "standing"
         track.velocity = 0.1
         track.net_velocity = 0.1
-        track.back_arch_angle = 150.0
+        track.back_arch_angle = 165.0
         track.head_dev_angle = 45.0
         track.head_angle_012 = 135.0
         track.arch_height = 3.5
@@ -249,6 +249,264 @@ class HealthSystemTests(unittest.TestCase):
         self.assertEqual(track.locomotion_score, 0)
         self.assertIn("Điểm 0", track.locomotion_label)
         self.assertEqual(track.health_status, "HEALTHY")
+
+    def test_lame_walking_cow_detected_as_score_2(self):
+        """A cow with hunched back (< 152 deg) and stride asymmetry walking must be detected as Score 2 (Lame)."""
+        track = CowTrack(6, [100.0, 100.0, 400.0, 300.0], 0.95)
+        track.behavior_code = "walking"
+        track.walking_counter = 8
+        track.net_velocity = 1.0
+        track.age = 15
+        track.step_asymmetry = 0.16
+        track.stance_asymmetry = 0.20
+        track.back_arch_angle = 149.0
+        track.arch_height = 8.0
+        track.head_dev_angle = 50.0
+        track.head_angle_012 = 125.0
+
+        k = np.zeros((16, 3), dtype=np.float32)
+        k[:, 2] = 0.90
+        k[0] = [120.0, 150.0, 0.90] # head top
+        k[1] = [160.0, 160.0, 0.90] # neck
+        k[2] = [200.0, 130.0, 0.90] # arched spine
+        k[4] = [210.0, 240.0, 0.90] # rf knee
+        k[7] = [230.0, 240.0, 0.90] # lf knee
+        k[5] = [210.0, 290.0, 0.90] # rf hoof
+        k[8] = [230.0, 290.0, 0.90] # lf hoof
+        k[9] = [370.0, 165.0, 0.90] # coccyx
+        k[12] = [360.0, 290.0, 0.90] # rh hoof
+        k[15] = [380.0, 290.0, 0.90] # lh hoof
+
+        for _ in range(5):
+            track.behavior_code = "walking"
+            track.walking_counter += 1
+            track.net_velocity = 1.0
+            track.update_pose(k)
+
+        self.assertEqual(track.locomotion_score, 2)
+        self.assertEqual(track.confirmed_locomotion_score, 2)
+        self.assertIn("Điểm 2", track.locomotion_label)
+        self.assertEqual(track.health_status, "WARN_LAMENESS_MODERATE")
+
+    def test_mildly_lame_walking_cow_detected_as_score_1(self):
+        """A cow with uneven strides (0.16 <= max_asym < 0.28) and mild back arch must be detected as Score 1 (Mild)."""
+        track = CowTrack(9, [100.0, 100.0, 400.0, 300.0], 0.95)
+        track.behavior_code = "walking"
+        track.walking_counter = 8
+        track.net_velocity = 1.0
+        track.age = 15
+        track.step_asymmetry = 0.20
+        track.stance_asymmetry = 0.20
+        track.back_arch_angle = 150.0
+        track.arch_height = 5.0
+        track.head_dev_angle = 45.0
+        track.head_angle_012 = 135.0
+
+        k = np.zeros((16, 3), dtype=np.float32)
+        k[:, 2] = 0.90
+        k[0] = [120.0, 150.0, 0.90] # head top
+        k[1] = [160.0, 155.0, 0.90] # neck
+        k[2] = [200.0, 145.0, 0.90] # mildly arched spine
+        k[9] = [370.0, 160.0, 0.90] # coccyx
+
+        for _ in range(5):
+            track.behavior_code = "walking"
+            track.walking_counter += 1
+            track.net_velocity = 1.0
+            track.update_pose(k)
+
+        self.assertEqual(track.locomotion_score, 1)
+        self.assertEqual(track.confirmed_locomotion_score, 1)
+        self.assertIn("Điểm 1", track.locomotion_label)
+        self.assertEqual(track.health_status, "WARN_LAMENESS_MILD")
+
+    def test_severely_lame_walking_cow_detected_as_score_3(self):
+        """A cow with severe kyphosis (< 138 deg) or severe limp must be detected as Score 3 (Very Lame)."""
+        track = CowTrack(7, [100.0, 100.0, 400.0, 300.0], 0.95)
+        track.behavior_code = "walking"
+        track.walking_counter = 8
+        track.net_velocity = 1.0
+        track.age = 15
+        track.step_asymmetry = 0.25
+        track.stance_asymmetry = 0.32
+        track.back_arch_angle = 135.0
+        track.arch_height = 12.0
+
+        k = np.zeros((16, 3), dtype=np.float32)
+        k[:, 2] = 0.90
+        k[0] = [120.0, 160.0, 0.90] # head top
+        k[1] = [160.0, 165.0, 0.90] # neck
+        k[2] = [200.0, 120.0, 0.90] # deep arched spine
+        k[4] = [210.0, 240.0, 0.90]
+        k[7] = [230.0, 240.0, 0.90]
+        k[5] = [210.0, 290.0, 0.90]
+        k[8] = [230.0, 290.0, 0.90]
+        k[9] = [370.0, 175.0, 0.90] # coccyx
+        k[12] = [360.0, 290.0, 0.90]
+        k[15] = [380.0, 290.0, 0.90]
+
+        for _ in range(5):
+            track.behavior_code = "walking"
+            track.walking_counter += 1
+            track.net_velocity = 1.0
+            track.update_pose(k)
+
+        self.assertEqual(track.locomotion_score, 3)
+        self.assertEqual(track.confirmed_locomotion_score, 3)
+        self.assertIn("Điểm 3", track.locomotion_label)
+        self.assertEqual(track.health_status, "ALERT_LAMENESS_SEVERE")
+
+    def test_lame_cow_maintains_score_when_standing(self):
+        """A cow confirmed as Score 2 or 3 must NOT be wiped to Score 0 when stopping to stand."""
+        track = CowTrack(8, [100.0, 100.0, 400.0, 300.0], 0.95)
+        track.confirmed_locomotion_score = 2
+        track.behavior_code = "standing"
+        track.back_arch_angle = 148.0
+        track.velocity = 0.05
+        track.net_velocity = 0.05
+
+        k = np.zeros((16, 3), dtype=np.float32)
+        k[:, 2] = 0.90
+        k[0] = [120.0, 150.0, 0.90]
+        k[1] = [160.0, 155.0, 0.90]
+        k[2] = [200.0, 135.0, 0.90]
+        k[9] = [370.0, 160.0, 0.90]
+
+        track.update_pose(k)
+        self.assertEqual(track.locomotion_score, 2)
+        self.assertEqual(track.confirmed_locomotion_score, 2)
+        self.assertIn("Điểm 2", track.locomotion_label)
+        self.assertEqual(track.health_status, "WARN_LAMENESS_MODERATE")
+
+    def test_sound_cow_immune_to_jitter_spikes(self):
+        """Case 1: A healthy cow (Score 0) walking must not jump to Score 1, 2, or 3 on transient 1-2 frame jitter."""
+        track = CowTrack(11, [100.0, 100.0, 400.0, 300.0], 0.95)
+        track.behavior_code = "walking"
+        track.net_velocity = 1.2
+        track.back_arch_angle = 158.0
+        track.step_asymmetry = 0.06
+        track.stance_asymmetry = 0.08
+        track.limping_leg = "none"
+
+        # Healthy keypoints
+        k_sound = np.zeros((16, 3), dtype=np.float32)
+        k_sound[:, 2] = 0.90
+        k_sound[0] = [120.0, 135.0, 0.90]
+        k_sound[1] = [160.0, 150.0, 0.90]
+        k_sound[2] = [200.0, 145.0, 0.90]
+        k_sound[9] = [370.0, 150.0, 0.90]
+
+        # 5 normal frames
+        for _ in range(5):
+            track.update_pose(k_sound)
+        self.assertEqual(track.locomotion_score, 0)
+
+        # 1-frame spike: noisy spine detection dip
+        k_noisy = k_sound.copy()
+        k_noisy[2] = [200.0, 120.0, 0.90] # artificial spike
+        track.update_pose(k_noisy)
+
+        # Score MUST stay 0 (immune to 1-frame noise spike)
+        self.assertEqual(track.locomotion_score, 0)
+        self.assertEqual(track.confirmed_locomotion_score, 0)
+
+    def test_mildly_lame_cow_stably_displays_score_1(self):
+        """Case 2: A cow with mild uneven strides (Score 1) stays at Score 1 and is NOT skipped to Score 2 or 3."""
+        track = CowTrack(12, [100.0, 100.0, 400.0, 300.0], 0.95)
+        track.behavior_code = "walking"
+        track.walking_counter = 8
+        track.net_velocity = 1.1
+        track.age = 15
+        track.step_asymmetry = 0.18
+        track.stance_asymmetry = 0.18
+        track.back_arch_angle = 150.0
+
+        k = np.zeros((16, 3), dtype=np.float32)
+        k[:, 2] = 0.90
+        k[0] = [120.0, 150.0, 0.90]
+        k[1] = [160.0, 155.0, 0.90]
+        k[2] = [200.0, 146.0, 0.90]
+        k[9] = [370.0, 160.0, 0.90]
+
+        for _ in range(8):
+            track.behavior_code = "walking"
+            track.walking_counter += 1
+            track.update_pose(k)
+
+        self.assertEqual(track.locomotion_score, 1)
+        self.assertEqual(track.confirmed_locomotion_score, 1)
+        self.assertIn("Điểm 1", track.locomotion_label)
+        self.assertEqual(track.health_status, "WARN_LAMENESS_MILD")
+
+    def test_score_2_does_not_flicker_to_score_3(self):
+        """Case 3: A Score 2 cow does NOT oscillate between 2 and 3 on slight angle oscillations around 138 deg."""
+        track = CowTrack(13, [100.0, 100.0, 400.0, 300.0], 0.95)
+        track.confirmed_locomotion_score = 2
+        track.behavior_code = "walking"
+        track.walking_counter = 10
+        track.net_velocity = 0.95
+        track.age = 20
+        track.step_asymmetry = 0.22
+        track.stance_asymmetry = 0.22
+        track.back_arch_angle = 142.0
+        track.limping_leg = "Sau Trái (LH)"
+        track._limp_leg_votes = ["Sau Trái (LH)"] * 5
+
+        # Base Score 2 keypoints (angle ~ 141.1°, moderate hunch)
+        k_score2 = np.zeros((16, 3), dtype=np.float32)
+        k_score2[:, 2] = 0.90
+        k_score2[0] = [120.0, 155.0, 0.90]
+        k_score2[1] = [160.0, 160.0, 0.90]
+        k_score2[2] = [200.0, 138.0, 0.90] # ~ 141.1°
+        k_score2[9] = [370.0, 168.0, 0.90]
+
+        # Transient noisy dip keypoint (~ 135.6°)
+        k_dip = k_score2.copy()
+        k_dip[2] = [200.0, 134.0, 0.90]
+
+        # Run sequence: Score 2 -> occasional 1-frame dip -> Score 2 -> 1-frame dip
+        for i in range(12):
+            track.behavior_code = "walking"
+            track.walking_counter += 1
+            # Frames 4 and 8 have transient 1-frame noise dip:
+            k_input = k_dip if (i == 4 or i == 8) else k_score2
+            track.update_pose(k_input)
+            # Must remain stably at Score 2 without flickering to Score 3!
+            self.assertEqual(track.locomotion_score, 2, f"Failed at frame {i}")
+
+    def test_score_3_does_not_reset_to_zero_when_slowing_down(self):
+        """Case 4: A severely lame cow (Score 3) slowing down or hesitating (velocity < 0.8) does NOT crash to Score 0!"""
+        track = CowTrack(14, [100.0, 100.0, 400.0, 300.0], 0.95)
+        track.confirmed_locomotion_score = 3
+        track.locomotion_score = 3
+        track.lameness_hold_frames = 60
+        track.behavior_code = "walking"
+        track.walking_counter = 12
+        track.age = 25
+        track.back_arch_angle = 132.0
+        track.step_asymmetry = 0.32
+        track.stance_asymmetry = 0.35
+
+        # Cow slows down to a crawl / pauses (net_velocity = 0.3 < 0.8)
+        track.net_velocity = 0.3
+
+        k = np.zeros((16, 3), dtype=np.float32)
+        k[:, 2] = 0.90
+        k[0] = [120.0, 160.0, 0.90]
+        k[1] = [160.0, 165.0, 0.90]
+        k[2] = [200.0, 122.0, 0.90]
+        k[9] = [370.0, 175.0, 0.90]
+
+        for _ in range(15):
+            track.behavior_code = "walking"
+            track.walking_counter += 1
+            track.net_velocity = 0.3 # Slow hesitant limp
+            track.update_pose(k)
+
+        # MUST retain Score 3, NOT drop to 0!
+        self.assertEqual(track.locomotion_score, 3)
+        self.assertEqual(track.confirmed_locomotion_score, 3)
+        self.assertEqual(track.health_status, "ALERT_LAMENESS_SEVERE")
 
 
 if __name__ == "__main__":

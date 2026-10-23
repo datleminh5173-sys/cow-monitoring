@@ -21,7 +21,7 @@ python scripts/train_stage.py --stage 3 --epochs 150 --batch 4 --device 0
 python scripts/train_stage.py --stage 4
 ```
 
-Hướng dẫn cài đặt và train bộ bò OBB riêng: `docs/train_cows_obb.md`.
+Hướng dẫn cài đặt và train bộ bò OBB riêng: `docs/training/train_cows_obb.md`.
 
 Bo ACTIVE hien tai:
 

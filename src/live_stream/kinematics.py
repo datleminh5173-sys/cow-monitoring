@@ -174,14 +174,19 @@ class KinematicsEngine:
             front_diff = abs(bio.rf_knee_angle - bio.lf_knee_angle)
             bio.gait_asymmetry_pct = max(0.0, min(100.0, (hind_diff / max(1.0, bio.rh_knee_angle)) * 100.0))
 
-            if bio.posture in ("standing", "walking"):
-                if bio.spine_arch_angle < 152.0 or bio.gait_asymmetry_pct > 26.0:
+            track_loco = getattr(track, "locomotion_score", None)
+            track_label = getattr(track, "locomotion_label", None)
+            if track_loco is not None:
+                bio.lameness_score = int(track_loco)
+                bio.lameness_label = str(track_label) if track_label else f"Score {track_loco}"
+            elif bio.posture in ("standing", "walking"):
+                if bio.spine_arch_angle < 136.0 or bio.gait_asymmetry_pct > 30.0:
                     bio.lameness_score = 3  # Score 3: Severely Impaired
                     bio.lameness_label = "Score 3: Què nặng (Severely Impaired)"
-                elif bio.spine_arch_angle < 161.0 or bio.gait_asymmetry_pct > 16.0:
+                elif bio.spine_arch_angle < 146.0 or bio.gait_asymmetry_pct > 20.0:
                     bio.lameness_score = 2  # Score 2: Impaired / Lame
                     bio.lameness_label = "Score 2: Què rõ (Lame)"
-                elif (bio.posture == "walking" and bio.spine_arch_angle < 167.0) or bio.gait_asymmetry_pct > 10.0:
+                elif (bio.posture == "walking" and bio.spine_arch_angle < 152.0) or bio.gait_asymmetry_pct > 12.0:
                     bio.lameness_score = 1  # Score 1: Imperfect / Early risk
                     bio.lameness_label = "Score 1: Chớm đau / Nghi ngờ (Imperfect)"
                 else:

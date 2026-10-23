@@ -67,23 +67,48 @@ class LamenessClassifier:
         conf = 0.88
 
         if posture == "walking":
-            if back_arch_angle < 130.0 or step_asymmetry >= 0.38:
+            # SCORE 3: Què rất nặng (Very Lame - AHDB Score 3)
+            # Lưng gù rất nặng (<=138°) ĐỒNG THỜI bất đối xứng sải bước nặng (>=0.30)
+            # HOẶC bất đối xứng sải bước cực đoan (>=0.38)
+            # HOẶC lưng biến dạng cực đoan (<128°)
+            if (back_arch_angle <= 138.0 and step_asymmetry >= 0.30) or step_asymmetry >= 0.38 or back_arch_angle < 128.0:
                 score = 3
-                conf = 0.90
-            elif back_arch_angle < 136.0 or step_asymmetry >= 0.26:
+                conf = 0.92
+            # SCORE 2: Què rõ rệt (Lame / Clinical Lameness - AHDB Score 2)
+            # Lưng gù rõ (<=148°) ĐỒNG THỜI sải bước ngắn/lệch rõ rệt (>=0.20)
+            # HOẶC bất đối xứng sải bước rõ ràng (>=0.28)
+            # HOẶC lưng gù sâu kèm lệch bước (back_arch_angle < 142.0 and step_asymmetry >= 0.16)
+            elif (back_arch_angle <= 148.0 and step_asymmetry >= 0.20) or step_asymmetry >= 0.28 or (back_arch_angle < 142.0 and step_asymmetry >= 0.16):
                 score = 2
-                conf = 0.85
-            elif back_arch_angle < 140.0 or step_asymmetry >= 0.18:
+                conf = 0.88
+            # SCORE 1: Khuyết tật nhẹ / Khập khiễng nhẹ (Mildly Lame - AHDB Score 1)
+            # Lưng hơi cong nhẹ khi đi (144° <= back_arch_angle <= 156° kèm lệch bước >=0.12)
+            # HOẶC sải bước hơi không đều (0.16 <= step_asymmetry < 0.28)
+            # HOẶC lưng hơi gù nhẹ (< 148.0) nhưng không có lệch bước nặng
+            elif (back_arch_angle <= 156.0 and step_asymmetry >= 0.12) or (0.16 <= step_asymmetry < 0.28) or (back_arch_angle < 148.0):
                 score = 1
-                conf = 0.82
+                conf = 0.85
+            # SCORE 0: Bình thường / Khỏe mạnh (Sound / Normal Mobility - AHDB Score 0)
+            # Lưng phẳng (back_arch_angle > 150°), sải bước cân đối (step_asymmetry < 0.16)
             else:
                 score = 0
-                conf = 0.94
+                conf = 0.95
 
         elif posture == "standing":
-            # Bò đứng im: Tiêu chuẩn thú y chỉ chấm điểm di chuyển khi bò đang bước đi. Khi đứng yên luôn là Score 0 (Bình thường).
-            score = 0
-            conf = 0.95
+            # Bò đứng yên: Bò bình thường khi đứng có thể hơi thả lỏng cổ (146°-165°)
+            # Chỉ coi là què khi đứng nếu lưng gù cực kỳ biến dạng
+            if back_arch_angle < 132.0:
+                score = 3
+                conf = 0.88
+            elif back_arch_angle < 140.0:
+                score = 2
+                conf = 0.82
+            elif back_arch_angle < 148.0:
+                score = 1
+                conf = 0.80
+            else:
+                score = 0
+                conf = 0.95
 
         elif posture == "lying":
             score = 0

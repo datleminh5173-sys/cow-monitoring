@@ -16,6 +16,7 @@ from src.live_stream.config import LiveConfig
 from src.live_stream.model_manager import ModelManager
 from src.live_stream.tracker import (
     filter_duplicate_detections,
+    compute_box_metrics,
     letterbox_crop,
     unproject_keypoints,
     KeypointSmoother,
@@ -141,163 +142,158 @@ class InferencePipeline:
                     # Only fallback to single-pass if detect model is completely missing
                     single_pass_turbo = (det_m is None) and (pose_m is not None)
 
-                    # Adaptive Turbo Stride:
-                    # target_fps >= 100 or >= 500: stride = 3 (1 GPU pass every 3 frames -> 140-175+ FPS)
-                    # target_fps >= 50: stride = 2 (1 GPU pass every 2 frames -> 100-115 FPS)
-                    # target_fps < 50: stride = 1 (Full GPU pass every frame)
-                    eff_target_fps = getattr(config, "target_fps", 120)
-                    if eff_target_fps >= 100:
-                        stride = 3
-                    elif eff_target_fps >= 50:
-                        stride = 2
-                    else:
-                        stride = 1
+                    # Dual Engine Stride & Detection Configuration
+                    eff_target_fps = getattr(config, "target_fps", 30)
+                    if eff_target_fps <= 30:
+                        det_stride = 1
+                        pose_stride = 1
+                    else:  # >= 60 FPS Turbo Mode: Interleave Detect and Pose
+                        det_stride = 2
+                        pose_stride = 2
 
-                    skip_pose = is_turbo and (stride > 1) and (self._frame_count % stride != 0) and len(self.persistent_tracker.tracks) > 0
+                    if eff_target_fps >= 60:
+                        should_detect = (self._frame_count % 2 == 0) or len(self.persistent_tracker.tracks) == 0
+                    else:
+                        should_detect = (self._frame_count % det_stride == 0) or len(self.persistent_tracker.tracks) == 0
 
                     p_kpts_single = None
                     if single_pass_turbo:
-                        if not skip_pose:
-                            # ⚡ 100+ FPS TURBO ENGINE: Pose Model produces Detect + Pose in 1 forward pass
-                            pose_full_res = pose_m(frame, imgsz=config.imgsz, conf=config.conf, device=config.device, verbose=False)[0]
-                            raw_boxes = pose_full_res.boxes.xyxy.cpu().numpy() if pose_full_res.boxes is not None and len(pose_full_res.boxes) > 0 else np.empty((0, 4))
-                            raw_confs = pose_full_res.boxes.conf.cpu().numpy() if pose_full_res.boxes is not None and len(pose_full_res.boxes) > 0 else np.empty((0,))
-                            raw_clses = np.zeros(len(raw_boxes), dtype=np.float32)
-                            p_kpts_single = pose_full_res.keypoints.data.cpu().numpy() if (pose_full_res.keypoints is not None and len(pose_full_res.keypoints) > 0) else np.empty((0, 16, 3))
-                            cand_boxes = list(raw_boxes)
-                            cand_confs = list(raw_confs)
-                            cand_clses = list(raw_clses)
-                            cand_tids = [None] * len(raw_boxes)
-                            seg_polys_dict = {}
-
-                            if config.enable_tracking:
-                                active_tracks = self.persistent_tracker.step(raw_boxes, raw_confs, raw_clses)
-                            else:
-                                active_tracks = [CowTrack(i + 1, b, c, int(cl)) for i, (b, c, cl) in enumerate(zip(raw_boxes, raw_confs, raw_clses))]
-                                for track in active_tracks:
-                                    track.set_environment(
-                                        config.ambient_temperature_c if config.heat_stress_enabled else None,
-                                        config.ambient_humidity_pct if config.heat_stress_enabled else None,
-                                    )
+                        # ⚡ 100+ FPS TURBO ENGINE: Pose Model produces Detect + Pose in 1 forward pass
+                        if config.enable_tracking:
+                            pose_full_res = pose_m.track(
+                                frame, imgsz=config.imgsz, conf=config.conf, iou=config.iou,
+                                device=config.device, persist=True, tracker="bytetrack.yaml", verbose=False
+                            )[0]
                         else:
-                            # Fast Path Turbo: Seamless physical motion extrapolation (0.1ms, 140-175+ FPS)
-                            active_tracks = [t for t in self.persistent_tracker.tracks.values() if t.missed_frames == 0]
-                            seg_polys_dict = {}
-                            for trk in active_tracks:
-                                if len(trk.center_history) >= 2:
-                                    vx = (trk.center_history[-1][0] - trk.center_history[-2][0]) * 0.40
-                                    vy = (trk.center_history[-1][1] - trk.center_history[-2][1]) * 0.40
-                                    if abs(vx) > 0.15 or abs(vy) > 0.15:
-                                        trk.box[0] += vx; trk.box[2] += vx
-                                        trk.box[1] += vy; trk.box[3] += vy
-                                        if trk.kpts is not None:
-                                            trk.kpts[:, 0] += vx
-                                            trk.kpts[:, 1] += vy
-                            cand_boxes = [t.box for t in active_tracks]
-                    else:
-                        skip_detect = is_turbo and (stride > 1) and (self._frame_count % stride != 0) and len(self.persistent_tracker.tracks) > 0
+                            pose_full_res = pose_m.predict(
+                                frame, imgsz=config.imgsz, conf=config.conf, iou=config.iou,
+                                device=config.device, verbose=False
+                            )[0]
+                        raw_boxes = pose_full_res.boxes.xyxy.cpu().numpy() if pose_full_res.boxes is not None and len(pose_full_res.boxes) > 0 else np.empty((0, 4))
+                        raw_confs = pose_full_res.boxes.conf.cpu().numpy() if pose_full_res.boxes is not None and len(pose_full_res.boxes) > 0 else np.empty((0,))
+                        raw_clses = np.zeros(len(raw_boxes), dtype=np.float32)
+                        raw_track_ids = pose_full_res.boxes.id.int().cpu().numpy() if (pose_full_res.boxes is not None and hasattr(pose_full_res.boxes, "id") and pose_full_res.boxes.id is not None) else None
+                        p_kpts_single = pose_full_res.keypoints.data.cpu().numpy() if (pose_full_res.keypoints is not None and len(pose_full_res.keypoints) > 0) else np.empty((0, 16, 3))
+                        cand_boxes = list(raw_boxes)
+                        cand_confs = list(raw_confs)
+                        cand_clses = list(raw_clses)
+                        cand_tids = [int(raw_track_ids[i]) if (raw_track_ids is not None and i < len(raw_track_ids)) else None for i in range(len(raw_boxes))]
+                        seg_polys_dict = {}
 
-                        if not skip_detect:
-                            # --- Branch A: High-Recall Master Detection (FP16 Accelerated) ---
-                            if det_m is not None:
-                                det_res = det_m.predict(
+                        if config.enable_tracking:
+                            active_tracks = self.persistent_tracker.step(raw_boxes, raw_confs, raw_clses, cand_tids)
+                        else:
+                            active_tracks = [CowTrack(i + 1, b, c, int(cl)) for i, (b, c, cl) in enumerate(zip(raw_boxes, raw_confs, raw_clses))]
+                            for track in active_tracks:
+                                track.set_environment(
+                                    config.ambient_temperature_c if config.heat_stress_enabled else None,
+                                    config.ambient_humidity_pct if config.heat_stress_enabled else None,
+                                )
+                    else:
+                        # --- Branch A: High-Recall Master Detection with ByteTrack Tracking ---
+                        cand_boxes = []
+                        cand_confs = []
+                        cand_clses = []
+                        cand_tids = []
+
+                        if should_detect and det_m is not None:
+                            if config.enable_tracking:
+                                det_res = det_m.track(
                                     frame, imgsz=config.imgsz, conf=config.conf, iou=config.iou,
-                                    device=config.device, half=use_half, verbose=False
+                                    device=config.device, persist=True, tracker="bytetrack.yaml", verbose=False
                                 )[0]
                             else:
-                                det_res = None
-
-                            cand_boxes = []
-                            cand_confs = []
-                            cand_clses = []
-                            cand_tids = []
+                                det_res = det_m.predict(
+                                    frame, imgsz=config.imgsz, conf=config.conf, iou=config.iou,
+                                    device=config.device, verbose=False
+                                )[0]
 
                             if det_res is not None and det_res.boxes is not None and len(det_res.boxes) > 0:
                                 raw_boxes = det_res.boxes.xyxy.cpu().numpy()
                                 raw_confs = det_res.boxes.conf.cpu().numpy()
                                 raw_clses = det_res.boxes.cls.cpu().numpy() if det_res.boxes.cls is not None else np.zeros(len(raw_boxes))
-                                raw_track_ids = det_res.boxes.id.int().cpu().numpy() if hasattr(det_res.boxes, "id") and det_res.boxes.id is not None else np.arange(1, len(raw_boxes) + 1)
-                                for b, c, cl, tid in zip(raw_boxes, raw_confs, raw_clses, raw_track_ids):
+                                raw_track_ids = det_res.boxes.id.int().cpu().numpy() if (hasattr(det_res.boxes, "id") and det_res.boxes.id is not None) else None
+                                for i, (b, c, cl) in enumerate(zip(raw_boxes, raw_confs, raw_clses)):
                                     cand_boxes.append(b)
                                     cand_confs.append(float(c))
                                     cand_clses.append(float(cl))
-                                    cand_tids.append(int(tid))
+                                    cand_tids.append(int(raw_track_ids[i]) if (raw_track_ids is not None and i < len(raw_track_ids)) else None)
 
-                            # --- Branch B: Instance Segmentation (Only when layer_mask is ON) ---
-                            seg_polys_dict = {}
-                            if seg_m is not None and config.layer_mask:
-                                try:
-                                    seg_conf = max(0.18, config.conf - 0.04)
-                                    seg_res = seg_m(frame, imgsz=config.imgsz, conf=seg_conf, classes=[19], device=config.device, verbose=False)[0]
-                                    if seg_res.masks is not None and len(seg_res.masks) > 0:
-                                        s_boxes = seg_res.boxes.xyxy.cpu().numpy()
-                                        s_confs = seg_res.boxes.conf.cpu().numpy()
-                                        s_polys = seg_res.masks.xy
+                        # --- Branch B: Instance Segmentation (Only when layer_mask is ON) ---
+                        seg_polys_dict = {}
+                        if seg_m is not None and config.layer_mask and should_detect:
+                            try:
+                                seg_conf = max(0.18, config.conf - 0.04)
+                                seg_res = seg_m(frame, imgsz=config.imgsz, conf=seg_conf, classes=[19], device=config.device, verbose=False)[0]
+                                if seg_res.masks is not None and len(seg_res.masks) > 0:
+                                    s_boxes = seg_res.boxes.xyxy.cpu().numpy()
+                                    s_confs = seg_res.boxes.conf.cpu().numpy()
+                                    s_polys = seg_res.masks.xy
 
-                                        for s_i, s_box in enumerate(s_boxes):
-                                            s_conf = float(s_confs[s_i])
-                                            s_poly = s_polys[s_i]
+                                    for s_i, s_box in enumerate(s_boxes):
+                                        s_conf = float(s_confs[s_i])
+                                        s_poly = s_polys[s_i]
 
-                                            max_iou = 0.0
-                                            best_cand_idx = -1
-                                            for c_i, c_box in enumerate(cand_boxes):
-                                                x1 = max(c_box[0], s_box[0]); y1 = max(c_box[1], s_box[1])
-                                                x2 = min(c_box[2], s_box[2]); y2 = min(c_box[3], s_box[3])
-                                                inter = max(0.0, x2 - x1) * max(0.0, y2 - y1)
-                                                u = (c_box[2]-c_box[0])*(c_box[3]-c_box[1]) + (s_box[2]-s_box[0])*(s_box[3]-s_box[1]) - inter
-                                                iou_val = inter / u if u > 0 else 0
-                                                if iou_val > max_iou:
-                                                    max_iou = iou_val
-                                                    best_cand_idx = c_i
+                                        max_iou = 0.0
+                                        best_cand_idx = -1
+                                        for c_i, c_box in enumerate(cand_boxes):
+                                            iou_val, _, _ = compute_box_metrics(c_box, s_box)
+                                            if iou_val > max_iou:
+                                                max_iou = iou_val
+                                                best_cand_idx = c_i
 
-                                            if max_iou >= 0.25 and best_cand_idx >= 0:
-                                                seg_polys_dict[best_cand_idx] = s_poly
-                                            elif max_iou < 0.20 and s_conf >= 0.22:
-                                                new_idx = len(cand_boxes)
-                                                cand_boxes.append(s_box)
-                                                cand_confs.append(s_conf)
-                                                cand_clses.append(0.0)
-                                                cand_tids.append(None)
-                                                seg_polys_dict[new_idx] = s_poly
-                                except Exception as e:
-                                    pass
+                                        if max_iou >= 0.25 and best_cand_idx >= 0:
+                                            seg_polys_dict[best_cand_idx] = s_poly
+                                        elif max_iou < 0.20 and s_conf >= 0.25:
+                                            new_idx = len(cand_boxes)
+                                            cand_boxes.append(s_box)
+                                            cand_confs.append(s_conf)
+                                            cand_clses.append(0.0)
+                                            cand_tids.append(None)
+                                            seg_polys_dict[new_idx] = s_poly
+                            except Exception:
+                                pass
 
-                            # --- Branch C: Convert to numpy arrays for Smart Duplicate Suppression ---
-                            if cand_boxes:
-                                all_b = np.array(cand_boxes, dtype=np.float32)
-                                all_c = np.array(cand_confs, dtype=np.float32)
-                                all_cl = np.array(cand_clses, dtype=np.float32)
-                                all_tid = np.array([t if t is not None else 0 for t in cand_tids], dtype=int)
+                        # --- Branch C: Convert to numpy arrays for Smart Duplicate Suppression ---
+                        if cand_boxes:
+                            all_b = np.array(cand_boxes, dtype=np.float32)
+                            all_c = np.array(cand_confs, dtype=np.float32)
+                            all_cl = np.array(cand_clses, dtype=np.float32)
+                            all_tid = np.array([t if t is not None else -1 for t in cand_tids], dtype=int)
 
-                                if config.enable_anti_duplicate:
-                                    f_boxes, f_confs, f_clses, _, f_track_ids, _ = filter_duplicate_detections(
-                                        all_b, all_c, all_cl, None, all_tid, None,
-                                        iou_thresh=config.iou_filter_thresh,
-                                        ios_thresh=config.ios_filter_thresh,
-                                        center_thresh=config.center_ratio_thresh
-                                    )
-                                else:
-                                    f_boxes, f_confs, f_clses, f_track_ids = all_b, all_c, all_cl, all_tid
+                            if config.enable_anti_duplicate:
+                                f_boxes, f_confs, f_clses, _, f_track_ids, _ = filter_duplicate_detections(
+                                    all_b, all_c, all_cl, None, all_tid, None,
+                                    iou_thresh=config.iou_filter_thresh,
+                                    ios_thresh=config.ios_filter_thresh,
+                                    center_thresh=config.center_ratio_thresh
+                                )
                             else:
-                                f_boxes = np.empty((0, 4))
-                                f_confs = np.empty((0,))
-                                f_clses = np.empty((0,))
-                                f_track_ids = np.empty((0,))
+                                f_boxes, f_confs, f_clses, f_track_ids = all_b, all_c, all_cl, all_tid
 
-                            # --- Step 3: Multi-Frame Persistent Tracker Step ---
-                            if config.enable_tracking:
-                                active_tracks = self.persistent_tracker.step(f_boxes, f_confs, f_clses, f_track_ids)
+                            pass_track_ids = [int(t) if t > 0 else None for t in f_track_ids] if f_track_ids is not None else None
+                        else:
+                            f_boxes = np.empty((0, 4))
+                            f_confs = np.empty((0,))
+                            f_clses = np.empty((0,))
+                            pass_track_ids = None
+
+                        # --- Step 3: Multi-Frame Persistent Tracker Step ---
+                        if config.enable_tracking:
+                            if should_detect or len(cand_boxes) > 0:
+                                active_tracks = self.persistent_tracker.step(f_boxes, f_confs, f_clses, pass_track_ids)
                             else:
+                                active_tracks = self.persistent_tracker.get_active_tracks()
+                        else:
+                            if should_detect or len(cand_boxes) > 0:
                                 active_tracks = [CowTrack(i + 1, b, c, int(cl)) for i, (b, c, cl) in enumerate(zip(f_boxes, f_confs, f_clses))]
                                 for track in active_tracks:
                                     track.set_environment(
                                         config.ambient_temperature_c if config.heat_stress_enabled else None,
                                         config.ambient_humidity_pct if config.heat_stress_enabled else None,
                                     )
-                        else:
-                            # Fast Path Turbo: Reuse active tracks seamlessly
-                            active_tracks = [t for t in self.persistent_tracker.tracks.values() if t.missed_frames == 0]
-                            seg_polys_dict = {}
+                            else:
+                                active_tracks = self.persistent_tracker.get_active_tracks()
 
                     if active_tracks:
                         boxes = np.array([t.box for t in active_tracks], dtype=np.float32)
@@ -317,135 +313,93 @@ class InferencePipeline:
                             trk.update_mask(seg_polys_dict[d_i])
                         matched_masks[d_i] = trk.mask
 
-                    # --- Step 5: 🚀 Multi-Cow Pose (Single-Pass OR 2-Stage High-Res Crop Zoom) ---
+                    # --- Step 5: 🚀 Top-Down Dual Pose Engine (Fast Full-Frame or Crop-Zoom) ---
                     kpts_mapped = []
                     need_pose = config.layer_skeleton or getattr(config, "layer_obb", True) or config.layer_health
                     if len(active_tracks) > 0 and pose_m is not None and need_pose:
-                        use_crop_zoom = getattr(config, "crop_zoom_pose", False)
-                        
-                        if use_crop_zoom:
-                            # SMART MOTION CROP POSE: Cắt phóng to siêu nét cho toàn bộ bò chuyển động & làm mới định kỳ
-                            crop_size = getattr(config, "crop_imgsz", 640)
+                        if single_pass_turbo and p_kpts_single is not None:
+                            # If only Pose model is loaded (no detect model), reuse single-pass keypoints directly
+                            for trk in active_tracks:
+                                kpts_mapped.append(trk.kpts if trk.kpts is not None else np.zeros((16, 3), dtype=np.float32))
+                        elif (not use_crop_zoom) or eff_target_fps >= 60:
+                            # ⚡ High-Speed 1-Pass Full-Frame Pose (11ms for all cows simultaneously)
+                            if eff_target_fps >= 60:
+                                should_pose = (self._frame_count % 2 == 1) or any(trk.kpts is None for trk in active_tracks)
+                            else:
+                                should_pose = (self._frame_count % pose_stride == 0) or any(trk.kpts is None for trk in active_tracks)
+
+                            if should_pose:
+                                pose_full = pose_m(frame, imgsz=min(640, config.imgsz), conf=max(0.10, config.conf_kpt - 0.08), device=config.device, verbose=False)[0]
+                                p_boxes = pose_full.boxes.xyxy.cpu().numpy() if (pose_full.boxes is not None and len(pose_full.boxes) > 0) else np.empty((0, 4))
+                                p_kpts = pose_full.keypoints.data.cpu().numpy() if (pose_full.keypoints is not None and len(pose_full.keypoints) > 0) else np.empty((0, 16, 3))
+
+                                for trk in active_tracks:
+                                    best_iou = 0.0
+                                    best_idx = -1
+                                    for p_i, pb in enumerate(p_boxes):
+                                        iou, _, _ = compute_box_metrics(trk.box, pb)
+                                        if iou > best_iou:
+                                            best_iou = iou
+                                            best_idx = p_i
+                                    if best_iou >= 0.18 and best_idx >= 0:
+                                        raw_kpt = p_kpts[best_idx]
+                                        real_kpts = self.kpt_smoother.update(trk.track_id, raw_kpt) if config.enable_tracking else raw_kpt
+                                        trk.update_pose(real_kpts)
+
+                            for trk in active_tracks:
+                                kpts_mapped.append(trk.kpts if trk.kpts is not None else np.zeros((16, 3), dtype=np.float32))
+                        else:
+                            # 🎯 2-Stage High-Res Crop Zoom (for detailed 30 FPS inspector)
+                            crop_size = min(480, getattr(config, "crop_imgsz", 480))
                             crops_batch = []
                             metas = []
                             target_trks = []
-                            
+
                             for trk in active_tracks:
-                                needs_pose = (
-                                    trk.kpts is None or
-                                    trk.velocity > 0.8 or
-                                    (trk.age % 8 == 0)
-                                )
-                                if needs_pose:
-                                    c_img, meta = letterbox_crop(frame, trk.box, target_size=crop_size, pad_ratio=0.18)
+                                need_crop = (trk.kpts is None) or ((trk.track_id + self._frame_count) % pose_stride == 0)
+                                if need_crop:
+                                    c_img, meta = letterbox_crop(frame, trk.box, target_size=crop_size, pad_ratio=0.15)
                                     crops_batch.append(c_img)
                                     metas.append(meta)
                                     target_trks.append(trk)
-                                    
+
                             if len(crops_batch) > 0:
                                 pose_batch_res = []
-                                # Chunk into safe micro-batches (max 8 crops) to guarantee 100% TensorRT & OpenVINO profile compatibility
                                 chunk_size = 8
                                 for c_idx in range(0, len(crops_batch), chunk_size):
                                     chunk = crops_batch[c_idx:c_idx + chunk_size]
                                     try:
-                                        chunk_res = pose_m(chunk, imgsz=crop_size, conf=max(0.08, config.conf - 0.12), device=config.device, half=use_half, verbose=False)
+                                        chunk_res = pose_m(chunk, imgsz=crop_size, conf=max(0.08, config.conf_kpt - 0.12), device=config.device, verbose=False)
                                         pose_batch_res.extend(chunk_res)
                                     except Exception:
                                         for single_c in chunk:
                                             try:
-                                                s_res = pose_m(single_c, imgsz=crop_size, conf=max(0.08, config.conf - 0.12), device=config.device, half=use_half, verbose=False)[0]
+                                                s_res = pose_m(single_c, imgsz=crop_size, conf=max(0.08, config.conf_kpt - 0.12), device=config.device, verbose=False)[0]
                                                 pose_batch_res.append(s_res)
                                             except Exception:
                                                 pass
 
                                 for trk, p_res, meta in zip(target_trks, pose_batch_res, metas):
                                     if p_res.keypoints is not None and len(p_res.keypoints) > 0:
-                                        k_crop = p_res.keypoints.data[0].cpu().numpy()
+                                        best_det = 0
+                                        if len(p_res.boxes) > 1:
+                                            c_mid = (crop_size * 0.5, crop_size * 0.5)
+                                            min_d = float("inf")
+                                            for b_i, b in enumerate(p_res.boxes.xyxy.cpu().numpy()):
+                                                d = float(np.hypot((b[0] + b[2]) * 0.5 - c_mid[0], (b[1] + b[3]) * 0.5 - c_mid[1]))
+                                                if d < min_d:
+                                                    min_d = d
+                                                    best_det = b_i
+                                        k_crop = p_res.keypoints.data[best_det].cpu().numpy()
                                         raw_kpt = unproject_keypoints(k_crop, meta)
                                         if config.enable_tracking:
                                             real_kpts = self.kpt_smoother.update(trk.track_id, raw_kpt)
                                         else:
                                             real_kpts = raw_kpt
                                         trk.update_pose(real_kpts)
-                                    elif trk.kpts is not None:
-                                        pass
-                                    else:
-                                        trk.update_pose(np.zeros((16, 3), dtype=np.float32))
 
                             for trk in active_tracks:
                                 kpts_mapped.append(trk.kpts if trk.kpts is not None else np.zeros((16, 3), dtype=np.float32))
-                        else:
-                            if single_pass_turbo and skip_pose:
-                                # Fast-path odd frames: reuse track's smoothed skeleton directly (0ms)
-                                for trk in active_tracks:
-                                    kpts_mapped.append(trk.kpts if trk.kpts is not None else np.zeros((16, 3), dtype=np.float32))
-                            else:
-                                # Full frame pose (Single-Pass Turbo OR Dual-Model)
-                                if single_pass_turbo and p_kpts_single is not None:
-                                    # ⚡ Re-use p_kpts directly from single-pass forward pass (0ms additional GPU inference!)
-                                    p_boxes = raw_boxes
-                                    p_kpts = p_kpts_single
-                                else:
-                                    # Dual-model second pass on full frame with FP16 acceleration
-                                    pose_full_res = pose_m(frame, imgsz=config.imgsz, conf=max(0.10, config.conf - 0.10), device=config.device, half=use_half, verbose=False)[0]
-                                    p_boxes = pose_full_res.boxes.xyxy.cpu().numpy() if pose_full_res.boxes is not None else np.empty((0, 4))
-                                    p_kpts = pose_full_res.keypoints.data.cpu().numpy() if (pose_full_res.keypoints is not None and len(pose_full_res.keypoints) > 0) else np.empty((0, 16, 3))
-
-                                # Match each active tracked cow to the closest pose skeleton
-                                unmatched_trks = []
-                                for trk in active_tracks:
-                                    best_k_idx = -1
-                                    best_iou = 0.0
-                                    t_b = trk.box
-                                    for p_i, pb in enumerate(p_boxes):
-                                        ix1, iy1 = max(t_b[0], pb[0]), max(t_b[1], pb[1])
-                                        ix2, iy2 = min(t_b[2], pb[2]), min(t_b[3], pb[3])
-                                        inter = max(0.0, ix2 - ix1) * max(0.0, iy2 - iy1)
-                                        union = (t_b[2]-t_b[0])*(t_b[3]-t_b[1]) + (pb[2]-pb[0])*(pb[3]-pb[1]) - inter
-                                        iou = inter / union if union > 0 else 0
-                                        if iou > best_iou:
-                                            best_iou = iou
-                                            best_k_idx = p_i
-
-                                    if best_iou >= 0.18 and best_k_idx >= 0 and len(p_kpts) > best_k_idx:
-                                        raw_kpt = p_kpts[best_k_idx]
-                                        if config.enable_tracking:
-                                            real_kpts = self.kpt_smoother.update(trk.track_id, raw_kpt)
-                                        else:
-                                            real_kpts = raw_kpt
-                                        trk.update_pose(real_kpts)
-                                    elif trk.kpts is not None and np.any(trk.kpts[:, 2] > 0.15):
-                                        pass  # Keep previous smoothed skeleton for continuity
-                                    else:
-                                        unmatched_trks.append(trk)
-
-                                # Fast Rescue: Only crop-zoom for cows that had 0 keypoint match
-                                if unmatched_trks:
-                                    try:
-                                        rescue_crops = []
-                                        rescue_metas = []
-                                        for u_trk in unmatched_trks[:4]:
-                                            c_img, meta = letterbox_crop(frame, u_trk.box, target_size=512, pad_ratio=0.18)
-                                            rescue_crops.append(c_img)
-                                            rescue_metas.append(meta)
-                                        if rescue_crops:
-                                            r_res = pose_m(rescue_crops, imgsz=512, conf=0.08, device=config.device, half=use_half, verbose=False)
-                                            for u_trk, res, meta in zip(unmatched_trks, r_res, rescue_metas):
-                                                if res.keypoints is not None and len(res.keypoints) > 0:
-                                                    k_crop = res.keypoints.data[0].cpu().numpy()
-                                                    raw_kpt = unproject_keypoints(k_crop, meta)
-                                                    real_kpts = self.kpt_smoother.update(u_trk.track_id, raw_kpt) if config.enable_tracking else raw_kpt
-                                                    u_trk.update_pose(real_kpts)
-                                                elif u_trk.kpts is None:
-                                                    u_trk.update_pose(np.zeros((16, 3), dtype=np.float32))
-                                    except Exception:
-                                        for u_trk in unmatched_trks:
-                                            if u_trk.kpts is None:
-                                                u_trk.update_pose(np.zeros((16, 3), dtype=np.float32))
-
-                                for trk in active_tracks:
-                                    kpts_mapped.append(trk.kpts if trk.kpts is not None else np.zeros((16, 3), dtype=np.float32))
 
                         health_summaries = [trk.get_health_summary() for trk in active_tracks]
                         self.latest_health_summaries = health_summaries
@@ -506,7 +460,7 @@ class InferencePipeline:
                     # --- Step 6: Monocular Depth 3D Relief Overlay (If layer_depth is toggled) ---
                     if config.layer_depth and depth_m is not None:
                         try:
-                            d_res = depth_m.predict(frame, imgsz=384, device=config.device, half=use_half, verbose=False)[0]
+                            d_res = depth_m.predict(frame, imgsz=384, device=config.device, verbose=False)[0]
                             d_colored = d_res.plot()
                             frame = cv2.addWeighted(frame, 0.70, cv2.resize(d_colored, (w_f, h_f)), 0.30, 0)
                         except Exception as e:
@@ -515,9 +469,9 @@ class InferencePipeline:
                     # --- Step 7: 🏷️ Realtime Cow Ear Tag Detection & Batch OCR (If layer_eartag is toggled) ---
                     eartags_list = []
                     if getattr(config, "layer_eartag", True) and len(active_tracks) > 0:
-                        # Adaptive detection frequency: run every 6 frames or when new untagged cows enter
+                        # Adaptive detection frequency: run every 20 frames for new untagged cows, or 60 frames for refresh
                         has_untagged_cows = any(t.eartag is None for t in active_tracks)
-                        stride_tags = 4 if has_untagged_cows else 8
+                        stride_tags = 20 if has_untagged_cows else 60
                         should_detect_tags = (self._frame_count - self._last_tag_frame >= stride_tags)
 
                         if should_detect_tags:
@@ -527,7 +481,7 @@ class InferencePipeline:
                                 if eartag_m is not None:
                                     tag_conf = getattr(config, "eartag_conf", 0.25)
                                     tag_imgsz = min(640, config.imgsz)
-                                    tag_res = eartag_m.predict(frame, imgsz=tag_imgsz, conf=tag_conf, device=config.device, half=use_half, verbose=False)[0]
+                                    tag_res = eartag_m.predict(frame, imgsz=tag_imgsz, conf=tag_conf, device=config.device, verbose=False)[0]
                                     new_tags = []
 
                                     if tag_res.boxes is not None and len(tag_res.boxes) > 0:
@@ -615,7 +569,7 @@ class InferencePipeline:
                         eartags_list = self._cached_eartags
 
                     # --- Step 8: 🥛 Realtime Cow Udder Health & Mastitis Classification (Vectorized Batch) ---
-                    if getattr(config, "layer_mastitis", True) and len(active_tracks) > 0 and (self._frame_count % 16 == 0):
+                    if getattr(config, "layer_mastitis", True) and len(active_tracks) > 0 and (self._frame_count % 45 == 0):
                         try:
                             mastitis_m = self.model_manager.get_mastitis_model()
                             if mastitis_m is not None:
@@ -636,7 +590,7 @@ class InferencePipeline:
                                             udder_crops.append(udder_crop)
                                             udder_trks.append(trk)
                                 if udder_crops:
-                                    m_results = mastitis_m.predict(udder_crops, imgsz=224, device=config.device, half=use_half, verbose=False)
+                                    m_results = mastitis_m.predict(udder_crops, imgsz=224, device=config.device, verbose=False)
                                     for trk, m_res in zip(udder_trks, m_results):
                                         top_cls = m_res.names[m_res.probs.top1]
                                         top_conf = float(m_res.probs.top1conf.item())
@@ -713,8 +667,6 @@ class InferencePipeline:
                         raw_track_ids = None
                         if results.boxes is not None and hasattr(results.boxes, "id") and results.boxes.id is not None:
                             raw_track_ids = results.boxes.id.int().cpu().numpy()
-                        elif len(raw_boxes) > 0:
-                            raw_track_ids = np.arange(1, len(raw_boxes) + 1)
 
                         need_kpts = config.layer_skeleton or getattr(config, "layer_obb", True)
                         raw_kpts = results.keypoints.data.cpu().numpy() if (config.mode in ["pose", "all_in_one"] or need_kpts) and results.keypoints is not None and len(results.keypoints) > 0 else None

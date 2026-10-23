@@ -1,0 +1,248 @@
+TOTAL PAGES: 15
+
+=== PAGE 1 ===
+ỨNG DỤNG AI TRONG THEO DÕI SỨC KHỎE
+BÒ SỮA
+For Farm For Farmer For Food
+SUMO ROBOTICS VIETNAM CO.,LTD
+Automation+IoT+VI+AI Husbandry Technology Provider
+||
+Đồng hành cùng TH true MILK: Thật sự thiên nhiên – Vì tầm vóc Việt
+
+=== PAGE 2 ===
+MỤC LỤC D Ự ÁN
+ỨNG DỤNG AI TRONG THEO DÕI SỨC KHỎE BÒ SỮA — TH TRUE MILK × SUMO ROBOTICS
+01. Hệ thống giám sát bò bằng AIGiám sát thời gian thực
+02. Sơ đồ bố trí camera & cảm biếnMặt bằng & Vị trí camera
+03. Sơ đồ hệ thống & Luồng dữ liệuHạ tầng mạng & Kết nối
+04. Kiến trúc & Quy trình vận hànhMô hình phân tầng 5 lớp
+05. Vòng kín nghiệp vụ 6 bướcThu thập → Retrain
+06. Phân tích hành vi & Phát hiện bệnhChẩn đoán & Theo dõi
+07. Tập dữ liệu & Mô hình AIDữ liệu thực địa chuồng trại
+08. Video demo thực tế tại hiện trườngNhận diện cá thể thực tế
+09. Kết quả đánh giá mô hìnhMa trận & Chỉ số đánh giá
+10. Hướng phát triển tương laiTự động hóa & Giám sát
+TH TRUE MILK | KẾ HOẠCH DỰ ÁN TỔNG THỂ
+
+=== PAGE 3 ===
+01.HỆ THỐNG GIÁM SÁT BÒ BẰNG AI
+KẾT HỢP THỊ GIÁC CAMERA THEO THỜI GIAN THỰC
+Theo dõi & giám sát thời gian thực:
+Áp dụng công nghệ phân tích tư thế
+AI để theo dõi gia súc và giám sát sức
+khỏe đàn bò ngay trong chuồng.
+Nhận diện & phân tích cá thể: Nhận
+diện từng cá thể bò, phân tích tư thế
+cơ thể và phát hiện sớm các dấu hiệu
+què chân.
+Đảm bảo phúc lợi & phòng bệnh:
+Chủ động bảo vệ sức khỏe đàn bò,
+tối ưu hóa phúc lợi động vật và
+phòng ngừa dịch bệnh kịp thời, vì
+dòng sữa sạch “Thật sự thiên
+nhiên”.
+
+=== PAGE 4 ===
+ CAM 01 (Quang học) - Toàn cảnh
+(quét mật độ bò)
+CAM 02 (Quang học) - Lối vắt sữa
+(phân tích dáng đi)
+CAM 03 (Dual-Lens + Nhiệt) - Lối đi hẹp
+(đo thân nhiệt + đọc thể tai)
+CAM 04 (Quang học) - Đọc máng ăn
+(giám sát ăn uống)
+CAM 05 (Quang học) - Ô đệm nằm nghỉ
+(giám sát nằm nghỉ)
+CAM 06 (Camera Nhiệt) - Gián làm mát
+(đo nhiệt độ kích làm mát)
+• Cao: 3.5m - 4.2m | Nghiêng: 30° - 45°
+• Chuẩn kháng nước, bụi: IP67
+• 100% cấp nguồn PoE qua cấp mạng Cat6
+• Không dùng điện 220V ngoài chuồng
+QUY CHUẨN LẮP ĐẶT
+DANH MỤC 6 CAMERA
+KẾT NỐI & NGUỒN
+TH TRUE MILK |  HẠ TẦNG HIỆN TRƯỜNG
+02. SƠ ĐỒ BỐ TRÍ CAMERA & CẢM BIẾN
+MẶT BẰNG CHƯỞNG TRẠI (60M × 24M)
+
+=== PAGE 5 ===
+TẦNG 1: THU THẬP HIỆN TRƯỜNG
+Camera IP PoE Camera Depth RGB-D RFID / Thẻ tại
+Cat6
+FTP / PoE TẦNG 2: HẠ TẦNG MẠNG NỘI BỘ
+Switch PoE
+công nghiệp
+LAN Gigabit
+nội bộ
+Cách ly
+Internet
+LAN 1 Gbps
+Edge AI
+GPU Server
+AI Sức khỏe
+& Dáng đi
+AI Quản lý
+máng ăn
+SSD Sata
+lưu trữ
+TẦNG 3:
+TRẠM ĐIỆN TOÁN BIÊN
+TẦNG 4: ĐIỀU HÀNH
+& HỖ TRỢ QUYẾT ĐỊNH
+Web Dashboard
+giám sát
+Cảnh báo bỏ
+khắp khiếng
+Báo cáo phân bổ
+thức ăn
+Đồng bộ Cloud
+TH Milk
+03. SƠ ĐỒ HỆ THỐNG & LUỒNG DỮ LIỆU
+
+=== PAGE 6 ===
+04.KIẾN TRÚC & QUY TRÌNH VẬN HÀNH 5 LỚP
+TH TRUE MILK SMART DAIRY
+[5] LỚP 5: ĐIỀU KHIỂN & CLOUD ￭Trung tâm dữ liệu    |   Cloud & Big Data
+[4] LỚP 4: ỨNG DỤNG NỀN TẢNG
+￭Bản sao số 3D    |   Phân tích & Cảnh
+báo
+[3] LỚP 3: ĐIỆN TOÁN BIÊN (EDGE)
+￭Máy chủ Edge AI    |   Xử lý thời gian
+thực
+[2] LỚP 2: CẢM NHẬN & THỰC THI
+[1] LỚP 1: HIỆN TRƯỜNG
+        CHUỒNG TRẠI ￭Chuồng nuôi   |   Trạm tách đàn  |  Nhà vắt sữa  |  Bệnh xá
+HỖ TRỢ VÒNG
+ĐỜI DỰ ÁN
+QUY TRÌNH KHÉP KÍN
+Lưu trữ & Tối ưu
+ (Hệ thống)
+￭Camera AI   |   Đầu đọc RFID   |   Thiết bị chấp hành
+TRƯỚC TRIỂN KHAI (QUY
+HOẠCH)
+AI phân tích
+(Dáng đi, hoạt động)
+TRONG TRIỂN KHAI (LẮP
+ĐẶT)
+Thu thập dữ liệu
+(Camera, RFID)
+Tách đàn & Điều trị
+(Tự động)
+Cảnh báo sớm
+(Phát hiện bệnh)
+SAU TRIỂN KHAI (VẬN
+HÀNH)
+2.
+3.
+4.
+5.
+6.
+1.
+Điều phối tác vụ
+ (Gửi thông báo )
+
+=== PAGE 7 ===
+[ QUY TRÌNH VẬN HÀNH KHÉP KÍN — CLOSED-LOOP O&M ]
+05.VÒNG KÍN NGHIỆP VỤ VẬN HÀNH 6 BƯỚC
+Tối ưu vận hành Đảm bảo chất lượng Phát triển bền vững
+BƯỚC 01
+TIẾP NHẬN
+DỮ LIỆU
+Thu Thập Dữ
+Liệu
+BƯỚC 02
+AI Phân Tích
+Động Học
+BƯỚC 03
+Sàng Lọc Bệnh
+Lý Sớm
+BƯỚC 04
+Cảnh Báo
+Thông Minh
+BƯỚC 05
+Tách Đàn &
+Điều Trị
+BƯỚC 06
+Nghiệm Thu
+Hồi Phục
+03 04 0602 0501
+
+=== PAGE 8 ===
+06.PHÂN TÍCH HÀNH VI
+PHÁT HIỆN BÒ KHẬP KHIỄNG
+￭Đánh giá dáng đi và tư thế di
+chuyển
+￭Phát hiện sớm bất thường ở khớp
+PHÁT HIỆN BÒ QUÈ
+￭Nhận diện tình trạng què nặng qua bước đi
+￭Đưa ra cảnh báo điều trị tức thì
+
+=== PAGE 9 ===
+07.TẬP DỮ LIỆU HUẤN LUYỆN ĐỘC QUYỀN
+& MÔ HÌNH NHẬN DIỆN THỰC TẾ
+￭Camera AI giám sát thời gian thực toàn khu vực chuồng trại
+￭Tự động nhận diện tư thế và hành vi từng cá thể
++86_01B587_images.jpg +86_012877_images.jpg Mô hình tự hành sáng
+￭Hàng ngàn hình ảnh thực tế được gán nhãn chính xác
+￭Đa dạng góc chụp, điều kiện ánh sáng và môi trường
+MÔ HÌNH NHẬN DIỆN THỰC TẾ TẠI CHUỒNG TRẠI TẬP DỮ LIỆU HUẤN LUYỆN ĐA DẠNG
++86_004832_images.jpg+86_015973_images.jpg
+
+=== PAGE 10 ===
+08.VIDEO DEMO
+Hệ thống phát hiện & phân tích tư thế động vật theo thời gian thực
+
+
+=== PAGE 11 ===
+08.VIDEO DEMO
+Hệ thống phát hiện & phân tích tư thế động vật theo thời gian thực
+
+
+=== PAGE 12 ===
+KẾT QUẢ ĐÁNH GIÁ MÔ HÌNH
+MA TRẬN NHẦM LẪN (SỐ LƯỢNG MẪU)
+￭20.717 cá th ể bò đ ượ c phát hi ệ n chính
+xác
+￭Ki ể m th ử trên t ậ p d ữ li ệ u th ự c tế
+MA TRẬN NHẦM LẪN CHUẨN HÓA
+￭T ỷ l ệ phát hi ệ n đúng (true-positive) đ ạ t 79%
+￭Ho ạ t đ ộ ng tốt trong điều ki ệ n ph ứ c t ạ p (che
+khuất, rào chắn)
+MA TRẬN NHẦM LẪN (SỐ LƯỢNG MẪU) MA TRẬN NHẦM LẪN CHUẨN HÓA
+09.Kết quả đánh giá mô hình
+MA TRẬN NHẦM LẪN (SỐ LƯỢNG MẪU)
+⚬20.717 cá th ể b ỏ đ ượ c phát hi ệ n chính xác
+⚬ Ki ể m th ử trên t ậ p d ữ li ệ u th ự c tế
+MA TRẬN NHẦM LẪN CHUẨN HÓA
+⚬ T ỷ l ệ phát hi ệ n đúng (true-positive) đ ạ t 79%
+⚬ Ho ạ t đ ộ ng tốt trong điều ki ệ n ph ứ c t ạ p (che
+khuất, rào chắn)
+MA TRẬN NHẦM LẪN (SỐ LƯỢNG MẪU) MA TRẬN NHẦM LẪN CHUẨN HÓA
+
+=== PAGE 13 ===
+09.Kết quả đánh giá mô hình
+
+=== PAGE 14 ===
+10.HƯỚNG PHÁT TRIỂN MỚI
+TỰ ĐỘNG HÓA & GIÁM SÁT THÔNG MINH
+  1. LÀM MÁT THÔNG MINH
+￭Đo thân nhiệt hồng
+ngoại
+￭Tưới nước chính xác theo cá
+thể
+￭Tiết kiệm 50%
+nước
+2. ROBOT CẤP THỨC ĂN (AGV)
+￭AI ước lượng thể tích thức ăn
+￭Tự động vun & bổ sung thức ăn
+￭Giảm 70% nhân
+công
+
+=== PAGE 15 ===
+XIN CẢM ƠN
+Tìm hiểu thêm về chúng tôi qua:
+Cùng TH true MILK chăm sóc đàn bò khỏe mạnh, vì dòng sữa “Thật sự thiên nhiên” và tầm vóc Việt
+Sumo Robotics VN
+SUMO Robotics cung cấp các giải pháp Dịch Vụ Drone Chuyên Nghiệp Phục Vụ Các Lĩnh Vực: Khảo Sát Dự Án
+

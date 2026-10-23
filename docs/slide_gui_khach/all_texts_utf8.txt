@@ -1,0 +1,132 @@
+
+=== SLIDE 1 (total 8 texts) ===
+  • 2023
+  • For Farm   For Farmer   For Food
+  • Beijing Goke Agriculture Co., Ltd
+  • Automation+IOT+VI+AI Husbandry Technology Provider
+  • ADVANCED FARMINTEGRATEDSOLUTIONS
+  • FOR FARM      FOR FARMER      FOR FOOD
+  • ỨNG DỤNG AI TRONG GIÁM SÁT BÒ
+  • Automation+IoT+VI+AI Husbandy Technology Provider
+
+=== SLIDE 2 (total 9 texts) ===
+  • Ý tưởng giải pháp
+  • Tận dụng hình ảnh camera để chuyển dữ liệu video thành thông tin hỗ trợ giám sát đàn bò.
+  • 1. NHẬN DIỆN
+  • Phát hiện vị trí bò trong khung hình bằng mô hình AI; tạo đầu vào cho các bước xử lý tiếp theo.
+  • 2. BIỂU DIỄN TƯ THẾ
+  • Hiển thị khung xương/điểm khớp để quan sát tư thế và chuyển động của bò theo thời gian.
+  • 3. HỖ TRỢ CẢNH BÁO
+  • Nghiên cứu các đặc trưng dáng đi để sàng lọc cá thể cần được kiểm tra thêm.
+  • Thông điệp chính: hệ thống không thay thế bác sĩ thú y; mục tiêu là hỗ trợ theo dõi và ưu tiên kiểm tra.
+
+=== SLIDE 3 (total 10 texts) ===
+  • Vì sao cần giám sát vận động bò?
+  • Các thách thức thường gặp khi theo dõi đàn bò quy mô lớn — cần xác nhận thêm bằng khảo sát tại trang trại.
+  • Khó theo dõi liên tục mọi cá thể trong suốt ngày và đêm.
+  • Cần dữ liệu theo thời gian
+  • Ghi nhận lịch sử giúp so sánh chuyển động và phát hiện thay đổi.
+  • Quan sát thủ công
+  • Dấu hiệu không rõ ràng
+  • Thay đổi dáng đi có thể nhẹ, thoáng qua hoặc khó nhận biết từ xa.
+  • Cần ưu tiên kiểm tra
+  • Cảnh báo sớm có thể giúp nhân sự tập trung vào cá thể nghi ngờ.
+
+=== SLIDE 4 (total 2 texts) ===
+  • Luồng xử lý của hệ thống
+  • Mỗi bước tạo ra dữ liệu cho bước tiếp theo; độ chính xác tổng thể phụ thuộc vào chất lượng từng thành phần.
+
+=== SLIDE 5 (total 2 texts) ===
+  • Factory and Office Real-Scene Operations
+  • We were an Italian-Chinese factory operation.
+
+=== SLIDE 6 (total 1 texts) ===
+  • AI Sprinkler System combines real-time temperature and humidity monitoring inside the barn, with video analysis technology to identify and locate the positions of cows accurately. The system precisely controls the activation and duration of individual electromagnetic valves, achieving pinpoint sprinkler effectiveness, ensuring that water is sprayed accurately onto the cows, and effectively serving as a cooling and heatstroke prevention measure.
+
+=== SLIDE 7 (total 0 texts) ===
+
+=== SLIDE 8 (total 4 texts) ===
+  • By expanding the AI visual analysis module to detect the real-time grass situation in the barn feedlot, intelligently determine when to spread, when to push, when to collect, notify the management personnel of the recognition results in a timely manner, and at the same time, realize the intelligent scheduling of the pushing robot.
+  • Feeding situation:                   Feeding situation:
+  • need to Distribution                need to pushing
+  • AI Scheduling System
+
+=== SLIDE 9 (total 27 texts) ===
+  • Computation Logic
+  • Multi-stage vision pipeline: from multi-cow tracking & 16-keypoint skeleton to clinical lameness scoring in real-time.
+  • 1
+  • AI Detection
+  • (Detect herd with YOLO26m - Phát hiện cá thể bò đa mục tiêu)
+  • 2
+  • Identity Tracking
+  • (ByteTrack & Motion Flow - Bám vết gán ID từng con bò)
+  • 3
+  • 16-Kpt Pose
+  • (Extract anatomical skeleton & zoom - Bóc tách 16 khớp xương bò)
+  • 4
+  • Kinematic Angle
+  • (Calculate spine arch & bobbing - Tính góc gù sống lưng θ & gật đầu)
+  • 5
+  • Clinical Scoring
+  • (AHDB Lameness Score 0–3 - Chẩn đoán tự động mức độ què)
+  • 33.2 FPS
+  • Target standard: 30 FPS (Zero-lag)
+  • LAMENESS DATASET
+  • 292 Cases
+  • Severity breakdown: 173 L3 | 37 L2 | 80 L1
+  • Spine Arch Standard
+  • Spine < 132°
+  • Ngưỡng báo động Què nặng (Score 3)
+  • 03
+  • LIVE STREAM ENGINE
+
+=== SLIDE 10 (total 1 texts) ===
+  • Behavior Analysis
+
+=== SLIDE 11 (total 1 texts) ===
+  • AI Monitoring
+
+=== SLIDE 12 (total 0 texts) ===
+
+=== SLIDE 13 (total 2 texts) ===
+  • Scenario Summary Results
+  • 05
+
+=== SLIDE 14 (total 1 texts) ===
+  • Model Summary Results
+
+=== SLIDE 15 (total 14 texts) ===
+  • 01
+  • Mobile Feed Weight Estimation Experiment Results
+  • Windows / Jetson V6 Algorithm Validation · 1m, 1.5m, 2m Multi-Scenario Comparison
+  • Actual weight: 1.5/2m = 32.45 kg; 1m = 11.1 kg
+  • Mobile Feed Weight Estimation Experiment Results
+  • Windows / Jetson V6 Algorithm Validation · 1m, 1.5m, 2m Multi-Scenario Comparison
+  • Actual weight: 1.5/2m = 32.45 kg; 1m = 11.1 kg
+  • Mobile Feed Weight Estimation Experiment Results
+  • Windows / Jetson V6 Algorithm Validation · 1m, 1.5m, 2m Multi-Scenario Comparison
+  • Actual weight: 1.5/2m = 32.45 kg; 1m = 11.1 kg
+  • 01
+  • Mobile Feed Weight Estimation Experiment Results
+  • Windows / Jetson V6 Algorithm Validation · 1m, 1.5m, 2m Multi-Scenario Comparison
+  • Actual weight: 1.5/2m = 32.45 kg; 1m = 11.1 kg
+
+=== SLIDE 16 (total 16 texts) ===
+  • Recording Equipment and Field Operation
+  • Top-down RGB-D capture setup for mobile trough recording.
+  • Equipment Setup
+  • • Mobile platform: moves at a constant speed along the trough
+  • • Control box: contains the development board, router,
+  • and power unit
+  • • Depth camera: raised by a bracket to capture RGB
+  • and depth images downward
+  • • Embedded screen: directly controls capture,
+  • stop, and offline calculation
+  • Operation Workflow
+  • • Capture the empty-trough reference plane first
+  • • Move along the trough to record the depth sequence
+  • • Select the corresponding height profile and density
+  • • Run the algorithm to output volume and weight
+  • 02
+
+=== SLIDE 17 (total 0 texts) ===

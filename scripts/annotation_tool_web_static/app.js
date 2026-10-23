@@ -14,7 +14,8 @@ const KEYPOINT_NAMES = [
   "12: right_hind_hoof",
   "13: left_hind_root",
   "14: left_hind_knee",
-  "15: left_hind_hoof"
+  "15: left_hind_hoof",
+  "16: mid_spine"
 ];
 
 const KEYPOINT_NAMES_VIETNAMESE = [
@@ -33,29 +34,32 @@ const KEYPOINT_NAMES_VIETNAMESE = [
   "Chân sau Phải (Móng)",    // 12
   "Chân sau Trái (Gốc)",       // 13
   "Chân sau Trái (Gối)",      // 14
-  "Chân sau Trái (Móng)"      // 15
+  "Chân sau Trái (Móng)",     // 15
+  "Giữa Lưng (Sống Lưng)"     // 16
 ];
 
 const KEYPOINT_COLORS = [
   "#ef4444", "#f97316", "#eab308", "#22c55e",
   "#10b981", "#14b8a6", "#3b82f6", "#2563eb",
   "#8b5cf6", "#f59e0b", "#06b6d4", "#ea580c",
-  "#dc2626", "#a855f7", "#475569", "#ec4899"
+  "#dc2626", "#a855f7", "#475569", "#ec4899",
+  "#fbbf24"
 ];
 
 const SKELETON_CONNECTIONS = [
-  [0, 1], [1, 2], [2, 9],       // Trunk: Head (0) -> Neck (1) -> Spine (2) -> Coccyx (9)
-  [2, 3], [3, 4], [4, 5],       // Front Right Leg: Spine (2) -> Root (3) -> Knee (4) -> Hoof (5)
-  [2, 6], [6, 7], [7, 8],       // Front Left Leg: Spine (2) -> Root (6) -> Knee (7) -> Hoof (8)
-  [9, 10], [10, 11], [11, 12],  // Hind Right Leg: Coccyx (9) -> Root (10) -> Knee (11) -> Hoof (12)
-  [9, 13], [13, 14], [14, 15]   // Hind Left Leg: Coccyx (9) -> Root (13) -> Knee (14) -> Hoof (15)
+  [0, 1], [1, 2], [2, 16], [16, 9], // Trunk: Head (0) -> Neck (1) -> Spine (2) -> Mid-Spine (16) -> Coccyx (9)
+  [2, 3], [3, 4], [4, 5],           // Front Right Leg: Spine (2) -> Root (3) -> Knee (4) -> Hoof (5)
+  [2, 6], [6, 7], [7, 8],           // Front Left Leg: Spine (2) -> Root (6) -> Knee (7) -> Hoof (8)
+  [9, 10], [10, 11], [11, 12],      // Hind Right Leg: Coccyx (9) -> Root (10) -> Knee (11) -> Hoof (12)
+  [9, 13], [13, 14], [14, 15]       // Hind Left Leg: Coccyx (9) -> Root (13) -> Knee (14) -> Hoof (15)
 ];
 
-// Logical Cycle Order for S key (Đầu 0 -> Cổ 1 -> Vai 2 -> Mông 9 -> Chân trước Phải 3..5 -> Chân trước Trái 6..8 -> Chân sau Phải 10..12 -> Chân sau Trái 13..15)
+// Logical Cycle Order for S/A keys (Đầu 0 -> Cổ 1 -> Vai 2 -> Giữa Lưng 16 -> Mông 9 -> Chân trước Phải 3..5 -> Chân trước Trái 6..8 -> Chân sau Phải 10..12 -> Chân sau Trái 13..15)
 const LOGICAL_KEYPOINT_CYCLE_ORDER = [
   0,  // 0: head_top (Đầu)
   1,  // 1: neck (Cổ)
   2,  // 2: spine (Vai / Sống lưng)
+  16, // 16: mid_spine (Giữa lưng)
   9,  // 9: coccyx (Mông / Xương cụt)
   3,  // 3: right_front_root
   4,  // 4: right_front_knee
@@ -113,7 +117,19 @@ let appState = {
   isDirty: false,
   autoNextKpt: false,
   batchMode: false,
-  annotationSource: "human"
+  annotationSource: "human",
+
+  // Mode: "pose" (17 keypoints) or "detect" (oriented bounding box)
+  mode: localStorage.getItem("cow_annotator_mode") || "pose",
+  isDrawingDetectBox: false,
+  detectBoxStart: null,
+  detectBoxCurrent: null,
+  isDraggingBoxCenter: false,
+  isDraggingBoxCorner: -1,
+  isDraggingBoxRotate: false,
+  dragStartMouseX: 0,
+  dragStartMouseY: 0,
+  dragInitialBbox: null
 };
 
 const DATASET_SPLITS = {
@@ -131,6 +147,12 @@ const DATASET_SPLITS = {
     { value: "train", label: "Train (91 ảnh)" },
     { value: "valid", label: "Valid (26 ảnh)" },
     { value: "test", label: "Test (13 ảnh)" }
+  ],
+  bovinos: [
+    { value: "all", label: "Tất cả (4,972 ảnh - Bovinos)" },
+    { value: "train", label: "Train (3,948 ảnh)" },
+    { value: "valid", label: "Valid (680 ảnh)" },
+    { value: "test", label: "Test (344 ảnh)" }
   ],
   stage1_v7: [
     { value: "val", label: "Val (2,246 ảnh - AI V7 đã chấm)" },
@@ -234,8 +256,9 @@ function undoAction() {
 
 function createEmptyInstance() {
   return {
-    bbox: [0.5, 0.5, 0.8, 0.8],
-    keypoints: Array.from({ length: 16 }, () => ({ x: 0, y: 0, v: 0 }))
+    bbox: [0.5, 0.5, 0.4, 0.4],
+    angle: 0.0,
+    keypoints: Array.from({ length: 17 }, () => ({ x: 0, y: 0, v: 0 }))
   };
 }
 
@@ -303,9 +326,30 @@ document.addEventListener("DOMContentLoaded", () => {
     document.getElementById("chk-batch-mode").checked = appState.batchMode;
   }
 
+  const savedMode = localStorage.getItem("cow_annotator_mode");
+  if (savedMode === "detect") {
+    appState.mode = "detect";
+    const btnPose = document.getElementById("btn-mode-pose");
+    const btnDetect = document.getElementById("btn-mode-detect");
+    if (btnPose) btnPose.classList.remove("active");
+    if (btnDetect) btnDetect.classList.add("active");
+
+    const posePanels = document.getElementById("pose-panels-container");
+    const detectPanels = document.getElementById("detect-panels-container");
+    const detectToolbar = document.getElementById("detect-toolbar-controls");
+    if (posePanels) posePanels.style.display = "none";
+    if (detectPanels) detectPanels.style.display = "block";
+    if (detectToolbar) detectToolbar.style.display = "flex";
+  }
+
   setupEventListeners();
+  initAnnotatorName();
   renderInstanceTabs();
-  renderKeypointPalette();
+  if (appState.mode === "pose") {
+    renderKeypointPalette();
+  } else {
+    updateDetectInfoPanel();
+  }
   fetchImages();
 });
 
@@ -484,11 +528,167 @@ function setupEventListeners() {
   canvas.addEventListener("wheel", onCanvasWheel, { passive: false });
   canvas.addEventListener("contextmenu", (e) => e.preventDefault());
 
+  // Mode Switcher Buttons (Pose vs Detect)
+  const btnModePose = document.getElementById("btn-mode-pose");
+  if (btnModePose) {
+    btnModePose.addEventListener("click", () => setMode("pose"));
+  }
+  const btnModeDetect = document.getElementById("btn-mode-detect");
+  if (btnModeDetect) {
+    btnModeDetect.addEventListener("click", () => setMode("detect"));
+  }
+
+  // Detect Toolbar Rotation Buttons
+  const rotL5 = document.getElementById("btn-rot-left-5");
+  if (rotL5) rotL5.addEventListener("click", () => rotateActiveDetectBox(-5));
+  const rotR5 = document.getElementById("btn-rot-right-5");
+  if (rotR5) rotR5.addEventListener("click", () => rotateActiveDetectBox(5));
+  const rotReset = document.getElementById("btn-rot-reset");
+  if (rotReset) rotReset.addEventListener("click", () => setActiveDetectBoxAngle(0));
+
+  // Detect Panel Quick Rotation Buttons
+  const qRotM15 = document.getElementById("btn-quick-rot-m15");
+  if (qRotM15) qRotM15.addEventListener("click", () => rotateActiveDetectBox(-15));
+  const qRotM5 = document.getElementById("btn-quick-rot-m5");
+  if (qRotM5) qRotM5.addEventListener("click", () => rotateActiveDetectBox(-5));
+  const qRot0 = document.getElementById("btn-quick-rot-0");
+  if (qRot0) qRot0.addEventListener("click", () => setActiveDetectBoxAngle(0));
+  const qRotP5 = document.getElementById("btn-quick-rot-p5");
+  if (qRotP5) qRotP5.addEventListener("click", () => rotateActiveDetectBox(5));
+  const qRotP15 = document.getElementById("btn-quick-rot-p15");
+  if (qRotP15) qRotP15.addEventListener("click", () => rotateActiveDetectBox(15));
+
   // Window Resize
   window.addEventListener("resize", resizeCanvas);
 
   // Global Keyboard Shortcuts
   window.addEventListener("keydown", onKeyDown);
+}
+
+// Mode Management: Pose vs Detect
+async function setMode(newMode) {
+  if (appState.mode === newMode) return;
+
+  if (appState.autoSave && appState.isDirty && appState.currentIndex >= 0) {
+    await saveAnnotation({ silent: true });
+  }
+
+  appState.mode = newMode;
+  localStorage.setItem("cow_annotator_mode", newMode);
+
+  const btnPose = document.getElementById("btn-mode-pose");
+  const btnDetect = document.getElementById("btn-mode-detect");
+  if (btnPose) btnPose.classList.toggle("active", newMode === "pose");
+  if (btnDetect) btnDetect.classList.toggle("active", newMode === "detect");
+
+  const posePanels = document.getElementById("pose-panels-container");
+  const detectPanels = document.getElementById("detect-panels-container");
+  const detectToolbar = document.getElementById("detect-toolbar-controls");
+  if (posePanels) posePanels.style.display = newMode === "pose" ? "block" : "none";
+  if (detectPanels) detectPanels.style.display = newMode === "detect" ? "block" : "none";
+  if (detectToolbar) detectToolbar.style.display = newMode === "detect" ? "flex" : "none";
+
+  if (appState.currentIndex >= 0 && appState.filteredImages[appState.currentIndex]) {
+    await reloadLabelForCurrentMode();
+  }
+
+  fetchImages(false);
+
+  if (newMode === "pose") {
+    showToast("🦴 Chế độ 1: Vẽ khớp xương Pose (17 Keypoints)", "info");
+  } else {
+    showToast("📦 Chế độ 2: Vẽ khung Detect (Kéo chuột vẽ hộp • Lăn chuột để xoay)", "success");
+  }
+}
+
+async function reloadLabelForCurrentMode() {
+  if (appState.currentIndex < 0) return;
+  const imgMeta = appState.filteredImages[appState.currentIndex];
+  showLoading(true, `Nạp nhãn ${appState.mode === "detect" ? "Detect" : "Pose"}...`);
+  try {
+    const res = await fetch(`/api/label?dataset=${encodeURIComponent(appState.dataset)}&path=${encodeURIComponent(imgMeta.path)}&mode=${encodeURIComponent(appState.mode)}&_t=${Date.now()}`);
+    const data = await res.json();
+    if (data.has_label && data.instances && data.instances.length > 0) {
+      appState.instances = data.instances.map(inst => {
+        let kpts = inst.keypoints ? [...inst.keypoints] : [];
+        while (kpts.length < 17) {
+          kpts.push({ x: 0, y: 0, v: 0 });
+        }
+        return {
+          bbox: inst.bbox || [0.5, 0.5, 0.4, 0.4],
+          angle: inst.angle || 0.0,
+          keypoints: kpts
+        };
+      });
+      appState.activeInstanceIndex = 0;
+    } else if (appState.mode === "detect" && data.instances && data.instances.length > 0) {
+      appState.instances = data.instances.map(inst => ({
+        bbox: inst.bbox || [0.5, 0.5, 0.4, 0.4],
+        angle: 0.0,
+        keypoints: []
+      }));
+      appState.activeInstanceIndex = 0;
+    } else {
+      appState.instances = [createEmptyInstance()];
+      appState.activeInstanceIndex = 0;
+    }
+    appState.isDirty = false;
+    appState.annotationSource = data.source || "human";
+    renderInstanceTabs();
+    if (appState.mode === "pose") {
+      renderKeypointPalette();
+    } else {
+      updateDetectInfoPanel();
+    }
+    drawCanvas();
+  } catch (err) {
+    showToast("Lỗi nạp nhãn", "error");
+  } finally {
+    showLoading(false);
+  }
+}
+
+function rotateActiveDetectBox(deltaDegrees) {
+  const activeInst = getActiveInstance();
+  if (!activeInst) return;
+  pushHistoryState();
+  let angle = (activeInst.angle || 0) + deltaDegrees;
+  if (angle > 180) angle -= 360;
+  if (angle < -180) angle += 360;
+  activeInst.angle = Math.round(angle * 10) / 10;
+  drawCanvas();
+  updateDetectInfoPanel();
+}
+
+function setActiveDetectBoxAngle(degrees) {
+  const activeInst = getActiveInstance();
+  if (!activeInst) return;
+  pushHistoryState();
+  activeInst.angle = degrees;
+  drawCanvas();
+  updateDetectInfoPanel();
+}
+
+function updateDetectInfoPanel() {
+  const activeInst = getActiveInstance();
+  const boxCountEl = document.getElementById("detect-box-count");
+  if (boxCountEl) boxCountEl.textContent = `${appState.instances.length} khung`;
+
+  const angleValEl = document.getElementById("detect-angle-val");
+  const activeAngleEl = document.getElementById("detect-active-angle");
+  const activeLabelEl = document.getElementById("detect-active-label");
+  const activeDimEl = document.getElementById("detect-active-dim");
+
+  const angle = activeInst && activeInst.angle !== undefined ? Math.round(activeInst.angle) : 0;
+  if (angleValEl) angleValEl.textContent = `${angle}°`;
+  if (activeAngleEl) activeAngleEl.textContent = `${angle}°`;
+  if (activeLabelEl) activeLabelEl.textContent = `Bò #${appState.activeInstanceIndex + 1}`;
+
+  if (activeDimEl && activeInst && activeInst.bbox && appState.currentImageObj) {
+    const w = Math.round(activeInst.bbox[2] * appState.currentImageObj.width);
+    const h = Math.round(activeInst.bbox[3] * appState.currentImageObj.height);
+    activeDimEl.textContent = `${w} x ${h} px`;
+  }
 }
 
 // Instance Management
@@ -498,9 +698,13 @@ function addCowInstance() {
   appState.activeInstanceIndex = appState.instances.length - 1;
   appState.selectedKptIndex = 0; // Automatically reset to 0: head_top (Đầu) for new cow
   renderInstanceTabs();
-  renderKeypointPalette();
+  if (appState.mode === "pose") {
+    renderKeypointPalette();
+  } else {
+    updateDetectInfoPanel();
+  }
   drawCanvas();
-  showToast(`Đã thêm Con bò #${appState.activeInstanceIndex + 1} (Bắt đầu từ điểm 0: Đầu)`, "info");
+  showToast(`Đã thêm Con bò #${appState.activeInstanceIndex + 1}`, "info");
 }
 
 function deleteCowInstance() {
@@ -508,7 +712,11 @@ function deleteCowInstance() {
   if (appState.instances.length <= 1) {
     // Reset instance keypoints instead of deleting last
     appState.instances[0] = createEmptyInstance();
-    renderKeypointPalette();
+    if (appState.mode === "pose") {
+      renderKeypointPalette();
+    } else {
+      updateDetectInfoPanel();
+    }
     drawCanvas();
     showToast("Đã làm mới dữ liệu con bò hiện tại", "info");
     return;
@@ -519,7 +727,11 @@ function deleteCowInstance() {
     appState.activeInstanceIndex = appState.instances.length - 1;
   }
   renderInstanceTabs();
-  renderKeypointPalette();
+  if (appState.mode === "pose") {
+    renderKeypointPalette();
+  } else {
+    updateDetectInfoPanel();
+  }
   drawCanvas();
   showToast("Đã xóa con bò được chọn", "info");
 }
@@ -563,7 +775,11 @@ function zoomToCowInstance(idx) {
   }
 
   renderInstanceTabs();
-  renderKeypointPalette();
+  if (appState.mode === "pose") {
+    renderKeypointPalette();
+  } else {
+    updateDetectInfoPanel();
+  }
   drawCanvas();
 }
 
@@ -579,13 +795,18 @@ function renderInstanceTabs() {
     const tab = document.createElement("div");
     tab.className = `instance-tab ${idx === appState.activeInstanceIndex ? "active" : ""}`;
     tab.onclick = () => selectCowInstance(idx);
-    const count = inst.keypoints.filter(k => k.v > 0).length;
-    tab.innerHTML = `🐄 Con bò #${idx + 1} (${count}/16)`;
+    if (appState.mode === "detect") {
+      const angle = Math.round(inst.angle || 0);
+      tab.innerHTML = `📦 Bò #${idx + 1} (${angle}°)`;
+    } else {
+      const count = (inst.keypoints || []).filter(k => k.v > 0).length;
+      tab.innerHTML = `🐄 Con bò #${idx + 1} (${count}/17)`;
+    }
     instanceListEl.appendChild(tab);
   });
 }
 
-// Render 16 Keypoint Buttons for Active Instance (In Logical Cycle Order)
+// Render 17 Keypoint Buttons for Active Instance (In Logical Cycle Order)
 function renderKeypointPalette() {
   keypointListEl.innerHTML = "";
   let placedCount = 0;
@@ -632,7 +853,7 @@ async function fetchImages(resetIndex = false) {
   }
   showLoading(true, "Đang tải danh sách ảnh...");
   try {
-    const res = await fetch(`/api/images?dataset=${encodeURIComponent(appState.dataset)}&split=${encodeURIComponent(appState.split)}&sort=${encodeURIComponent(appState.sort)}&_t=${Date.now()}`);
+    const res = await fetch(`/api/images?dataset=${encodeURIComponent(appState.dataset)}&split=${encodeURIComponent(appState.split)}&sort=${encodeURIComponent(appState.sort)}&mode=${encodeURIComponent(appState.mode)}&_t=${Date.now()}`);
     const data = await res.json();
     appState.images = data.images || [];
     applyFilter(resetIndex);
@@ -775,11 +996,28 @@ async function loadImageAtIndex(index) {
 
   try {
     // 1. Fetch label JSON
-    const lblRes = await fetch(`/api/label?dataset=${encodeURIComponent(appState.dataset)}&path=${encodeURIComponent(imgMeta.path)}`);
+    const lblRes = await fetch(`/api/label?dataset=${encodeURIComponent(appState.dataset)}&path=${encodeURIComponent(imgMeta.path)}&mode=${encodeURIComponent(appState.mode)}&_t=${Date.now()}`);
     const lblData = await lblRes.json();
     
     if (lblData.has_label && lblData.instances && lblData.instances.length > 0) {
-      appState.instances = lblData.instances;
+      appState.instances = lblData.instances.map(inst => {
+        let kpts = inst.keypoints ? [...inst.keypoints] : [];
+        while (kpts.length < 17) {
+          kpts.push({ x: 0, y: 0, v: 0 });
+        }
+        return {
+          bbox: inst.bbox || [0.5, 0.5, 0.4, 0.4],
+          angle: inst.angle || 0.0,
+          keypoints: kpts
+        };
+      });
+      appState.activeInstanceIndex = 0;
+    } else if (appState.mode === "detect" && lblData.instances && lblData.instances.length > 0) {
+      appState.instances = lblData.instances.map(inst => ({
+        bbox: inst.bbox || [0.5, 0.5, 0.4, 0.4],
+        angle: 0.0,
+        keypoints: []
+      }));
       appState.activeInstanceIndex = 0;
     } else {
       appState.instances = [createEmptyInstance()];
@@ -793,7 +1031,12 @@ async function loadImageAtIndex(index) {
     imgObj.onload = () => {
       appState.currentImageObj = imgObj;
       resetCanvasView();
-      renderKeypointPalette();
+      renderInstanceTabs();
+      if (appState.mode === "pose") {
+        renderKeypointPalette();
+      } else {
+        updateDetectInfoPanel();
+      }
       showLoading(false);
     };
     imgObj.src = `/api/image?dataset=${encodeURIComponent(appState.dataset)}&path=${encodeURIComponent(imgMeta.path)}`;
@@ -845,97 +1088,222 @@ function drawCanvas() {
   // 1. Draw Image
   ctx.drawImage(appState.currentImageObj, 0, 0, imgW, imgH);
 
-  // 2. Draw Each Cow Instance
-  appState.instances.forEach((inst, cIdx) => {
-    const isActive = cIdx === appState.activeInstanceIndex;
-    const alpha = isActive ? 1.0 : 0.35;
-    ctx.globalAlpha = alpha;
+  if (appState.mode === "detect") {
+    // 2. Draw Detect Mode (Rotated Bounding Boxes / OBB)
+    appState.instances.forEach((inst, cIdx) => {
+      if (!inst.bbox) return;
+      const isActive = cIdx === appState.activeInstanceIndex;
+      const alpha = isActive ? 1.0 : 0.45;
+      ctx.globalAlpha = alpha;
 
-    // Draw Bounding Box
-    if (appState.showBbox && inst.bbox) {
       const [cx, cy, w, h] = inst.bbox;
-      const bx = (cx - w / 2) * imgW;
-      const by = (cy - h / 2) * imgH;
-      const bw = w * imgW;
-      const bh = h * imgH;
+      const angle = inst.angle || 0.0;
+      const rad = (angle * Math.PI) / 180;
 
-      ctx.strokeStyle = isActive ? "#38bdf8" : "#94a3b8";
-      ctx.lineWidth = (isActive ? 2 : 1) / appState.scale;
-      ctx.setLineDash(isActive ? [6 / appState.scale, 4 / appState.scale] : [3 / appState.scale, 3 / appState.scale]);
-      ctx.strokeRect(bx, by, bw, bh);
+      const centerPx = cx * imgW;
+      const centerPy = cy * imgH;
+      const boxW = Math.max(10, w * imgW);
+      const boxH = Math.max(10, h * imgH);
+
+      ctx.save();
+      ctx.translate(centerPx, centerPy);
+      ctx.rotate(rad);
+
+      // Box body
+      ctx.fillStyle = isActive ? "rgba(16, 185, 129, 0.16)" : "rgba(148, 163, 184, 0.10)";
+      ctx.fillRect(-boxW / 2, -boxH / 2, boxW, boxH);
+
+      ctx.strokeStyle = isActive ? "#10b981" : "#94a3b8";
+      ctx.lineWidth = (isActive ? 2.5 : 1.5) / appState.scale;
+      ctx.setLineDash(isActive ? [6 / appState.scale, 4 / appState.scale] : []);
+      ctx.strokeRect(-boxW / 2, -boxH / 2, boxW, boxH);
       ctx.setLineDash([]);
 
-      // Instance Tag
-      ctx.fillStyle = isActive ? "#38bdf8" : "#94a3b8";
-      ctx.font = `bold ${Math.max(10, 12 / appState.scale)}px Inter, sans-serif`;
-      ctx.fillText(`Cow #${cIdx + 1}`, bx + 4, by - 4 > 12 ? by - 4 : by + 14);
-    }
-
-    // Draw Skeleton Connections
-    if (appState.showSkeleton) {
-      SKELETON_CONNECTIONS.forEach(([i1, i2]) => {
-        const k1 = inst.keypoints[i1];
-        const k2 = inst.keypoints[i2];
-        if (k1.v > 0 && k2.v > 0) {
-          ctx.beginPath();
-          ctx.moveTo(k1.x * imgW, k1.y * imgH);
-          ctx.lineTo(k2.x * imgW, k2.y * imgH);
-          ctx.strokeStyle = KEYPOINT_COLORS[i1];
-          ctx.lineWidth = (isActive ? 3 : 1.5) / appState.scale;
-          ctx.stroke();
-        }
-      });
-    }
-
-    // Draw Keypoints
-    inst.keypoints.forEach((kpt, idx) => {
-      if (kpt.v === 0) return;
-
-      const px = kpt.x * imgW;
-      const py = kpt.y * imgH;
-      const radius = (isActive ? 6 : 4) / appState.scale;
-      const isSelected = isActive && idx === appState.selectedKptIndex;
-
-      // Glowing Aura for selected
-      if (isSelected) {
-        ctx.beginPath();
-        ctx.arc(px, py, radius * 2.2, 0, Math.PI * 2);
-        ctx.fillStyle = "rgba(56, 189, 248, 0.4)";
-        ctx.fill();
-      }
-
-      // Main Circle
+      // Orientation Stem / Heading line towards top of box
       ctx.beginPath();
-      ctx.arc(px, py, radius, 0, Math.PI * 2);
-      ctx.fillStyle = KEYPOINT_COLORS[idx];
-      ctx.fill();
+      ctx.moveTo(0, -boxH / 2);
+      ctx.lineTo(0, -boxH / 2 - 20 / appState.scale);
+      ctx.strokeStyle = isActive ? "#34d399" : "#64748b";
       ctx.lineWidth = 2 / appState.scale;
-      ctx.strokeStyle = kpt.v === 2 ? "#ffffff" : "#f59e0b";
       ctx.stroke();
 
-      // Keypoint Index Label
-      if (appState.showLabels && isActive) {
-        ctx.fillStyle = "#ffffff";
-        ctx.font = `bold ${Math.max(10, 12 / appState.scale)}px Inter, sans-serif`;
-        ctx.shadowColor = "rgba(0,0,0,0.8)";
-        ctx.shadowBlur = 4;
-        ctx.fillText(`${idx}`, px + radius + 4, py + 4);
-        ctx.shadowBlur = 0;
+      // Top Rotation Handle Node
+      ctx.beginPath();
+      ctx.arc(0, -boxH / 2 - 20 / appState.scale, 5 / appState.scale, 0, Math.PI * 2);
+      ctx.fillStyle = isActive ? "#10b981" : "#64748b";
+      ctx.fill();
+      ctx.strokeStyle = "#ffffff";
+      ctx.lineWidth = 1.5 / appState.scale;
+      ctx.stroke();
+
+      // Center crosshair and 4 corner handles if active
+      if (isActive) {
+        const cs = 6 / appState.scale;
+        ctx.strokeStyle = "rgba(16, 185, 129, 0.9)";
+        ctx.lineWidth = 1.5 / appState.scale;
+        ctx.beginPath();
+        ctx.moveTo(-cs, 0); ctx.lineTo(cs, 0);
+        ctx.moveTo(0, -cs); ctx.lineTo(0, cs);
+        ctx.stroke();
+
+        const hs = 7 / appState.scale;
+        const hw = boxW / 2;
+        const hh = boxH / 2;
+        const handles = [
+          [-hw, -hh], // 0: TL
+          [0, -hh],   // 1: T (cạnh trên)
+          [hw, -hh],  // 2: TR
+          [hw, 0],    // 3: R (cạnh phải)
+          [hw, hh],   // 4: BR
+          [0, hh],    // 5: B (cạnh dưới)
+          [-hw, hh],  // 6: BL
+          [-hw, 0]    // 7: L (cạnh trái)
+        ];
+        handles.forEach(([hx, hy], idx) => {
+          ctx.fillStyle = "#ffffff";
+          ctx.fillRect(hx - hs / 2, hy - hs / 2, hs, hs);
+          ctx.strokeStyle = (idx % 2 === 1) ? "#0284c7" : "#10b981"; // 4 góc xanh lá, 4 cạnh xanh dương
+          ctx.lineWidth = 1.5 / appState.scale;
+          ctx.strokeRect(hx - hs / 2, hy - hs / 2, hs, hs);
+        });
       }
+
+      // Tag Label: Bò #1 (0°)
+      ctx.fillStyle = isActive ? "#10b981" : "#94a3b8";
+      ctx.font = `bold ${Math.max(10, 12 / appState.scale)}px Inter, sans-serif`;
+      const labelText = `Bò #${cIdx + 1}${angle !== 0 ? ` (${Math.round(angle)}°)` : ""}`;
+      ctx.fillText(labelText, -boxW / 2 + 4 / appState.scale, -boxH / 2 - 6 / appState.scale);
+
+      ctx.restore();
     });
-  });
+
+    // Draw live drag preview if user is dragging a new box
+    if (appState.isDrawingDetectBox && appState.detectBoxStart && appState.detectBoxCurrent) {
+      const minX = Math.min(appState.detectBoxStart.x, appState.detectBoxCurrent.x) * imgW;
+      const maxX = Math.max(appState.detectBoxStart.x, appState.detectBoxCurrent.x) * imgW;
+      const minY = Math.min(appState.detectBoxStart.y, appState.detectBoxCurrent.y) * imgH;
+      const maxY = Math.max(appState.detectBoxStart.y, appState.detectBoxCurrent.y) * imgH;
+      const dw = maxX - minX;
+      const dh = maxY - minY;
+
+      ctx.save();
+      ctx.fillStyle = "rgba(16, 185, 129, 0.18)";
+      ctx.fillRect(minX, minY, dw, dh);
+      ctx.strokeStyle = "#10b981";
+      ctx.lineWidth = 2 / appState.scale;
+      ctx.setLineDash([5 / appState.scale, 3 / appState.scale]);
+      ctx.strokeRect(minX, minY, dw, dh);
+      ctx.setLineDash([]);
+
+      ctx.fillStyle = "rgba(15, 23, 42, 0.85)";
+      ctx.fillRect(minX + 4, minY + 4, 88 / appState.scale, 20 / appState.scale);
+      ctx.fillStyle = "#34d399";
+      ctx.font = `bold ${Math.max(10, 11 / appState.scale)}px Inter, sans-serif`;
+      ctx.fillText(`${Math.round(dw)} x ${Math.round(dh)} px`, minX + 8 / appState.scale, minY + 16 / appState.scale);
+      ctx.restore();
+    }
+  } else {
+    // 2. Draw Pose Mode (Keypoints & Skeletons)
+    appState.instances.forEach((inst, cIdx) => {
+      const isActive = cIdx === appState.activeInstanceIndex;
+      const alpha = isActive ? 1.0 : 0.35;
+      ctx.globalAlpha = alpha;
+
+      // Draw Bounding Box
+      if (appState.showBbox && inst.bbox) {
+        const [cx, cy, w, h] = inst.bbox;
+        const bx = (cx - w / 2) * imgW;
+        const by = (cy - h / 2) * imgH;
+        const bw = w * imgW;
+        const bh = h * imgH;
+
+        ctx.strokeStyle = isActive ? "#38bdf8" : "#94a3b8";
+        ctx.lineWidth = (isActive ? 2 : 1) / appState.scale;
+        ctx.setLineDash(isActive ? [6 / appState.scale, 4 / appState.scale] : [3 / appState.scale, 3 / appState.scale]);
+        ctx.strokeRect(bx, by, bw, bh);
+        ctx.setLineDash([]);
+
+        // Instance Tag
+        ctx.fillStyle = isActive ? "#38bdf8" : "#94a3b8";
+        ctx.font = `bold ${Math.max(10, 12 / appState.scale)}px Inter, sans-serif`;
+        ctx.fillText(`Cow #${cIdx + 1}`, bx + 4, by - 4 > 12 ? by - 4 : by + 14);
+      }
+
+      // Draw Skeleton Connections
+      if (appState.showSkeleton) {
+        SKELETON_CONNECTIONS.forEach(([i1, i2]) => {
+          const k1 = inst.keypoints[i1];
+          const k2 = inst.keypoints[i2];
+          if (k1.v > 0 && k2.v > 0) {
+            ctx.beginPath();
+            ctx.moveTo(k1.x * imgW, k1.y * imgH);
+            ctx.lineTo(k2.x * imgW, k2.y * imgH);
+            ctx.strokeStyle = KEYPOINT_COLORS[i1];
+            ctx.lineWidth = (isActive ? 3 : 1.5) / appState.scale;
+            ctx.stroke();
+          }
+        });
+      }
+
+      // Draw Keypoints
+      inst.keypoints.forEach((kpt, idx) => {
+        if (kpt.v === 0) return;
+
+        const px = kpt.x * imgW;
+        const py = kpt.y * imgH;
+        const radius = (isActive ? 6 : 4) / appState.scale;
+        const isSelected = isActive && idx === appState.selectedKptIndex;
+
+        // Glowing Aura for selected
+        if (isSelected) {
+          ctx.beginPath();
+          ctx.arc(px, py, radius * 2.2, 0, Math.PI * 2);
+          ctx.fillStyle = "rgba(56, 189, 248, 0.4)";
+          ctx.fill();
+        }
+
+        // Main Circle
+        ctx.beginPath();
+        ctx.arc(px, py, radius, 0, Math.PI * 2);
+        ctx.fillStyle = KEYPOINT_COLORS[idx];
+        ctx.fill();
+        ctx.lineWidth = 2 / appState.scale;
+        ctx.strokeStyle = kpt.v === 2 ? "#ffffff" : "#f59e0b";
+        ctx.stroke();
+
+        // Keypoint Index Label
+        if (appState.showLabels && isActive) {
+          ctx.fillStyle = "#ffffff";
+          ctx.font = `bold ${Math.max(10, 12 / appState.scale)}px Inter, sans-serif`;
+          ctx.shadowColor = "rgba(0,0,0,0.8)";
+          ctx.shadowBlur = 4;
+          ctx.fillText(`${idx}`, px + radius + 4, py + 4);
+          ctx.shadowBlur = 0;
+        }
+      });
+    });
+  }
 
   ctx.globalAlpha = 1.0;
   ctx.restore();
 
-  // 3. Draw Floating Cursor Tooltip (Vietnamese Name of Selected Keypoint)
-  if (appState.isMouseOverCanvas && !appState.isPanning && !appState.isDraggingKpt) {
+  // 3. Draw Floating Cursor Tooltip
+  if (appState.isMouseOverCanvas && !appState.isPanning && !appState.isDraggingKpt && !appState.isDrawingDetectBox && !appState.isDraggingBoxCenter && !appState.isDraggingBoxRotate && appState.isDraggingBoxCorner === -1) {
     ctx.save();
     ctx.setTransform(1, 0, 0, 1, 0, 0); // Reset transform to screen pixels
 
-    const kptIdx = appState.selectedKptIndex;
-    const kptNameVi = KEYPOINT_NAMES_VIETNAMESE[kptIdx] || "";
-    const labelText = `[${kptIdx}] ${kptNameVi}`;
+    let labelText = "";
+    let dotColor = "#38bdf8";
+
+    if (appState.mode === "detect") {
+      labelText = "📦 Kéo vẽ khung • Lăn chuột xoay";
+      dotColor = "#10b981";
+    } else {
+      const kptIdx = appState.selectedKptIndex;
+      const kptNameVi = KEYPOINT_NAMES_VIETNAMESE[kptIdx] || "";
+      labelText = `[${kptIdx}] ${kptNameVi}`;
+      dotColor = KEYPOINT_COLORS[kptIdx];
+    }
 
     const tx = appState.mouseCanvasX + 16;
     const ty = appState.mouseCanvasY - 10;
@@ -947,7 +1315,7 @@ function drawCanvas() {
 
     // Background Badge
     ctx.fillStyle = "rgba(15, 23, 42, 0.9)";
-    ctx.strokeStyle = "#38bdf8";
+    ctx.strokeStyle = appState.mode === "detect" ? "#10b981" : "#38bdf8";
     ctx.lineWidth = 1.5;
     ctx.beginPath();
     ctx.roundRect(tx, ty - boxH, boxW, boxH, 6);
@@ -955,7 +1323,7 @@ function drawCanvas() {
     ctx.stroke();
 
     // Color Indicator Dot
-    ctx.fillStyle = KEYPOINT_COLORS[kptIdx];
+    ctx.fillStyle = dotColor;
     ctx.beginPath();
     ctx.arc(tx + 10, ty - boxH / 2, 4, 0, Math.PI * 2);
     ctx.fill();
@@ -1008,31 +1376,113 @@ function findKeypointNear(px, py) {
   return -1;
 }
 
+// Detect Mode Hit Testing Helpers
+function pointInRotatedBox(px, py, inst, imgW, imgH) {
+  if (!inst || !inst.bbox) return false;
+  const [cx, cy, w, h] = inst.bbox;
+  const angle = inst.angle || 0;
+  const rad = (-angle * Math.PI) / 180;
+
+  const centerPx = cx * imgW;
+  const centerPy = cy * imgH;
+  const boxW = Math.max(10, w * imgW);
+  const boxH = Math.max(10, h * imgH);
+
+  const dx = px - centerPx;
+  const dy = py - centerPy;
+
+  const localX = dx * Math.cos(rad) - dy * Math.sin(rad);
+  const localY = dx * Math.sin(rad) + dy * Math.cos(rad);
+
+  return Math.abs(localX) <= boxW / 2 && Math.abs(localY) <= boxH / 2;
+}
+
+function findClickedDetectBox(px, py) {
+  if (!appState.currentImageObj) return -1;
+  const imgW = appState.currentImageObj.width;
+  const imgH = appState.currentImageObj.height;
+
+  for (let i = appState.instances.length - 1; i >= 0; i--) {
+    if (pointInRotatedBox(px, py, appState.instances[i], imgW, imgH)) {
+      return i;
+    }
+  }
+  return -1;
+}
+
+function isClickOnRotateHandle(px, py, inst, imgW, imgH) {
+  if (!inst || !inst.bbox) return false;
+  const [cx, cy, w, h] = inst.bbox;
+  const angle = inst.angle || 0;
+  const rad = (angle * Math.PI) / 180;
+
+  const centerPx = cx * imgW;
+  const centerPy = cy * imgH;
+  const boxH = Math.max(10, h * imgH);
+
+  const handleLocalX = 0;
+  const handleLocalY = -boxH / 2 - 20 / appState.scale;
+
+  const handleGlobalX = centerPx + handleLocalX * Math.cos(rad) - handleLocalY * Math.sin(rad);
+  const handleGlobalY = centerPy + handleLocalX * Math.sin(rad) + handleLocalY * Math.cos(rad);
+
+  return Math.hypot(px - handleGlobalX, py - handleGlobalY) <= 10 / appState.scale;
+}
+
+function getClickedCornerIndex(px, py, inst, imgW, imgH) {
+  if (!inst || !inst.bbox) return -1;
+  const [cx, cy, w, h] = inst.bbox;
+  const angle = inst.angle || 0;
+  const rad = (angle * Math.PI) / 180;
+
+  const centerPx = cx * imgW;
+  const centerPy = cy * imgH;
+  const boxW = Math.max(10, w * imgW);
+  const boxH = Math.max(10, h * imgH);
+  const hw = boxW / 2;
+  const hh = boxH / 2;
+
+  // 8 handles in local coordinates:
+  const handles = [
+    [-hw, -hh], // 0: TL
+    [0, -hh],   // 1: T (cạnh trên)
+    [hw, -hh],  // 2: TR
+    [hw, 0],    // 3: R (cạnh phải)
+    [hw, hh],   // 4: BR
+    [0, hh],    // 5: B (cạnh dưới)
+    [-hw, hh],  // 6: BL
+    [-hw, 0]    // 7: L (cạnh trái)
+  ];
+
+  const hitDist = Math.max(8, 11 / appState.scale);
+  for (let i = 0; i < 8; i++) {
+    const [lx, ly] = handles[i];
+    const gx = centerPx + lx * Math.cos(rad) - ly * Math.sin(rad);
+    const gy = centerPy + lx * Math.sin(rad) + ly * Math.cos(rad);
+    if (Math.hypot(px - gx, py - gy) <= hitDist) {
+      return i;
+    }
+  }
+  return -1;
+}
+
+function getResizeCursorForHandle(handleIdx, angle = 0) {
+  // 0: TL, 1: T, 2: TR, 3: R, 4: BR, 5: B, 6: BL, 7: L
+  const baseAngles = [45, 90, 135, 0, 45, 90, 135, 0];
+  let totalAngle = ((baseAngles[handleIdx] + angle) % 180 + 180) % 180;
+  if (totalAngle >= 22.5 && totalAngle < 67.5) return "nwse-resize";
+  if (totalAngle >= 67.5 && totalAngle < 112.5) return "ns-resize";
+  if (totalAngle >= 112.5 && totalAngle < 157.5) return "nesw-resize";
+  return "ew-resize";
+}
+
 // Canvas Mouse Events
 function onCanvasMouseDown(evt) {
   if (!appState.currentImageObj) return;
 
   const coords = getNormalizedImageCoords(evt);
-  const nearIdx = findKeypointNear(coords.px, coords.py);
-
-  // Right Click -> Delete keypoint if clicked on existing point, or Pan
-  if (evt.button === 2) {
-    if (nearIdx !== -1) {
-      pushHistoryState();
-      // Right-clicked on keypoint -> DELETE / ABSENT (v = 0)
-      const activeInst = getActiveInstance();
-      activeInst.keypoints[nearIdx].v = 0;
-      showToast(`❌ Đã xóa điểm ${KEYPOINT_NAMES_VIETNAMESE[nearIdx]}`, "info");
-      renderKeypointPalette();
-      drawCanvas();
-    } else {
-      // Right-clicked open space -> Start Panning
-      appState.isPanning = true;
-      appState.startPanX = evt.clientX - appState.panX;
-      appState.startPanY = evt.clientY - appState.panY;
-    }
-    return;
-  }
+  const imgW = appState.currentImageObj.width;
+  const imgH = appState.currentImageObj.height;
 
   // Middle Click -> Pan
   if (evt.button === 1) {
@@ -1042,20 +1492,107 @@ function onCanvasMouseDown(evt) {
     return;
   }
 
-  // Left Click -> Select / Move / Place Keypoint
+  // DETECT MODE MOUSE DOWN
+  if (appState.mode === "detect") {
+    // Right Click
+    if (evt.button === 2) {
+      const clickedBox = findClickedDetectBox(coords.px, coords.py);
+      if (clickedBox !== -1) {
+        pushHistoryState();
+        appState.instances.splice(clickedBox, 1);
+        if (appState.instances.length === 0) {
+          appState.instances.push(createEmptyInstance());
+        }
+        appState.activeInstanceIndex = Math.min(appState.activeInstanceIndex, appState.instances.length - 1);
+        showToast("🗑️ Đã xóa khung bò", "info");
+        renderInstanceTabs();
+        updateDetectInfoPanel();
+        drawCanvas();
+      } else {
+        // Right click open space -> Pan
+        appState.isPanning = true;
+        appState.startPanX = evt.clientX - appState.panX;
+        appState.startPanY = evt.clientY - appState.panY;
+      }
+      return;
+    }
+
+    // Left Click
+    if (evt.button === 0) {
+      const activeInst = getActiveInstance();
+
+      // 1. Click rotate handle of active box
+      if (isClickOnRotateHandle(coords.px, coords.py, activeInst, imgW, imgH)) {
+        pushHistoryState();
+        appState.isDraggingBoxRotate = true;
+        return;
+      }
+
+      // 2. Click corner resize handle of active box
+      const cornerIdx = getClickedCornerIndex(coords.px, coords.py, activeInst, imgW, imgH);
+      if (cornerIdx !== -1) {
+        pushHistoryState();
+        appState.isDraggingBoxCorner = cornerIdx;
+        appState.dragStartMouseX = coords.x;
+        appState.dragStartMouseY = coords.y;
+        appState.dragInitialBbox = [...activeInst.bbox];
+        appState.dragInitialAngle = activeInst.angle || 0;
+        return;
+      }
+
+      // 3. Click inside any existing box -> select and start drag center
+      const clickedBox = findClickedDetectBox(coords.px, coords.py);
+      if (clickedBox !== -1) {
+        pushHistoryState();
+        appState.activeInstanceIndex = clickedBox;
+        appState.isDraggingBoxCenter = true;
+        appState.dragStartMouseX = coords.x;
+        appState.dragStartMouseY = coords.y;
+        appState.dragInitialBbox = [...appState.instances[clickedBox].bbox];
+        renderInstanceTabs();
+        updateDetectInfoPanel();
+        drawCanvas();
+        return;
+      }
+
+      // 4. Clicked in open space -> Start drawing a new detect box (screenshot/snipping style)!
+      pushHistoryState();
+      appState.isDrawingDetectBox = true;
+      appState.detectBoxStart = { x: coords.x, y: coords.y, px: coords.px, py: coords.py };
+      appState.detectBoxCurrent = { x: coords.x, y: coords.y, px: coords.px, py: coords.py };
+      drawCanvas();
+      return;
+    }
+  }
+
+  // POSE MODE MOUSE DOWN
+  const nearIdx = findKeypointNear(coords.px, coords.py);
+  if (evt.button === 2) {
+    if (nearIdx !== -1) {
+      pushHistoryState();
+      const activeInst = getActiveInstance();
+      activeInst.keypoints[nearIdx].v = 0;
+      showToast(`❌ Đã xóa điểm ${KEYPOINT_NAMES_VIETNAMESE[nearIdx]}`, "info");
+      renderKeypointPalette();
+      drawCanvas();
+    } else {
+      appState.isPanning = true;
+      appState.startPanX = evt.clientX - appState.panX;
+      appState.startPanY = evt.clientY - appState.panY;
+    }
+    return;
+  }
+
   if (evt.button === 0) {
     pushHistoryState();
     const activeInst = getActiveInstance();
 
     if (nearIdx !== -1) {
-      // Clicked on existing keypoint -> Start dragging & select
       appState.selectedKptIndex = nearIdx;
       appState.isDraggingKpt = true;
       appState.dragKptIndex = nearIdx;
     } else {
-      // Clicked in open space -> Place current selected keypoint
       const kptIdx = appState.selectedKptIndex;
-
       if (appState.batchMode) {
         let targetCowIdx = -1;
         const candidateIndices = [];
@@ -1066,13 +1603,11 @@ function onCanvasMouseDown(evt) {
         });
 
         if (candidateIndices.length === 0) {
-          // All existing cows already have this keypoint -> Auto-create a new cow instance!
           appState.instances.push(createEmptyInstance());
           targetCowIdx = appState.instances.length - 1;
         } else if (candidateIndices.length === 1) {
           targetCowIdx = candidateIndices[0];
         } else {
-          // Multiple candidate cows don't have this keypoint -> Find closest cow to (coords.x, coords.y)
           let minDistance = Infinity;
           candidateIndices.forEach(i => {
             const inst = appState.instances[i];
@@ -1101,13 +1636,11 @@ function onCanvasMouseDown(evt) {
         appState.dragKptIndex = kptIdx;
         autoCalculateBbox();
       } else {
-        // Single cow mode
         activeInst.keypoints[kptIdx] = { x: coords.x, y: coords.y, v: 2 };
         appState.isDraggingKpt = true;
         appState.dragKptIndex = kptIdx;
         autoCalculateBbox();
 
-        // AUTO-ADVANCE to NEXT keypoint if toggle is ON!
         if (appState.autoNextKpt) {
           const currentPos = LOGICAL_KEYPOINT_CYCLE_ORDER.indexOf(appState.selectedKptIndex);
           const nextPos = (currentPos + 1) % LOGICAL_KEYPOINT_CYCLE_ORDER.length;
@@ -1134,6 +1667,153 @@ function onCanvasMouseMove(evt) {
     return;
   }
 
+  if (!appState.currentImageObj) return;
+  const imgW = appState.currentImageObj.width;
+  const imgH = appState.currentImageObj.height;
+
+  // DETECT MODE MOUSE MOVE
+  if (appState.mode === "detect") {
+    // 1. Drawing new box
+    if (appState.isDrawingDetectBox) {
+      const coords = getNormalizedImageCoords(evt);
+      appState.detectBoxCurrent = { x: coords.x, y: coords.y, px: coords.px, py: coords.py };
+      drawCanvas();
+      return;
+    }
+
+    // 2. Dragging rotate handle
+    if (appState.isDraggingBoxRotate) {
+      const coords = getNormalizedImageCoords(evt);
+      const activeInst = getActiveInstance();
+      const centerPx = activeInst.bbox[0] * imgW;
+      const centerPy = activeInst.bbox[1] * imgH;
+      const rad = Math.atan2(coords.py - centerPy, coords.px - centerPx) + Math.PI / 2;
+      let deg = (rad * 180) / Math.PI;
+      if (deg > 180) deg -= 360;
+      if (deg < -180) deg += 360;
+      activeInst.angle = Math.round(deg);
+      appState.isDirty = true;
+      drawCanvas();
+      updateDetectInfoPanel();
+      return;
+    }
+
+    // 3. Dragging box center (moving)
+    if (appState.isDraggingBoxCenter && appState.dragInitialBbox) {
+      const coords = getNormalizedImageCoords(evt);
+      const activeInst = getActiveInstance();
+      const dx = coords.x - appState.dragStartMouseX;
+      const dy = coords.y - appState.dragStartMouseY;
+      activeInst.bbox[0] = Math.max(0.01, Math.min(0.99, appState.dragInitialBbox[0] + dx));
+      activeInst.bbox[1] = Math.max(0.01, Math.min(0.99, appState.dragInitialBbox[1] + dy));
+      appState.isDirty = true;
+      drawCanvas();
+      updateDetectInfoPanel();
+      return;
+    }
+
+    // 4. Dragging handle (resizing 8 points with independent edges)
+    if (appState.isDraggingBoxCorner !== -1 && appState.dragInitialBbox) {
+      const coords = getNormalizedImageCoords(evt);
+      const activeInst = getActiveInstance();
+      const handleIdx = appState.isDraggingBoxCorner;
+
+      const [initCx, initCy, initW, initH] = appState.dragInitialBbox;
+      const initCenterPx = initCx * imgW;
+      const initCenterPy = initCy * imgH;
+      const initBoxW = Math.max(10, initW * imgW);
+      const initBoxH = Math.max(10, initH * imgH);
+
+      const angle = appState.dragInitialAngle !== undefined ? appState.dragInitialAngle : (activeInst.angle || 0);
+      const rad = (-angle * Math.PI) / 180;
+
+      // Mouse vector relative to initial center
+      const dx = coords.px - initCenterPx;
+      const dy = coords.py - initCenterPy;
+
+      // Mouse in initial local coordinate system
+      const localX = dx * Math.cos(rad) - dy * Math.sin(rad);
+      const localY = dx * Math.sin(rad) + dy * Math.cos(rad);
+
+      let x1 = -initBoxW / 2;
+      let x2 = initBoxW / 2;
+      let y1 = -initBoxH / 2;
+      let y2 = initBoxH / 2;
+
+      const minW = Math.max(12, 0.015 * imgW);
+      const minH = Math.max(12, 0.015 * imgH);
+
+      // Handle definitions:
+      // 0: TL, 1: T, 2: TR, 3: R, 4: BR, 5: B, 6: BL, 7: L
+      if (handleIdx === 0) { // TL
+        x1 = Math.min(localX, x2 - minW);
+        y1 = Math.min(localY, y2 - minH);
+      } else if (handleIdx === 1) { // T: kéo trên, dưới cố định
+        y1 = Math.min(localY, y2 - minH);
+      } else if (handleIdx === 2) { // TR
+        x2 = Math.max(localX, x1 + minW);
+        y1 = Math.min(localY, y2 - minH);
+      } else if (handleIdx === 3) { // R: kéo phải, trái cố định
+        x2 = Math.max(localX, x1 + minW);
+      } else if (handleIdx === 4) { // BR
+        x2 = Math.max(localX, x1 + minW);
+        y2 = Math.max(localY, y1 + minH);
+      } else if (handleIdx === 5) { // B: kéo dưới, trên cố định
+        y2 = Math.max(localY, y1 + minH);
+      } else if (handleIdx === 6) { // BL
+        x1 = Math.min(localX, x2 - minW);
+        y2 = Math.max(localY, y1 + minH);
+      } else if (handleIdx === 7) { // L: kéo trái, phải cố định
+        x1 = Math.min(localX, x2 - minW);
+      }
+
+      const newBoxW = x2 - x1;
+      const newBoxH = y2 - y1;
+      const localMidX = (x1 + x2) / 2;
+      const localMidY = (y1 + y2) / 2;
+
+      // Rotate local midpoint displacement back to global image coordinates
+      const radFwd = (angle * Math.PI) / 180;
+      const newCenterPx = initCenterPx + localMidX * Math.cos(radFwd) - localMidY * Math.sin(radFwd);
+      const newCenterPy = initCenterPy + localMidX * Math.sin(radFwd) + localMidY * Math.cos(radFwd);
+
+      activeInst.bbox[0] = Math.max(0.005, Math.min(0.995, newCenterPx / imgW));
+      activeInst.bbox[1] = Math.max(0.005, Math.min(0.995, newCenterPy / imgH));
+      activeInst.bbox[2] = Math.max(0.01, Math.min(1.0, newBoxW / imgW));
+      activeInst.bbox[3] = Math.max(0.01, Math.min(1.0, newBoxH / imgH));
+
+      canvas.style.cursor = getResizeCursorForHandle(handleIdx, angle);
+      appState.isDirty = true;
+      drawCanvas();
+      updateDetectInfoPanel();
+      return;
+    }
+
+    // Hover cursor updates when idle in detect mode
+    const activeInst = getActiveInstance();
+    const coords = getNormalizedImageCoords(evt);
+    if (activeInst && activeInst.bbox) {
+      if (isClickOnRotateHandle(coords.px, coords.py, activeInst, imgW, imgH)) {
+        canvas.style.cursor = "grab";
+      } else {
+        const handleIdx = getClickedCornerIndex(coords.px, coords.py, activeInst, imgW, imgH);
+        if (handleIdx !== -1) {
+          canvas.style.cursor = getResizeCursorForHandle(handleIdx, activeInst.angle || 0);
+        } else if (pointInRotatedBox(coords.px, coords.py, activeInst, imgW, imgH)) {
+          canvas.style.cursor = "move";
+        } else {
+          canvas.style.cursor = "crosshair";
+        }
+      }
+    } else {
+      canvas.style.cursor = "crosshair";
+    }
+
+    drawCanvas();
+    return;
+  }
+
+  // POSE MODE MOUSE MOVE
   if (appState.isDraggingKpt && appState.dragKptIndex !== -1) {
     appState.isDirty = true;
     const coords = getNormalizedImageCoords(evt);
@@ -1150,12 +1830,79 @@ function onCanvasMouseMove(evt) {
 
 function onCanvasMouseUp(evt) {
   appState.isPanning = false;
+
+  if (appState.mode === "detect") {
+    if (appState.isDrawingDetectBox && appState.detectBoxStart && appState.detectBoxCurrent) {
+      appState.isDrawingDetectBox = false;
+      const minX = Math.min(appState.detectBoxStart.x, appState.detectBoxCurrent.x);
+      const maxX = Math.max(appState.detectBoxStart.x, appState.detectBoxCurrent.x);
+      const minY = Math.min(appState.detectBoxStart.y, appState.detectBoxCurrent.y);
+      const maxY = Math.max(appState.detectBoxStart.y, appState.detectBoxCurrent.y);
+      const w = maxX - minX;
+      const h = maxY - minY;
+
+      if (w > 0.015 && h > 0.015) {
+        const cx = (minX + maxX) / 2;
+        const cy = (minY + maxY) / 2;
+        const newInst = {
+          bbox: [cx, cy, w, h],
+          angle: 0.0,
+          keypoints: Array.from({ length: 17 }, () => ({ x: 0, y: 0, v: 0 }))
+        };
+
+        // If the only cow instance was default empty without keypoints, replace it
+        if (appState.instances.length === 1 && appState.instances[0].keypoints && appState.instances[0].keypoints.every(k => k.v === 0) && appState.instances[0].angle === 0 && appState.instances[0].bbox[0] === 0.5 && appState.instances[0].bbox[1] === 0.5) {
+          appState.instances = [newInst];
+          appState.activeInstanceIndex = 0;
+        } else {
+          appState.instances.push(newInst);
+          appState.activeInstanceIndex = appState.instances.length - 1;
+        }
+
+        appState.isDirty = true;
+        renderInstanceTabs();
+        updateDetectInfoPanel();
+        showToast(`📦 Đã tạo khung Bò #${appState.activeInstanceIndex + 1}`, "info");
+      }
+      appState.detectBoxStart = null;
+      appState.detectBoxCurrent = null;
+    }
+
+    appState.isDraggingBoxCenter = false;
+    appState.isDraggingBoxRotate = false;
+    appState.isDraggingBoxCorner = -1;
+    appState.dragInitialBbox = null;
+    appState.dragInitialAngle = null;
+    drawCanvas();
+    return;
+  }
+
   appState.isDraggingKpt = false;
   appState.dragKptIndex = -1;
 }
 
 function onCanvasWheel(evt) {
   evt.preventDefault();
+
+  // If in Detect mode and NOT holding Ctrl -> Rotate active box!
+  if (appState.mode === "detect" && !evt.ctrlKey) {
+    const activeInst = getActiveInstance();
+    if (activeInst && activeInst.bbox) {
+      pushHistoryState();
+      // Mouse wheel down (deltaY > 0) -> rotate right (+5°); wheel up (deltaY < 0) -> rotate left (-5°)
+      const delta = evt.deltaY > 0 ? 5 : -5;
+      let angle = (activeInst.angle || 0) + delta;
+      if (angle > 180) angle -= 360;
+      if (angle < -180) angle += 360;
+      activeInst.angle = Math.round(angle * 10) / 10;
+      appState.isDirty = true;
+      drawCanvas();
+      updateDetectInfoPanel();
+      return;
+    }
+  }
+
+  // Zoom Canvas (holding Ctrl or in Pose mode)
   const zoomFactor = evt.deltaY < 0 ? 1.15 : 0.85;
 
   const rect = canvas.getBoundingClientRect();
@@ -1233,7 +1980,10 @@ async function saveAnnotation(options = {}) {
         dataset: appState.dataset,
         path: imgMeta.path,
         instances: appState.instances,
-        source: saveSource
+        source: saveSource,
+        mode: appState.mode,
+        annotator: getAnnotatorName(),
+        device: navigator.userAgent || ""
       })
     });
     const result = await res.json();
@@ -1258,8 +2008,6 @@ async function saveAnnotation(options = {}) {
         }
       }
 
-
-
       updateProgressStats();
 
       // Auto-refresh daily stats modal live if open
@@ -1269,9 +2017,10 @@ async function saveAnnotation(options = {}) {
       }
 
       if (silent) {
-        showToast(`💾 Đã tự động lưu: ${imgMeta.name}`, "success");
+        showToast(`💾 Đã tự động lưu (${appState.mode === "detect" ? "Detect" : "Pose"}): ${imgMeta.name}`, "success");
       } else {
-        showToast(`Lưu nhãn thành công (${appState.instances.length} con bò)!`, "success");
+        const modeLabel = appState.mode === "detect" ? "Detect (Khung OBB)" : "Pose (17 Khớp)";
+        showToast(`💾 Lưu nhãn ${modeLabel} thành công (${appState.instances.length} con bò)!`, "success");
       }
       return true;
     } else {
@@ -1303,7 +2052,16 @@ async function autoPredict() {
     if (result.success && result.instances && result.instances.length > 0) {
       appState.isDirty = true;
       appState.annotationSource = result.source || "ai_v7_pose";
-      appState.instances = result.instances;
+      appState.instances = result.instances.map(inst => {
+        let kpts = inst.keypoints ? [...inst.keypoints] : [];
+        while (kpts.length < 17) {
+          kpts.push({ x: 0, y: 0, v: 0 });
+        }
+        return {
+          ...inst,
+          keypoints: kpts
+        };
+      });
       appState.activeInstanceIndex = 0;
       showToast(`✨ AI đã phát hiện & chấm xong ${result.instances.length} con bò!`, "success");
       renderKeypointPalette();
@@ -1509,56 +2267,299 @@ function onKeyDown(evt) {
     closeDailyStatsModal();
   }
 
-  // Keypoint selection keys 1..9, 0, Q, W, E, R, T, Y
-  const keyMap = {
-    "1": 0, "2": 1, "3": 2, "4": 3, "5": 4, "6": 5, "7": 6, "8": 7, "9": 8, "0": 9,
-    "Q": 10, "W": 11, "E": 12, "T": 13, "Y": 14, "U": 15
-  };
-  if (keyMap[key] !== undefined) {
-    selectKeypoint(keyMap[key]);
+  if (evt.key === "Delete") {
+    evt.preventDefault();
+    deleteCowInstance();
+    return;
+  }
+
+  // Keypoint selection keys 1..9, 0, Q, W, E, T, Y, U, I only in Pose mode
+  if (appState.mode === "pose") {
+    const keyMap = {
+      "1": 0, "2": 1, "3": 2, "4": 3, "5": 4, "6": 5, "7": 6, "8": 7, "9": 8, "0": 9,
+      "Q": 10, "W": 11, "E": 12, "T": 13, "Y": 14, "U": 15, "I": 16
+    };
+    if (keyMap[key] !== undefined) {
+      selectKeypoint(keyMap[key]);
+    }
   }
 }
 
-// Daily Stats Modal Handlers
+// Annotator Machine Name Management
+async function initAnnotatorName() {
+  const inputEl = document.getElementById("input-annotator-name");
+  let savedName = localStorage.getItem("cow_annotator_machine_name");
+  
+  if (!savedName) {
+    try {
+      const res = await fetch("/api/client-info");
+      if (res.ok) {
+        const info = await res.json();
+        savedName = info.default_name || `Máy (${info.client_ip || 'LAN'})`;
+        localStorage.setItem("cow_annotator_machine_name", savedName);
+      }
+    } catch (e) {}
+  }
+  
+  if (!savedName) {
+    savedName = "🖥️ Máy Chủ (Chính)";
+    localStorage.setItem("cow_annotator_machine_name", savedName);
+  }
+
+  if (inputEl) {
+    inputEl.value = savedName;
+    inputEl.addEventListener("change", (e) => {
+      const val = e.target.value.trim() || "Máy";
+      localStorage.setItem("cow_annotator_machine_name", val);
+      showToast(`Đã đổi tên máy: ${val}`, "info");
+      const hint = document.getElementById("stats-current-machine-label");
+      if (hint) hint.innerText = val;
+    });
+  }
+}
+
+function getAnnotatorName() {
+  return localStorage.getItem("cow_annotator_machine_name") || "🖥️ Máy Chủ (Chính)";
+}
+
+// Daily & Machine Stats Modal Handlers
+let _currentStatsData = null;
+let _activeStatTab = 'daily'; // 'daily' or 'machines'
+let _filterMachine = 'all';
+let _filterMode = 'all'; // 'all', 'pose', 'detect'
+
+function switchStatTab(tabName) {
+  _activeStatTab = tabName;
+  const tabDaily = document.getElementById("tab-stat-daily");
+  const tabMachines = document.getElementById("tab-stat-machines");
+  if (tabDaily) tabDaily.classList.toggle("active", tabName === 'daily');
+  if (tabMachines) tabMachines.classList.toggle("active", tabName === 'machines');
+  renderStatsView();
+}
+
+function applyStatsFilters() {
+  const selMachine = document.getElementById("stats-filter-machine");
+  const selMode = document.getElementById("stats-filter-mode");
+  _filterMachine = selMachine ? selMachine.value : 'all';
+  _filterMode = selMode ? selMode.value : 'all';
+
+  // Highlight machine cards
+  document.querySelectorAll(".machine-card").forEach(c => {
+    const mName = c.getAttribute("data-machine");
+    c.classList.toggle("selected", _filterMachine === mName);
+  });
+
+  renderStatsView();
+}
+
+function selectMachineFilter(machineName) {
+  const selMachine = document.getElementById("stats-filter-machine");
+  if (selMachine) {
+    selMachine.value = (_filterMachine === machineName) ? 'all' : machineName;
+  }
+  applyStatsFilters();
+}
+
 async function openDailyStatsModal() {
   const modal = document.getElementById("modal-daily-stats");
   if (!modal) return;
 
   modal.classList.remove("hidden");
+  const curName = getAnnotatorName();
+  const curLabel = document.getElementById("stats-current-machine-label");
+  if (curLabel) curLabel.innerText = curName;
+
   const tbody = document.getElementById("daily-stats-tbody");
   if (tbody) {
-    tbody.innerHTML = `<tr><td colspan="5" style="text-align: center; color: var(--text-muted); padding: 20px;">Đang tính toán tổng hợp dữ liệu từ tất cả bộ dữ liệu...</td></tr>`;
+    tbody.innerHTML = `<tr><td colspan="6" style="text-align: center; color: var(--text-muted); padding: 20px;">Đang tính toán tổng hợp dữ liệu từ tất cả bộ dữ liệu...</td></tr>`;
   }
 
   try {
     const res = await fetch(`/api/daily-stats?_t=${Date.now()}`, {
       headers: { 'Cache-Control': 'no-cache', 'Pragma': 'no-cache' }
     });
-    if (!res.ok) {
-      throw new Error(`HTTP error ${res.status}`);
-    }
+    if (!res.ok) throw new Error(`HTTP error ${res.status}`);
     const data = await res.json();
-    console.log("Daily Stats API Response:", data);
+    _currentStatsData = data;
+    console.log("Daily & Machine Stats API Response:", data);
 
-    const totals = data.totals || { files: 0, cows: 0, keypoints: 0 };
+    const totals = data.totals || { files: 0, pose_files: 0, detect_files: 0, cows: 0, pose_cows: 0, detect_cows: 0, keypoints: 0, machines_count: 1 };
+    
+    // 1. Top Summary Banner
     const elFiles = document.getElementById("stat-total-files");
+    const elPoseFiles = document.getElementById("stat-pose-files");
+    const elDetFiles = document.getElementById("stat-detect-files");
     const elCows = document.getElementById("stat-total-cows");
+    const elPoseCows = document.getElementById("stat-pose-cows");
+    const elDetCows = document.getElementById("stat-detect-cows");
     const elKpts = document.getElementById("stat-total-kpts");
+    const elMachines = document.getElementById("stat-total-machines");
+    const elSubMachines = document.getElementById("stat-sub-machines");
 
     if (elFiles) elFiles.textContent = (totals.files || 0).toLocaleString();
+    if (elPoseFiles) elPoseFiles.textContent = `🦴 ${(totals.pose_files || 0).toLocaleString()} Pose`;
+    if (elDetFiles) elDetFiles.textContent = `📦 ${(totals.detect_files || 0).toLocaleString()} Detect`;
+
     if (elCows) elCows.textContent = (totals.cows || 0).toLocaleString();
+    if (elPoseCows) elPoseCows.textContent = `🦴 ${(totals.pose_cows || 0).toLocaleString()} Pose`;
+    if (elDetCows) elDetCows.textContent = `📦 ${(totals.detect_cows || 0).toLocaleString()} Detect`;
+
     if (elKpts) elKpts.textContent = (totals.keypoints || 0).toLocaleString();
+    if (elMachines) elMachines.textContent = `${totals.machines_count || 1} máy`;
+    if (elSubMachines) elSubMachines.textContent = `${(data.machines || []).length} thiết bị ghi nhận`;
 
-    const dailyList = data.daily || [];
-    if (!tbody) return;
+    // 2. Machine Breakdown Cards
+    renderMachineCards(data.machines || [], totals.files || 1);
 
-    if (dailyList.length === 0) {
-      tbody.innerHTML = `<tr><td colspan="5" style="text-align: center; color: var(--text-muted); padding: 20px;">Chưa có lịch sử chấm nhãn</td></tr>`;
+    // 3. Populate Machine Filter Dropdown
+    populateMachineDropdown(data.machines || []);
+
+    // 4. Render Table
+    renderStatsView();
+
+  } catch (err) {
+    if (tbody) {
+      tbody.innerHTML = `<tr><td colspan="6" style="text-align: center; color: #f87171; padding: 20px;">Lỗi khi tải dữ liệu lịch sử: ${err.message}</td></tr>`;
+    }
+  }
+}
+
+function renderMachineCards(machines, grandTotalFiles) {
+  const container = document.getElementById("stats-machines-container");
+  if (!container) return;
+
+  if (machines.length === 0) {
+    container.innerHTML = `<div class="machine-loading">Chưa có máy nào ghi nhận</div>`;
+    return;
+  }
+
+  container.innerHTML = machines.map(m => {
+    const pct = Math.min(100, Math.round((m.files / Math.max(1, grandTotalFiles)) * 100));
+    const isSelected = (_filterMachine === m.name);
+    const safeName = m.name.replace(/"/g, '&quot;');
+    return `
+      <div class="machine-card ${isSelected ? 'selected' : ''}" data-machine="${safeName}" onclick="selectMachineFilter('${safeName}')" title="Nhấn để lọc xem riêng lịch sử máy ${safeName}">
+        <div class="machine-card-header">
+          <span class="machine-name-text">💻 ${m.name}</span>
+          <span class="machine-pct-pill">${pct}% (${(m.files || 0).toLocaleString()} ảnh)</span>
+        </div>
+        <div class="machine-card-stats">
+          <span style="color:#38bdf8; font-weight:700">🦴 ${m.pose_files || 0} Pose</span>
+          <span>•</span>
+          <span style="color:#4ade80; font-weight:700">📦 ${m.detect_files || 0} Detect</span>
+          <span>•</span>
+          <span style="color:#cbd5e1">🐄 ${m.cows || 0} bò</span>
+        </div>
+        <div style="width:100%; height:4px; background:rgba(255,255,255,0.08); border-radius:2px; margin-top:2px; overflow:hidden">
+          <div style="width:${pct}%; height:100%; background:#38bdf8"></div>
+        </div>
+      </div>
+    `;
+  }).join("");
+}
+
+function populateMachineDropdown(machines) {
+  const sel = document.getElementById("stats-filter-machine");
+  if (!sel) return;
+  const curVal = sel.value;
+  sel.innerHTML = `<option value="all">🌐 Tất cả các máy (${machines.length})</option>` +
+    machines.map(m => `<option value="${m.name.replace(/"/g, '&quot;')}">💻 ${m.name} (${m.files} ảnh)</option>`).join("");
+  sel.value = curVal || 'all';
+}
+
+function renderStatsView() {
+  if (!_currentStatsData) return;
+  const tbody = document.getElementById("daily-stats-tbody");
+  const thead = document.getElementById("daily-stats-thead");
+  if (!tbody || !thead) return;
+
+  if (_activeStatTab === 'machines') {
+    // Render Machines Breakdown Table
+    thead.innerHTML = `
+      <tr>
+        <th>💻 Máy / Người chấm</th>
+        <th>🖼️ Tổng ảnh</th>
+        <th>🦴 Ảnh Pose</th>
+        <th>📦 Ảnh Detect</th>
+        <th>🐄 Số con bò</th>
+        <th>📍 Keypoints</th>
+        <th>⏱️ Hoạt động gần nhất</th>
+        <th>📊 Đóng góp (%)</th>
+      </tr>
+    `;
+
+    const machines = (_currentStatsData.machines || []).filter(m => {
+      if (_filterMachine !== 'all' && m.name !== _filterMachine) return false;
+      if (_filterMode === 'pose' && (m.pose_files || 0) === 0) return false;
+      if (_filterMode === 'detect' && (m.detect_files || 0) === 0) return false;
+      return true;
+    });
+
+    if (machines.length === 0) {
+      tbody.innerHTML = `<tr><td colspan="8" style="text-align: center; color: var(--text-muted); padding: 20px;">Không có dữ liệu máy phù hợp với bộ lọc</td></tr>`;
       return;
     }
 
-    const maxFiles = Math.max(...dailyList.map(d => d.files || 0), 1);
+    const totalFilesAll = _currentStatsData.totals.files || 1;
+    tbody.innerHTML = "";
+    machines.forEach(m => {
+      const tr = document.createElement("tr");
+      const pct = Math.min(100, Math.round((m.files / Math.max(1, totalFilesAll)) * 100));
+      tr.innerHTML = `
+        <td style="font-weight: 700; color: #f8fafc;">💻 ${m.name}</td>
+        <td style="font-weight: 700; color: #38bdf8;">${(m.files || 0).toLocaleString()} ảnh</td>
+        <td style="color: #38bdf8; font-weight: 600;">🦴 ${(m.pose_files || 0).toLocaleString()}</td>
+        <td style="color: #4ade80; font-weight: 600;">📦 ${(m.detect_files || 0).toLocaleString()}</td>
+        <td>${(m.cows || 0).toLocaleString()} con</td>
+        <td style="color: #4ade80;">${(m.keypoints || 0).toLocaleString()} điểm</td>
+        <td style="color: var(--text-muted); font-size: 11.5px;">${m.last_active || 'N/A'} (${m.active_days_count || 1} ngày)</td>
+        <td style="vertical-align: middle; width: 130px;">
+          <div style="display:flex; align-items:center; gap:6px;">
+            <div style="flex:1; height: 6px; background: rgba(255,255,255,0.1); border-radius: 3px; overflow: hidden;">
+              <div style="width: ${pct}%; height: 100%; background: #38bdf8;"></div>
+            </div>
+            <span style="font-size:11px; font-weight:700; color:#38bdf8">${pct}%</span>
+          </div>
+        </td>
+      `;
+      tbody.appendChild(tr);
+    });
+
+  } else {
+    // Render Daily History Table
+    thead.innerHTML = `
+      <tr>
+        <th>📅 Ngày chấm</th>
+        <th>🖼️ Số ảnh đã chấm</th>
+        <th>💻 Máy / Người chấm</th>
+        <th>🐄 Số con bò</th>
+        <th>📍 Keypoints</th>
+        <th>📊 Tiến độ</th>
+      </tr>
+    `;
+
     const todayStr = new Date().toISOString().split('T')[0];
+    const dailyList = (_currentStatsData.daily || []).filter(item => {
+      if (_filterMachine !== 'all') {
+        const mObj = (item.machines || {})[_filterMachine];
+        if (!mObj || mObj.files === 0) return false;
+      }
+      if (_filterMode === 'pose' && (item.pose_files || 0) === 0) return false;
+      if (_filterMode === 'detect' && (item.detect_files || 0) === 0) return false;
+      return true;
+    });
+
+    if (dailyList.length === 0) {
+      tbody.innerHTML = `<tr><td colspan="6" style="text-align: center; color: var(--text-muted); padding: 20px;">Không có dữ liệu ngày phù hợp với bộ lọc</td></tr>`;
+      return;
+    }
+
+    const maxFiles = Math.max(...dailyList.map(d => {
+      if (_filterMachine !== 'all') {
+        return ((d.machines || {})[_filterMachine] || {}).files || 0;
+      }
+      return d.files || 0;
+    }), 1);
 
     tbody.innerHTML = "";
     dailyList.forEach(item => {
@@ -1566,18 +2567,45 @@ async function openDailyStatsModal() {
       const isToday = item.date === todayStr;
       if (isToday) tr.className = "today-row";
 
-      const files = item.files || 0;
-      const cows = item.cows || 0;
-      const kpts = item.keypoints || 0;
+      let files = item.files || 0;
+      let poseFiles = item.pose_files || 0;
+      let detectFiles = item.detect_files || 0;
+      let cows = item.cows || 0;
+      let kpts = item.keypoints || 0;
+
+      // If filtered by machine, show only that machine's stats for this date
+      if (_filterMachine !== 'all') {
+        const mObj = (item.machines || {})[_filterMachine] || {};
+        files = mObj.files || 0;
+        poseFiles = mObj.pose_files || 0;
+        detectFiles = mObj.detect_files || 0;
+        cows = mObj.cows || 0;
+        kpts = mObj.keypoints || 0;
+      }
+
       const pct = Math.min(100, Math.round((files / maxFiles) * 100));
       const dateDisplay = isToday ? `🌟 ${item.date} (Hôm nay)` : item.date;
 
+      // Build machine chips
+      const machineChipsHtml = Object.entries(item.machines || {}).map(([mName, mStats]) => {
+        if (_filterMachine !== 'all' && mName !== _filterMachine) return '';
+        return `<span class="machine-chip" title="${mName}: ${mStats.files} ảnh (${mStats.pose_files} Pose, ${mStats.detect_files} Detect)">💻 ${mName}: <strong>${mStats.files}</strong></span>`;
+      }).filter(Boolean).join(" ");
+
       tr.innerHTML = `
         <td style="font-weight: 600;">${dateDisplay}</td>
-        <td style="font-weight: 700; color: #38bdf8;">${files.toLocaleString()} ảnh</td>
+        <td>
+          <div style="font-weight: 700; color: #38bdf8;">${files.toLocaleString()} ảnh</div>
+          <div style="font-size: 11px; color: var(--text-muted); display:flex; gap:6px; margin-top:2px;">
+            <span style="color:#38bdf8">🦴 ${poseFiles} Pose</span>
+            <span>•</span>
+            <span style="color:#4ade80">📦 ${detectFiles} Detect</span>
+          </div>
+        </td>
+        <td>${machineChipsHtml || '<span style="color:var(--text-muted)">-</span>'}</td>
         <td>${cows.toLocaleString()} con</td>
         <td style="color: #4ade80;">${kpts.toLocaleString()} điểm</td>
-        <td style="vertical-align: middle; width: 140px;">
+        <td style="vertical-align: middle; width: 130px;">
           <div style="width: 100%; height: 6px; background: rgba(255,255,255,0.1); border-radius: 3px; overflow: hidden;">
             <div style="width: ${pct}%; height: 100%; background: ${isToday ? '#22c55e' : '#38bdf8'};"></div>
           </div>
@@ -1585,9 +2613,6 @@ async function openDailyStatsModal() {
       `;
       tbody.appendChild(tr);
     });
-
-  } catch (err) {
-    tbody.innerHTML = `<tr><td colspan="5" style="text-align: center; color: #f87171; padding: 20px;">Lỗi khi tải dữ liệu lịch sử</td></tr>`;
   }
 }
 

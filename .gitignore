@@ -147,13 +147,26 @@ desktop.ini
 datasets/
 data/sources/
 data/mang an/
+docs/video*/
+docs/video kh*/
 *.odp
 *.drawio.bkp
 docs/.$*
 docs/extracted_media/
+docs/**/extracted_media/
+docs/**/build_artifacts/
+*.bak.*
 docs/odp_extracted.txt
 test_hl.*
 
 # ---- Vendored repository / external checkout ----
 /xtcocoapi/
+
+# ---- Presentation App / Web ----
+node_modules/
+**/node_modules/
+presentation-app/dist/
+.opencode-v2/
+data/annotation_machine_logs.jsonl
+
 

@@ -50,6 +50,7 @@ class Visualizer:
         current_count = len(boxes)
         focus_id = getattr(config, "focused_cow_id", None)
         is_health_mode = getattr(config, "layer_health", True)
+        is_behavior_mode = getattr(config, "layer_behavior", True)
 
         # Build fast lookup for health summaries
         health_by_tid = {}
@@ -69,10 +70,10 @@ class Visualizer:
                 if loco_score == 3 or h_status == "ALERT_LAMENESS_SEVERE":
                     # 🔴 Điểm 3: Què rất nặng (Màu Đỏ)
                     return (40, 40, 255), (60, 60, 255), h_sum
-                elif loco_score == 2:
+                elif loco_score == 2 or h_status == "WARN_LAMENESS_MODERATE":
                     # 🟠 Điểm 2: Què rõ rệt (Màu Cam)
                     return (0, 140, 255), (0, 165, 255), h_sum
-                elif loco_score == 1 or "WARN" in h_status:
+                elif loco_score == 1 or h_status == "WARN_LAMENESS_MILD":
                     # 🟡 Điểm 1: Khập khiễng nhẹ (Màu Vàng)
                     return (0, 215, 255), (0, 230, 255), h_sum
                 elif "ALERT" in h_status:
@@ -196,10 +197,12 @@ class Visualizer:
 
                 # Focus Target Header Banner
                 if focus_id == t_id:
-                    focus_banner = f"🎯 [TARGET FOCUS: COW #{t_id}]"
+                    beh_desc = h_sum.get("behavior", "Dung").split("(")[0].strip() if h_sum else "Dung"
+                    focus_banner = f"🎯 [TARGET FOCUS: COW #{t_id} | {beh_desc.upper()}]"
                     fb_y = max(18, y1 - 28)
-                    cv2.rectangle(canvas, (x1, fb_y - 16), (x1 + 220, fb_y + 4), (10, 20, 30), -1)
-                    cv2.rectangle(canvas, (x1, fb_y - 16), (x1 + 220, fb_y + 4), (0, 242, 254), 1)
+                    (fb_w, fb_h), _ = cv2.getTextSize(focus_banner, cv2.FONT_HERSHEY_SIMPLEX, 0.44, 1)
+                    cv2.rectangle(canvas, (x1, fb_y - 16), (x1 + fb_w + 14, fb_y + 4), (10, 20, 30), -1)
+                    cv2.rectangle(canvas, (x1, fb_y - 16), (x1 + fb_w + 14, fb_y + 4), (0, 242, 254), 1)
                     cv2.putText(canvas, focus_banner, (x1 + 6, fb_y - 3), cv2.FONT_HERSHEY_SIMPLEX, 0.44, (0, 242, 254), 1, cv2.LINE_AA)
 
                 # ID Tag with OBB Angle Readout & Ear Tag ID
@@ -210,35 +213,52 @@ class Visualizer:
                     is_tag_locked = bool(h_sum.get("is_eartag_locked", False)) if (h_sum and isinstance(h_sum, dict)) else False
                     obb_str = f" [{abs(obb_angle_deg):.0f}°]" if is_obb_mode and abs(obb_angle_deg) > 0.5 else ""
 
+                    # Locomotion Status Badge on Top Header (Instant visibility)
+                    loco_badge = ""
+                    beh_code = h_sum.get("behavior_code", "standing") if (h_sum and isinstance(h_sum, dict)) else "standing"
+                    beh_ascii = {"walking": "Di lai", "standing": "Dung", "lying": "Nam", "feeding": "An co"}.get(beh_code, "Dung")
+                    if is_health_mode and h_sum:
+                        l_sc = h_sum.get("locomotion_score", 0)
+                        h_st = h_sum.get("health_status", "HEALTHY")
+                        if l_sc == 3 or h_st == "ALERT_LAMENESS_SEVERE":
+                            loco_badge = f" | [!] QUE CAP 3 ({beh_ascii})"
+                        elif l_sc == 2 or h_st == "WARN_LAMENESS_MODERATE":
+                            loco_badge = f" | [!] QUE CAP 2 ({beh_ascii})"
+                        elif l_sc == 1 or h_st == "WARN_LAMENESS_MILD":
+                            loco_badge = f" | [~] DIEM 1-KHAP KHIENG ({beh_ascii})"
+                        else:
+                            loco_badge = f" | [OK] DIEM 0-KHOE ({beh_ascii})"
+                    elif is_behavior_mode and h_sum:
+                        loco_badge = f" | [{beh_ascii.upper()}]"
+
                     if cow_tag and is_tag_locked:
-                        tag_text = f"Bò #{cow_tag} [🏷️ LOCKED] ({b_conf:.2f}){obb_str}"
+                        tag_text = f"Bo #{cow_tag} [LOCKED]{loco_badge}{obb_str}"
                         tag_border_color = (0, 230, 255)  # Gold border
                         tag_bg_color = (15, 25, 40)
                     elif cow_tag:
-                        tag_text = f"Cow #{t_id} [TAG #{cow_tag}] ({b_conf:.2f}){obb_str}" if config.enable_tracking else f"Cow [TAG #{cow_tag}] ({b_conf:.2f}){obb_str}"
+                        tag_text = f"Cow #{t_id} [TAG #{cow_tag}]{loco_badge}{obb_str}"
                         tag_border_color = cow_color
                         tag_bg_color = (15, 20, 30)
                     else:
-                        tag_text = f"Cow #{t_id} ({b_conf:.2f}){obb_str}" if config.enable_tracking else f"Cow ({b_conf:.2f}){obb_str}"
+                        tag_text = f"Cow #{t_id}{loco_badge}{obb_str}" if config.enable_tracking else f"Cow{loco_badge}{obb_str}"
                         tag_border_color = cow_color
                         tag_bg_color = (15, 20, 30)
 
-                    (tw, th), _ = cv2.getTextSize(tag_text, cv2.FONT_HERSHEY_SIMPLEX, 0.42, 1)
+                    (tw, th), _ = cv2.getTextSize(tag_text, cv2.FONT_HERSHEY_SIMPLEX, 0.40, 1)
                     tag_x2 = min(w - 1, x1 + tw + 12)
 
                     cv2.rectangle(canvas, (x1, tag_y1), (tag_x2, tag_y2), tag_bg_color, -1)
                     cv2.rectangle(canvas, (x1, tag_y1), (tag_x2, tag_y2), tag_border_color, 1)
                     if cow_tag and is_tag_locked:
                         cv2.circle(canvas, (x1 + 6, tag_y1 + 10), 3, (50, 255, 120), -1, cv2.LINE_AA)
-                        cv2.putText(canvas, tag_text, (x1 + 12, tag_y1 + 14), cv2.FONT_HERSHEY_SIMPLEX, 0.40, (255, 255, 255), 1, cv2.LINE_AA)
+                        cv2.putText(canvas, tag_text, (x1 + 12, tag_y1 + 14), cv2.FONT_HERSHEY_SIMPLEX, 0.38, (255, 255, 255), 1, cv2.LINE_AA)
                     else:
-                        cv2.putText(canvas, tag_text, (x1 + 5, tag_y1 + 14), cv2.FONT_HERSHEY_SIMPLEX, 0.40, (255, 255, 255), 1, cv2.LINE_AA)
+                        cv2.putText(canvas, tag_text, (x1 + 5, tag_y1 + 14), cv2.FONT_HERSHEY_SIMPLEX, 0.38, (255, 255, 255), 1, cv2.LINE_AA)
 
                 # Realtime Health & Disease Diagnostic HUD Badge
                 if is_health_mode and h_sum is not None:
                     h_score = h_sum.get("health_score", 95)
                     h_status = h_sum.get("health_status", "HEALTHY")
-                    h_behavior = h_sum.get("behavior", "Standing").split("(")[0].strip()
                     back_angle = h_sum.get("back_arch_angle", 170.0)
 
                     loco_score = h_sum.get("locomotion_score", 0)
@@ -251,29 +271,29 @@ class Visualizer:
 
                     if loco_score == 3 or h_status == "ALERT_LAMENESS_SEVERE":
                         badge_bg = (20, 20, 180)  # Red BGR
-                        badge_txt = f"🔴 DIEM 3: QUE RAT NANG{limp_str}{asym_str} | {h_score:.0f}pts"
+                        badge_txt = f"🔴 DIEM 3: QUE RAT NANG{limp_str}{asym_str} | {beh_ascii} | {h_score:.0f}pts"
                         badge_border = (50, 50, 255)
-                    elif loco_score == 2:
+                    elif loco_score == 2 or h_status == "WARN_LAMENESS_MODERATE":
                         badge_bg = (10, 80, 180)  # Orange BGR
-                        badge_txt = f"🟠 DIEM 2: QUE RO RET{limp_str}{asym_str} | {h_score:.0f}pts"
+                        badge_txt = f"🟠 DIEM 2: QUE RO RET{limp_str}{asym_str} | {beh_ascii} | {h_score:.0f}pts"
                         badge_border = (0, 140, 255)
                     elif loco_score == 1 or h_status == "WARN_LAMENESS_MILD":
                         badge_bg = (10, 110, 140)  # Dark Gold BGR
-                        badge_txt = f"🟡 DIEM 1: KHAP KHIENG NHE ({back_angle:.0f} deg) | {h_score:.0f}pts"
+                        badge_txt = f"🟡 DIEM 1: KHAP KHIENG NHE ({back_angle:.0f} deg) | {beh_ascii} | {h_score:.0f}pts"
                         badge_border = (0, 215, 255)
                     elif h_status == "ALERT_LETHARGY_LYING":
                         badge_bg = (120, 40, 20)  # Dark Amber
-                        badge_txt = f"🚨 NAM BAT THUONG | {h_score:.0f}pts"
+                        badge_txt = f"🚨 NAM BAT THUONG | Nam qua lau | {h_score:.0f}pts"
                         badge_border = (0, 165, 255)
                     else:
                         is_decisive = h_sum.get("is_decisive_walk", False)
                         if is_decisive:
                             badge_bg = (12, 65, 25)  # Vibrant Forest Green
-                            badge_txt = f"🟢 DIEM 0: DI DUT KHOAT | {back_angle:.0f} deg | {h_score:.0f}pts"
+                            badge_txt = f"🟢 DIEM 0: KHOE MANH | Di dut khoat ({back_angle:.0f} deg) | {h_score:.0f}pts"
                             badge_border = (50, 255, 120)
                         else:
                             badge_bg = (12, 50, 25)  # Dark Green
-                            badge_txt = f"🟢 DIEM 0: BINH THUONG | {h_behavior} | {h_score:.0f}pts"
+                            badge_txt = f"🟢 DIEM 0: KHOE MANH | {beh_ascii} ({back_angle:.0f} deg) | {h_score:.0f}pts"
                             badge_border = (50, 255, 120)
 
                     (htw, hth), _ = cv2.getTextSize(badge_txt, cv2.FONT_HERSHEY_SIMPLEX, 0.38, 1)
@@ -300,6 +320,62 @@ class Visualizer:
 
                         (mtw, mth), _ = cv2.getTextSize(m_txt, cv2.FONT_HERSHEY_SIMPLEX, 0.35, 1)
                         m_y1 = badge_y2 + 2
+                        m_y2 = m_y1 + 16
+                        m_x2 = min(w - 1, x1 + mtw + 10)
+                        if m_y2 < h:
+                            cv2.rectangle(canvas, (x1, m_y1), (m_x2, m_y2), m_bg, -1)
+                            cv2.rectangle(canvas, (x1, m_y1), (m_x2, m_y2), m_border, 1)
+                            cv2.putText(canvas, m_txt, (x1 + 5, m_y1 + 12), cv2.FONT_HERSHEY_SIMPLEX, 0.35, (255, 255, 255), 1, cv2.LINE_AA)
+
+                # Realtime Behavior & Posture HUD Badge (Active when layer_behavior is ON and layer_health is OFF)
+                elif is_behavior_mode and h_sum is not None:
+                    beh_code = h_sum.get("behavior_code", "standing")
+                    dwell_dict = h_sum.get("dwell_sec", {}) if isinstance(h_sum.get("dwell_sec"), dict) else {}
+                    sec_spent = int(dwell_dict.get(beh_code, 0.0))
+                    sec_str = f" ({sec_spent}s)" if sec_spent > 0 else ""
+
+                    if beh_code == "feeding":
+                        b_bg = (10, 110, 140)   # Gold / Amber
+                        b_border = (0, 215, 255)
+                        b_txt = f"AN CO / MANG{sec_str}"
+                    elif beh_code == "lying":
+                        is_long = h_sum.get("health_status") == "ALERT_LETHARGY_LYING"
+                        b_bg = (120, 40, 20) if is_long else (90, 40, 60)
+                        b_border = (0, 165, 255) if is_long else (200, 100, 160)
+                        b_txt = f"NAM QUA LAU{sec_str}" if is_long else f"DANG NAM{sec_str}"
+                    elif beh_code == "walking":
+                        b_bg = (40, 80, 20)
+                        b_border = (0, 242, 254)
+                        b_txt = f"DI LAI{sec_str}"
+                    else:
+                        b_bg = (12, 65, 25)
+                        b_border = (50, 255, 120)
+                        b_txt = f"DANG DUNG{sec_str}"
+
+                    (bt_w, bt_h), _ = cv2.getTextSize(b_txt, cv2.FONT_HERSHEY_SIMPLEX, 0.38, 1)
+                    b_y1 = min(h - 42, y2 + 4)
+                    b_y2 = b_y1 + 18
+                    b_x2 = min(w - 1, x1 + bt_w + 14)
+
+                    cv2.rectangle(canvas, (x1, b_y1), (b_x2, b_y2), b_bg, -1)
+                    cv2.rectangle(canvas, (x1, b_y1), (b_x2, b_y2), b_border, 1)
+                    cv2.putText(canvas, b_txt, (x1 + 6, b_y1 + 13), cv2.FONT_HERSHEY_SIMPLEX, 0.38, (255, 255, 255), 1, cv2.LINE_AA)
+
+                    # Sub-badge: Mastitis & Milk Yield HUD (If layer_mastitis is enabled)
+                    if getattr(config, "layer_mastitis", True):
+                        milk_val = float(h_sum.get("est_milk_yield_liters", 28.5))
+                        mastitis_st = h_sum.get("mastitis_status", "healthy")
+                        if mastitis_st == "mastitis":
+                            m_bg = (20, 20, 160)
+                            m_border = (50, 50, 255)
+                            m_txt = f"WARN VIEM VU | Sua: {milk_val:.1f}L/d (-40%)"
+                        else:
+                            m_bg = (30, 50, 20)
+                            m_border = (80, 220, 100)
+                            m_txt = f"MILK: {milk_val:.1f}L/d | Vu: Khoe manh"
+
+                        (mtw, mth), _ = cv2.getTextSize(m_txt, cv2.FONT_HERSHEY_SIMPLEX, 0.35, 1)
+                        m_y1 = b_y2 + 2
                         m_y2 = m_y1 + 16
                         m_x2 = min(w - 1, x1 + mtw + 10)
                         if m_y2 < h:
@@ -498,6 +574,10 @@ class Visualizer:
 
     def _draw_hud_banners(self, canvas: np.ndarray, config: LiveConfig, current_count: int, width: int, health_summaries: list[dict] | None = None):
         """Renders the top info HUD, cow counter card, and farm health status summary."""
+        # Suppress in-video banners by default so video canvas is clean and cows aren't obscured
+        if not getattr(config, "show_hud_banner", False):
+            return
+
         view_tag = "OVERLAY" if config.view_mode == "overlay" else ("SPLIT 1:1" if config.view_mode == "split_screen" else "BLACK CANVAS")
         mode_tag = "[4-IN-1 HYBRID]" if config.mode == "all_in_one" else ("[POSE]" if config.mode == "pose" else ("[DETECT]" if config.mode == "detect" else ("[SEGMENT]" if config.mode == "seg" else "[DEPTH 3D]")))
         m_name_clean = config.model_name.replace("🌟", "").replace("🦴", "").replace("🎯", "").replace("🔮", "").replace("🌊", "").replace("👑", "").split("(")[0].strip()

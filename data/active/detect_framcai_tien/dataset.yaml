@@ -1,0 +1,6 @@
+# YOLO Detection Dataset
+path: D:/DU_AN_DAT/cow-monitoring/data/active/detect_framcai_tien
+train: images
+val: images
+nc: 1
+names: ['cow']

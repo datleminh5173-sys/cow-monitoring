@@ -24,8 +24,9 @@ if exist ".venv\Scripts\python.exe" (
     set "PYTHON_BIN=.venv\Scripts\python.exe"
 )
 
-:: 3. Mo trinh duyet tu dong
-start "" powershell -NoProfile -Command "Start-Sleep -Seconds 2; Start-Process 'http://localhost:8090'"
+:: 3. Mo trinh duyet tu dong khi server san sang
+set "NO_BROWSER_AUTO=1"
+start "" powershell -NoProfile -Command "$ErrorActionPreference='SilentlyContinue'; while (-not (Test-NetConnection -ComputerName 127.0.0.1 -Port 8090 -WarningAction SilentlyContinue).TcpTestSucceeded) { Start-Sleep -Milliseconds 400 }; Start-Process 'http://localhost:8090'"
 
 echo [2/3] Dang khoi chay Live Stream Server tren port 8090...
 echo [3/3] Trinh duyet se tu dong mo tai: http://localhost:8090

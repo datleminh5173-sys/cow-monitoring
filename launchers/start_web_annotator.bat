@@ -1,13 +1,13 @@
 @echo off
 chcp 65001 >nul
 set PYTHONIOENCODING=utf-8
-title Cow 16-Keypoint Web Annotator Server
+title Cow 17-Keypoint Web Annotator Server
 color 0A
 
 :start
 cls
 echo =======================================================================
-echo              COW 16-KEYPOINT WEB ANNOTATOR SERVER
+echo              COW 17-KEYPOINT WEB ANNOTATOR SERVER
 echo =======================================================================
 echo.
 echo  [1/3] Dang kiem tra va giai phong port 5001...
