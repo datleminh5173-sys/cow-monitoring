@@ -582,10 +582,10 @@ export default function MultiBarnView({
 
             <button
               onClick={() => onNavigateToModule('standard_cameras', selectedBarn.id)}
-              className="flex items-center gap-1 px-2.5 py-1 rounded bg-amber-500/15 hover:bg-amber-500/25 border border-amber-500/40 text-amber-300 text-xs font-mono transition-colors cursor-pointer"
+              className="flex items-center gap-1 px-2.5 py-1 rounded bg-amber-500/20 hover:bg-amber-500/30 border border-amber-500 text-amber-300 text-xs font-mono font-bold transition-all cursor-pointer shadow-[0_0_10px_rgba(245,158,11,0.2)]"
             >
               <Camera className="w-3.5 h-3.5" />
-              <span>Xem 6 Camera</span>
+              <span>Xem Mặt Bằng 2D/3D & 8 Camera</span>
             </button>
           </div>
 
@@ -769,7 +769,7 @@ export default function MultiBarnView({
           {/* Footer of Deep-Dive */}
           <div className="p-2.5 bg-[#0c0e14] border-t border-white/[0.08] text-[10.5px] font-mono text-neutral-400 flex items-center justify-between shrink-0">
             <span>Mặt bằng: <strong>{selectedBarn.dimensions}</strong></span>
-            <span className="text-amber-400">Đã gắn 6 Camera Chuẩn SumoLab</span>
+            <span className="text-amber-400">8 Camera AI · Chuẩn Fig. 3 TH True Milk</span>
           </div>
         </div>
 

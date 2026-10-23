@@ -34,21 +34,22 @@ export default function Sidebar({
   // Exactly aligned with the SumoLab Ground Truth Specification
   const navItems = [
     {
-      id: 'multi_barn' as ActiveModule,
+      id: 'standard_cameras' as ActiveModule,
       num: '01',
+      label: 'Chuồng Nuôi & Vắt Sữa',
+      sublabel: 'Mặt Bằng 2D/3D · Fig. 3',
+      icon: Camera,
+      badge: '2D/3D CAD',
+      color: 'amber',
+      highlight: true
+    },
+    {
+      id: 'multi_barn' as ActiveModule,
+      num: '02',
       label: 'Quản Lý Đa Chuồng',
       sublabel: '12 Chuồng 60m × 24m',
       icon: Building2,
       badge: '12 Barns',
-      color: 'amber'
-    },
-    {
-      id: 'standard_cameras' as ActiveModule,
-      num: '02',
-      label: 'Hệ Thống 6 Camera',
-      sublabel: 'Quy Chuẩn Slide 04',
-      icon: Camera,
-      badge: '6 CAM/Chuồng',
       color: 'cyan'
     },
     {

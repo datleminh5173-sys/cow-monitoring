@@ -45,7 +45,7 @@ export default function CommandPalette({
 
   const commands = [
     { id: 'tab_multi_barn', label: 'Quản Lý Đa Chuồng — Ma Trận 12 Chuồng Quy Chuẩn 60m × 24m', category: 'Phân Hệ SumoLab', icon: Building2, hotkey: '1' },
-    { id: 'tab_standard_cameras', label: 'Hệ Thống 6 Camera Chuẩn — CAM 01 Đến CAM 06 (Slide 04)', category: 'Phân Hệ SumoLab', icon: Camera, hotkey: '2' },
+    { id: 'tab_standard_cameras', label: 'Mặt Bằng Chuồng Nuôi & Vắt Sữa — 8 Camera AI 2D/3D (Fig. 3 TH True Milk)', category: 'Phân Hệ SumoLab', icon: Camera, hotkey: '1' },
     { id: 'tab_smart_cooling', label: 'Làm Mát Thông Minh — Thân Nhiệt Hồng Ngoại & Tiết Kiệm 50% Nước (Slide 14)', category: 'Phân Hệ SumoLab', icon: Droplets, hotkey: '3' },
     { id: 'tab_feed_agv', label: 'Robot AGV Máng Cỏ — AI Ước Lượng Thể Tích & Giảm 70% Nhân Công (Slide 14)', category: 'Phân Hệ SumoLab', icon: Bot, hotkey: '4' },
     { id: 'tab_drafting_gate', label: 'Cổng Tách Đàn & Bệnh Xá — AI Dáng Đi & Gạt Bò Què PLC (Slide 06 & 08)', category: 'Phân Hệ SumoLab', icon: GitBranch, hotkey: '5' },

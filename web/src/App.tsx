@@ -20,10 +20,9 @@ import {
 import { Device, CowAlert } from './types';
 
 export default function App() {
-  // Always active on start as requested by the user
-  const [isIntroActive, setIsIntroActive] = useState(true);
+  const [isIntroActive, setIsIntroActive] = useState(false);
   const [selectedClusterId, setSelectedClusterId] = useState<string>('C1');
-  const [activeModule, setActiveModule] = useState<ActiveModule>('multi_barn');
+  const [activeModule, setActiveModule] = useState<ActiveModule>('standard_cameras');
   const [targetBarnForCamera, setTargetBarnForCamera] = useState<string>('B-01');
   
   const [devices, setDevices] = useState<Device[]>(initialDevices);
@@ -105,7 +104,7 @@ export default function App() {
               />
             )}
 
-            {/* Phân hệ 2: 🎥 Hệ Thống 6 Camera Chuẩn SumoLab (Mặt Bằng 60m × 24m Slide 04) */}
+            {/* Phân hệ 1: 🎥 Mặt Bằng Chuồng Nuôi & Trạm Vắt Sữa (8 Camera AI Chuẩn Fig. 3 · TH True Milk) */}
             {activeModule === 'standard_cameras' && (
               <StandardCameraView
                 initialBarnId={targetBarnForCamera}
