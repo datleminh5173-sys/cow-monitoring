@@ -1,0 +1,1235 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="utf-8">
+  <style>
+    body { background: #000000; color: #fff; font-family: system-ui, -apple-system, sans-serif; padding: 24px; margin: 0; }
+    h1 { font-size: 20px; font-weight: 700; margin-bottom: 20px; color: #38bdf8; }
+    .grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 20px; }
+    .card { background: #05070f; border: 1px solid #1e293b; border-radius: 12px; padding: 18px; }
+    .card-title { font-size: 13px; font-family: monospace; color: #94a3b8; margin-bottom: 12px; font-weight: 600; }
+    .cow-wrap { width: 100%; height: 200px; display: flex; align-items: center; justify-content: center; }
+  </style>
+</head>
+<body>
+  <h1>Holstein Friesian Cow Walk Cycle & Diagnoses - v5</h1>
+  <div class="grid">
+    <div class="card">
+      <div class="card-title">1. NORMAL HOLSTEIN COW (WALKING PHASE 0.0)</div>
+      <div class="cow-wrap">
+    <svg viewBox="0 0 200 135" style="filter: drop-shadow(0 0 6px rgba(255,255,255,0.4)); width: 100%; height: 100%; overflow: visible;">
+      <defs>
+        <radialGradient id="lungGlow-1" cx="50%" cy="50%" r="50%">
+          <stop offset="0%" stop-color="#ffff00" stop-opacity="0.95" />
+          <stop offset="35%" stop-color="#ff5500" stop-opacity="0.85" />
+          <stop offset="70%" stop-color="#dc2626" stop-opacity="0.5" />
+          <stop offset="100%" stop-color="#dc2626" stop-opacity="0.0" />
+        </radialGradient>
+        <radialGradient id="headFever-1" cx="50%" cy="50%" r="50%">
+          <stop offset="0%" stop-color="#ff2200" stop-opacity="0.95" />
+          <stop offset="60%" stop-color="#ff6600" stop-opacity="0.6" />
+          <stop offset="100%" stop-color="#ff0000" stop-opacity="0.0" />
+        </radialGradient>
+        <radialGradient id="udderGlow-1" cx="50%" cy="50%" r="50%">
+          <stop offset="0%" stop-color="#ff0066" stop-opacity="0.95" />
+          <stop offset="40%" stop-color="#f43f5e" stop-opacity="0.75" />
+          <stop offset="80%" stop-color="#e11d48" stop-opacity="0.3" />
+          <stop offset="100%" stop-color="#be123c" stop-opacity="0.0" />
+        </radialGradient>
+        <clipPath id="cowClip-1">
+          <path d="
+    M 25 36
+    C 31 32, 40 29.5, 48 30
+    C 68 31.5, 90 33, 106 33
+    C 112 33, 117 30, 122 30
+    C 133 29, 143 26.5, 153 25
+    C 157 24.5, 160 25.5, 164 28.5
+    C 169 32.5, 173 38.5, 177 43
+    C 179 45.5, 179 48, 176 49.5
+    C 174 51, 171 52, 168 52
+    C 162 51.5, 156 52.5, 150 55.5
+    C 142 60, 135 65, 128 68.5
+    C 122 71, 116 72, 112 72
+    C 100 76.5, 84 78, 70 76
+    C 66 75.5, 64 74, 63 73
+    C 62 78.5, 60 84, 57 85
+    L 57 88.5 L 55 88.5 L 55 85.2
+    C 53 85.8, 51 85.8, 49 85.2
+    L 49 88.5 L 47 88.5 L 47 84.5
+    C 43 82.5, 41 77, 40 71.5
+    C 38 66, 35 61, 32 54
+    C 28 46, 25 41, 25 36
+    Z
+  " />
+        </clipPath>
+      </defs>
+
+      <!-- 1. FAR LIMBS -->
+      <g>
+        <path
+          d="
+      M 119.5 63
+      C 119.5 73, 120.8 82, 121.2 90
+      L 121.39999999999999 112.5
+      L 120.8 118
+      L 127.8 118
+      L 127.39999999999999 112.5
+      L 127.2 90
+      C 127.2 82, 128.5 73, 128.5 63
+      Z
+    "
+          fill="#f8fafc"
+          fill-opacity="0.08800000000000001"
+          stroke="#f8fafc"
+          stroke-width="1.8"
+          stroke-opacity="0.45"
+          stroke-linejoin="round"
+        />
+        <path
+          d="
+      M 47.5 56
+      C 46 68, 47.84491082456491 77.82470065178475, 49.044910824564916 87.82470065178475
+      L 53.79189572563994 108.5
+      L 53.19189572563994 114
+      L 60.19189572563994 114
+      L 59.79189572563994 108.5
+      L 56.34491082456491 89.82470065178475
+      C 57.544910824564916 75.82470065178475, 59.5 72, 59 56
+      Z
+    "
+          fill="#f8fafc"
+          fill-opacity="0.08800000000000001"
+          stroke="#f8fafc"
+          stroke-width="1.8"
+          stroke-opacity="0.45"
+          stroke-linejoin="round"
+        />
+      </g>
+
+      <!-- 2. NEAR LIMBS (Tucked under body contour) -->
+      <g>
+        <path
+          d="
+      M 111.5 65
+      C 111.5 75, 112.8 84, 113.2 92
+      L 113.39999999999999 112.5
+      L 112.8 118
+      L 119.8 118
+      L 119.39999999999999 112.5
+      L 119.2 92
+      C 119.2 84, 120.5 75, 120.5 65
+      Z
+    "
+          fill="#f8fafc"
+          fill-opacity="0.22"
+          stroke="#f8fafc"
+          stroke-width="2.4"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+          stroke-opacity="0.95"
+        />
+        <path
+          d="
+      M 39.5 58
+      C 38 70, 26.611456180001685 78.43380852144492, 27.811456180001684 88.43380852144492
+      L 27.336263151199724 112.5
+      L 26.736263151199722 118
+      L 33.73626315119972 118
+      L 33.336263151199724 112.5
+      L 35.11145618000168 90.43380852144492
+      C 36.311456180001684 76.43380852144492, 51.5 74, 51 58
+      Z
+    "
+          fill="#f8fafc"
+          fill-opacity="0.22"
+          stroke="#f8fafc"
+          stroke-width="2.4"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+          stroke-opacity="0.95"
+        />
+      </g>
+
+      <!-- 3. MAIN COW TORSO & HEAD -->
+      <g transform="translate(0, 0)">
+        <!-- Body Base + Holstein Spots (Clipped) -->
+        <g clip-path="url(#cowClip-1)">
+          <rect x="0" y="0" width="200" height="135" fill="#ffffff" fill-opacity="0.12" />
+
+          <!-- Large Mid-Rib Holstein Saddle Patch -->
+          <path
+            d="M 68 31.5 C 72 41, 66 51, 74 60 C 80 67, 88 68, 93 61 C 98 54, 104 63, 108 58 C 112 51, 110 37, 106 33 C 94 33, 80 32, 68 31.5 Z"
+            fill="#020617"
+            fill-opacity="0.85"
+            stroke="#38bdf8"
+            stroke-width="0.9"
+            stroke-opacity="0.4"
+          />
+          <!-- Hip / Rump Patch -->
+          <path
+            d="M 25 36 C 30 35, 40 31, 47 30.5 C 45 42, 37 48, 41 57 C 36 61, 29 56, 27 49 C 25 43, 25 39, 25 36 Z"
+            fill="#020617"
+            fill-opacity="0.85"
+            stroke="#38bdf8"
+            stroke-width="0.9"
+            stroke-opacity="0.4"
+          />
+          <!-- Shoulder / Neck Patch -->
+          <path
+            d="M 118 30 C 122 39, 127 48, 131 55 C 137 53, 144 47, 140 38 C 137 33, 130 29.5, 124 29.5 Z"
+            fill="#020617"
+            fill-opacity="0.85"
+            stroke="#38bdf8"
+            stroke-width="0.9"
+            stroke-opacity="0.4"
+          />
+          <!-- Crown / Ear Patch -->
+          <path
+            d="M 148 25.5 C 151 31, 156 35, 158 32 C 159 28, 157 25, 153 25 Z"
+            fill="#020617"
+            fill-opacity="0.85"
+            stroke="#38bdf8"
+            stroke-width="0.9"
+            stroke-opacity="0.4"
+          />
+        </g>
+
+        <!-- Body Outer Contour -->
+        <path
+          d="
+    M 25 36
+    C 31 32, 40 29.5, 48 30
+    C 68 31.5, 90 33, 106 33
+    C 112 33, 117 30, 122 30
+    C 133 29, 143 26.5, 153 25
+    C 157 24.5, 160 25.5, 164 28.5
+    C 169 32.5, 173 38.5, 177 43
+    C 179 45.5, 179 48, 176 49.5
+    C 174 51, 171 52, 168 52
+    C 162 51.5, 156 52.5, 150 55.5
+    C 142 60, 135 65, 128 68.5
+    C 122 71, 116 72, 112 72
+    C 100 76.5, 84 78, 70 76
+    C 66 75.5, 64 74, 63 73
+    C 62 78.5, 60 84, 57 85
+    L 57 88.5 L 55 88.5 L 55 85.2
+    C 53 85.8, 51 85.8, 49 85.2
+    L 49 88.5 L 47 88.5 L 47 84.5
+    C 43 82.5, 41 77, 40 71.5
+    C 38 66, 35 61, 32 54
+    C 28 46, 25 41, 25 36
+    Z
+  "
+          fill="none"
+          stroke="#f8fafc"
+          stroke-width="2.4"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+        />
+
+        <!-- Tail (swaying) -->
+        <path
+          d="M 25 37 C 23 54, 23 72, 24 88"
+          fill="none"
+          stroke="#f8fafc"
+          stroke-width="1.8"
+          stroke-linecap="round"
+        />
+        <!-- Tail Brush Switch -->
+        <path
+          d="M 24 88 C 21 93, 21 101, 24 104 C 27 101, 27 93, 24 88 Z"
+          fill="#f8fafc"
+          fill-opacity="0.85"
+          stroke="#f8fafc"
+          stroke-width="1.2"
+        />
+
+        <!-- Ear -->
+        <path
+          d="M 152 25 C 145 22, 137 23, 135 26.5 C 137 30, 144 29.5, 150 27.5 Z"
+          fill="#020617"
+          fill-opacity="0.95"
+          stroke="#f8fafc"
+          stroke-width="1.8"
+        />
+        <path
+          d="M 149 26 C 144 24, 139 25, 138 26.8 C 139 28.5, 144 28, 148 27 Z"
+          fill="#38bdf8"
+          fill-opacity="0.35"
+        />
+
+        <!-- Eye & Brow -->
+        <ellipse cx="164" cy="34" rx="2.5" ry="1.8" fill="#f8fafc" />
+        <ellipse cx="164.6" cy="34" rx="1.5" ry="1.2" fill="#030712" />
+        <circle cx="165.2" cy="33.4" r="0.6" fill="#ffffff" />
+        <path d="M 161 31.5 C 164 30.5, 167 31.5, 169 33" fill="none" stroke="#f8fafc" stroke-width="1" stroke-linecap="round" />
+
+        <!-- Nostril & Muzzle Line -->
+        <path d="M 175 46 C 176 46.5, 175.5 48, 174 48" fill="none" stroke="#f8fafc" stroke-width="1.2" stroke-linecap="round" />
+
+        <!-- Subtle Shoulder Crease -->
+        <path d="M 122 34 C 124 44, 126 54, 122 63" fill="none" stroke="#f8fafc" stroke-width="0.9" stroke-dasharray="3 2" stroke-opacity="0.35" />
+
+        <!-- COW 2: THERMAL LUNGS OVERLAY -->
+        
+
+        <!-- COW 3: MASTITIS UDDER OVERLAY -->
+        
+      </g>
+
+      <!-- 4. POSE SKELETON (COW 1) -->
+      
+    </svg>
+  </div>
+    </div>
+    <div class="card">
+      <div class="card-title">2. COW 1: POSE SKELETON & LIMPING (PHASE 1.5 - HURT RR)</div>
+      <div class="cow-wrap">
+    <svg viewBox="0 0 200 135" style="filter: drop-shadow(0 0 16px rgba(239,68,68,0.9)); width: 100%; height: 100%; overflow: visible;">
+      <defs>
+        <radialGradient id="lungGlow-2" cx="50%" cy="50%" r="50%">
+          <stop offset="0%" stop-color="#ffff00" stop-opacity="0.95" />
+          <stop offset="35%" stop-color="#ff5500" stop-opacity="0.85" />
+          <stop offset="70%" stop-color="#dc2626" stop-opacity="0.5" />
+          <stop offset="100%" stop-color="#dc2626" stop-opacity="0.0" />
+        </radialGradient>
+        <radialGradient id="headFever-2" cx="50%" cy="50%" r="50%">
+          <stop offset="0%" stop-color="#ff2200" stop-opacity="0.95" />
+          <stop offset="60%" stop-color="#ff6600" stop-opacity="0.6" />
+          <stop offset="100%" stop-color="#ff0000" stop-opacity="0.0" />
+        </radialGradient>
+        <radialGradient id="udderGlow-2" cx="50%" cy="50%" r="50%">
+          <stop offset="0%" stop-color="#ff0066" stop-opacity="0.95" />
+          <stop offset="40%" stop-color="#f43f5e" stop-opacity="0.75" />
+          <stop offset="80%" stop-color="#e11d48" stop-opacity="0.3" />
+          <stop offset="100%" stop-color="#be123c" stop-opacity="0.0" />
+        </radialGradient>
+        <clipPath id="cowClip-2">
+          <path d="
+    M 25 36
+    C 31 32, 40 29.5, 48 30
+    C 68 31.5, 90 33, 106 33
+    C 112 33, 117 30, 122 30
+    C 133 29, 143 26.5, 153 25
+    C 157 24.5, 160 25.5, 164 28.5
+    C 169 32.5, 173 38.5, 177 43
+    C 179 45.5, 179 48, 176 49.5
+    C 174 51, 171 52, 168 52
+    C 162 51.5, 156 52.5, 150 55.5
+    C 142 60, 135 65, 128 68.5
+    C 122 71, 116 72, 112 72
+    C 100 76.5, 84 78, 70 76
+    C 66 75.5, 64 74, 63 73
+    C 62 78.5, 60 84, 57 85
+    L 57 88.5 L 55 88.5 L 55 85.2
+    C 53 85.8, 51 85.8, 49 85.2
+    L 49 88.5 L 47 88.5 L 47 84.5
+    C 43 82.5, 41 77, 40 71.5
+    C 38 66, 35 61, 32 54
+    C 28 46, 25 41, 25 36
+    Z
+  " />
+        </clipPath>
+      </defs>
+
+      <!-- 1. FAR LIMBS -->
+      <g>
+        <path
+          d="
+      M 119.5 65.2
+      C 119.5 75.2, 126.3997589136301 83.61292676151623, 126.7997589136301 91.61292676151623
+      L 125.12104448816267 109.0087675468858
+      L 124.52104448816267 114.5087675468858
+      L 131.5210444881627 114.5087675468858
+      L 131.12104448816268 109.0087675468858
+      L 132.7997589136301 91.61292676151623
+      C 132.7997589136301 83.61292676151623, 128.5 75.2, 128.5 65.2
+      Z
+    "
+          fill="#dc2626"
+          fill-opacity="0.15200000000000002"
+          stroke="#ff3b30"
+          stroke-width="2.2"
+          stroke-opacity="0.45"
+          stroke-linejoin="round"
+        />
+        <path
+          d="
+      M 47.5 58.2
+      C 46 70.2, 41.62692719409622 80.0707617206112, 42.82692719409622 90.0707617206112
+      L 48.54571972263811 112.21705119332918
+      L 47.94571972263811 117.71705119332918
+      L 54.94571972263811 117.71705119332918
+      L 54.54571972263811 112.21705119332918
+      L 50.12692719409622 92.0707617206112
+      C 51.32692719409622 78.0707617206112, 59.5 74.2, 59 58.2
+      Z
+    "
+          fill="#dc2626"
+          fill-opacity="0.15200000000000002"
+          stroke="#ff3b30"
+          stroke-width="2.2"
+          stroke-opacity="0.45"
+          stroke-linejoin="round"
+        />
+      </g>
+
+      <!-- 2. NEAR LIMBS (Tucked under body contour) -->
+      <g>
+        <path
+          d="
+      M 111.5 67.2
+      C 111.5 77.2, 107.2002410863699 85.61292676151623, 107.6002410863699 93.61292676151623
+      L 102.2004821727398 112.5
+      L 101.6004821727398 118
+      L 108.6004821727398 118
+      L 108.2004821727398 112.5
+      L 113.6002410863699 93.61292676151623
+      C 113.6002410863699 85.61292676151623, 120.5 77.2, 120.5 67.2
+      Z
+    "
+          fill="#dc2626"
+          fill-opacity="0.38"
+          stroke="#ff3b30"
+          stroke-width="3.0"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+          stroke-opacity="0.95"
+        />
+        <path
+          d="
+      M 39.5 60.2
+      C 38 72.2, 31.95845215690937 81.87608472000476, 33.15845215690937 91.87608472000476
+      L 37.82214858881617 112.5
+      L 37.22214858881617 118
+      L 44.22214858881617 118
+      L 43.82214858881617 112.5
+      L 40.45845215690937 93.87608472000476
+      C 41.65845215690937 79.87608472000476, 51.5 76.2, 51 60.2
+      Z
+    "
+          fill="#dc2626"
+          fill-opacity="0.38"
+          stroke="#ff3b30"
+          stroke-width="3.0"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+          stroke-opacity="0.95"
+        />
+      </g>
+
+      <!-- 3. MAIN COW TORSO & HEAD -->
+      <g transform="translate(0, 2.2)">
+        <!-- Body Base + Holstein Spots (Clipped) -->
+        <g clip-path="url(#cowClip-2)">
+          <rect x="0" y="0" width="200" height="135" fill="#dc2626" fill-opacity="0.52" />
+
+          <!-- Large Mid-Rib Holstein Saddle Patch -->
+          <path
+            d="M 68 31.5 C 72 41, 66 51, 74 60 C 80 67, 88 68, 93 61 C 98 54, 104 63, 108 58 C 112 51, 110 37, 106 33 C 94 33, 80 32, 68 31.5 Z"
+            fill="#3b0712"
+            fill-opacity="0.9"
+            stroke="#ef4444"
+            stroke-width="0.9"
+            stroke-opacity="0.75"
+          />
+          <!-- Hip / Rump Patch -->
+          <path
+            d="M 25 36 C 30 35, 40 31, 47 30.5 C 45 42, 37 48, 41 57 C 36 61, 29 56, 27 49 C 25 43, 25 39, 25 36 Z"
+            fill="#3b0712"
+            fill-opacity="0.9"
+            stroke="#ef4444"
+            stroke-width="0.9"
+            stroke-opacity="0.75"
+          />
+          <!-- Shoulder / Neck Patch -->
+          <path
+            d="M 118 30 C 122 39, 127 48, 131 55 C 137 53, 144 47, 140 38 C 137 33, 130 29.5, 124 29.5 Z"
+            fill="#3b0712"
+            fill-opacity="0.9"
+            stroke="#ef4444"
+            stroke-width="0.9"
+            stroke-opacity="0.75"
+          />
+          <!-- Crown / Ear Patch -->
+          <path
+            d="M 148 25.5 C 151 31, 156 35, 158 32 C 159 28, 157 25, 153 25 Z"
+            fill="#3b0712"
+            fill-opacity="0.9"
+            stroke="#ef4444"
+            stroke-width="0.9"
+            stroke-opacity="0.75"
+          />
+        </g>
+
+        <!-- Body Outer Contour -->
+        <path
+          d="
+    M 25 36
+    C 31 32, 40 29.5, 48 30
+    C 68 31.5, 90 33, 106 33
+    C 112 33, 117 30, 122 30
+    C 133 29, 143 26.5, 153 25
+    C 157 24.5, 160 25.5, 164 28.5
+    C 169 32.5, 173 38.5, 177 43
+    C 179 45.5, 179 48, 176 49.5
+    C 174 51, 171 52, 168 52
+    C 162 51.5, 156 52.5, 150 55.5
+    C 142 60, 135 65, 128 68.5
+    C 122 71, 116 72, 112 72
+    C 100 76.5, 84 78, 70 76
+    C 66 75.5, 64 74, 63 73
+    C 62 78.5, 60 84, 57 85
+    L 57 88.5 L 55 88.5 L 55 85.2
+    C 53 85.8, 51 85.8, 49 85.2
+    L 49 88.5 L 47 88.5 L 47 84.5
+    C 43 82.5, 41 77, 40 71.5
+    C 38 66, 35 61, 32 54
+    C 28 46, 25 41, 25 36
+    Z
+  "
+          fill="none"
+          stroke="#ff3b30"
+          stroke-width="3.0"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+        />
+
+        <!-- Tail (swaying) -->
+        <path
+          d="M 25 37 C 23 54, 23 72, 26.79298596249135 88"
+          fill="none"
+          stroke="#ff3b30"
+          stroke-width="2.2"
+          stroke-linecap="round"
+        />
+        <!-- Tail Brush Switch -->
+        <path
+          d="M 26.79298596249135 88 C 23.79298596249135 93, 23.79298596249135 101, 26.79298596249135 104 C 29.79298596249135 101, 29.79298596249135 93, 26.79298596249135 88 Z"
+          fill="#dc2626"
+          fill-opacity="0.85"
+          stroke="#ff3b30"
+          stroke-width="1.2"
+        />
+
+        <!-- Ear -->
+        <path
+          d="M 152 25 C 145 22, 137 23, 135 26.5 C 137 30, 144 29.5, 150 27.5 Z"
+          fill="#dc2626"
+          fill-opacity="0.8"
+          stroke="#ff3b30"
+          stroke-width="1.8"
+        />
+        <path
+          d="M 149 26 C 144 24, 139 25, 138 26.8 C 139 28.5, 144 28, 148 27 Z"
+          fill="#ef4444"
+          fill-opacity="0.35"
+        />
+
+        <!-- Eye & Brow -->
+        <ellipse cx="164" cy="34" rx="2.5" ry="1.8" fill="#ff3b30" />
+        <ellipse cx="164.6" cy="34" rx="1.5" ry="1.2" fill="#030712" />
+        <circle cx="165.2" cy="33.4" r="0.6" fill="#ffffff" />
+        <path d="M 161 31.5 C 164 30.5, 167 31.5, 169 33" fill="none" stroke="#ff3b30" stroke-width="1" stroke-linecap="round" />
+
+        <!-- Nostril & Muzzle Line -->
+        <path d="M 175 46 C 176 46.5, 175.5 48, 174 48" fill="none" stroke="#ff3b30" stroke-width="1.2" stroke-linecap="round" />
+
+        <!-- Subtle Shoulder Crease -->
+        <path d="M 122 34 C 124 44, 126 54, 122 63" fill="none" stroke="#ff3b30" stroke-width="0.9" stroke-dasharray="3 2" stroke-opacity="0.35" />
+
+        <!-- COW 2: THERMAL LUNGS OVERLAY -->
+        
+
+        <!-- COW 3: MASTITIS UDDER OVERLAY -->
+        
+      </g>
+
+      <!-- 4. POSE SKELETON (COW 1) -->
+      
+        <g>
+          <!-- Skeleton Lines -->
+          <g stroke="#00f0ff" stroke-width="1.8" stroke-linecap="round" stroke-opacity="0.85">
+            <!-- Spine Chain -->
+            <line x1="177" y1="49.6" x2="164" y2="37.6" />
+            <line x1="164" y1="37.6" x2="153" y2="28.599999999999998" />
+            <line x1="153" y1="28.599999999999998" x2="122" y2="32.2" />
+            <line x1="122" y1="32.2" x2="86" y2="35.2" />
+            <line x1="86" y1="35.2" x2="48" y2="32.2" />
+            <line x1="48" y1="32.2" x2="25" y2="38.2" />
+            <line x1="25" y1="38.2" x2="25" y2="40.2" />
+            <line x1="25" y1="40.2" x2="26.79298596249135" y2="98.2" />
+
+            <!-- Forelimbs -->
+            <line x1="122" y1="32.2" x2="116" y2="67.2" />
+            <line x1="116" y1="67.2" x2="110.4002410863699" y2="93.61292676151623" />
+            <line x1="110.4002410863699" y1="93.61292676151623" x2="104.8004821727398" y2="118" />
+
+            <line x1="122" y1="32.2" x2="124" y2="65.2" stroke-opacity="0.4" />
+            <line x1="124" y1="65.2" x2="129.5997589136301" y2="91.61292676151623" stroke-opacity="0.4" />
+            <line x1="129.5997589136301" y1="91.61292676151623" x2="127.72104448816268" y2="114.5087675468858" stroke-opacity="0.4" />
+
+            <!-- Hindlimbs -->
+            <line x1="48" y1="32.2" x2="53" y2="58.2" stroke-opacity="0.4" />
+            <line x1="53" y1="58.2" x2="47.32692719409622" y2="90.0707617206112" stroke-opacity="0.4" />
+            <line x1="47.32692719409622" y1="90.0707617206112" x2="51.14571972263811" y2="117.71705119332918" stroke-opacity="0.4" />
+
+            <!-- Rear Right (Hurt) -->
+            <line x1="48" y1="32.2" x2="45" y2="60.2" />
+            <line x1="45" y1="60.2" x2="37.65845215690937" y2="91.87608472000476" />
+            <line x1="37.65845215690937" y1="91.87608472000476" x2="40.42214858881617" y2="118" stroke="#ff3b30" stroke-width="2.4" />
+          </g>
+
+          <!-- Joint Dots -->
+          <g fill="#00f0ff">
+            <circle cx="177" cy="49.6" r="2.5" />
+            <circle cx="164" cy="37.6" r="2.5" />
+            <circle cx="153" cy="28.599999999999998" r="2.5" />
+            <circle cx="122" cy="32.2" r="3" />
+            <circle cx="86" cy="35.2" r="2.5" />
+            <circle cx="48" cy="32.2" r="3" />
+            <circle cx="25" cy="38.2" r="2.5" />
+
+            <circle cx="116" cy="67.2" r="2.5" />
+            <circle cx="110.4002410863699" cy="93.61292676151623" r="2.5" />
+            <circle cx="104.8004821727398" cy="118" r="2.5" />
+
+            <circle cx="45" cy="60.2" r="2.5" />
+            <circle cx="37.65845215690937" cy="91.87608472000476" r="2.5" />
+          </g>
+
+          <!-- RED RETICLE TARGET ON HURT RIGHT HIND FOOT -->
+          
+            <g transform="translate(40.42214858881617, 118)">
+              <circle cx="0" cy="0" r="5" fill="#ef4444" fill-opacity="0.8" />
+              <circle cx="0" cy="0" r="14" fill="none" stroke="#ef4444" stroke-width="1.8" />
+              <circle cx="0" cy="0" r="22" fill="none" stroke="#ef4444" stroke-width="1" stroke-dasharray="3 3" />
+              <line x1="-16" y1="0" x2="16" y2="0" stroke="#ff3b30" stroke-width="1.5" />
+              <line x1="0" y1="-16" x2="0" y2="16" stroke="#ff3b30" stroke-width="1.5" />
+              <text x="20" y="4" fill="#ff3b30" font-size="8" font-family="monospace" font-weight="bold">
+                RIGHT HIND [PAIN DETECTED]
+              </text>
+            </g>
+          
+        </g>
+      
+    </svg>
+  </div>
+    </div>
+    <div class="card">
+      <div class="card-title">3. COW 2: HIGH FEVER & RESPIRATORY LUNGS (PHASE 3.14)</div>
+      <div class="cow-wrap">
+    <svg viewBox="0 0 200 135" style="filter: drop-shadow(0 0 16px rgba(239,68,68,0.9)); width: 100%; height: 100%; overflow: visible;">
+      <defs>
+        <radialGradient id="lungGlow-3" cx="50%" cy="50%" r="50%">
+          <stop offset="0%" stop-color="#ffff00" stop-opacity="0.95" />
+          <stop offset="35%" stop-color="#ff5500" stop-opacity="0.85" />
+          <stop offset="70%" stop-color="#dc2626" stop-opacity="0.5" />
+          <stop offset="100%" stop-color="#dc2626" stop-opacity="0.0" />
+        </radialGradient>
+        <radialGradient id="headFever-3" cx="50%" cy="50%" r="50%">
+          <stop offset="0%" stop-color="#ff2200" stop-opacity="0.95" />
+          <stop offset="60%" stop-color="#ff6600" stop-opacity="0.6" />
+          <stop offset="100%" stop-color="#ff0000" stop-opacity="0.0" />
+        </radialGradient>
+        <radialGradient id="udderGlow-3" cx="50%" cy="50%" r="50%">
+          <stop offset="0%" stop-color="#ff0066" stop-opacity="0.95" />
+          <stop offset="40%" stop-color="#f43f5e" stop-opacity="0.75" />
+          <stop offset="80%" stop-color="#e11d48" stop-opacity="0.3" />
+          <stop offset="100%" stop-color="#be123c" stop-opacity="0.0" />
+        </radialGradient>
+        <clipPath id="cowClip-3">
+          <path d="
+    M 25 36
+    C 31 32, 40 29.5, 48 30
+    C 68 31.5, 90 33, 106 33
+    C 112 33, 117 30, 122 30
+    C 133 29, 143 26.5, 153 25
+    C 157 24.5, 160 25.5, 164 28.5
+    C 169 32.5, 173 38.5, 177 43
+    C 179 45.5, 179 48, 176 49.5
+    C 174 51, 171 52, 168 52
+    C 162 51.5, 156 52.5, 150 55.5
+    C 142 60, 135 65, 128 68.5
+    C 122 71, 116 72, 112 72
+    C 100 76.5, 84 78, 70 76
+    C 66 75.5, 64 74, 63 73
+    C 62 78.5, 60 84, 57 85
+    L 57 88.5 L 55 88.5 L 55 85.2
+    C 53 85.8, 51 85.8, 49 85.2
+    L 49 88.5 L 47 88.5 L 47 84.5
+    C 43 82.5, 41 77, 40 71.5
+    C 38 66, 35 61, 32 54
+    C 28 46, 25 41, 25 36
+    Z
+  " />
+        </clipPath>
+      </defs>
+
+      <!-- 1. FAR LIMBS -->
+      <g>
+        <path
+          d="
+      M 119.5 62.99554057748961
+      C 119.5 72.9955405774896, 120.80900623989686 81.99553907540889, 121.20900623989687 89.99553907540889
+      L 121.40600415988175 111.49553890851102
+      L 120.80600415988175 116.99553890851102
+      L 127.80600415988175 116.99553890851102
+      L 127.40600415988175 111.49553890851102
+      L 127.20900623989687 89.99553907540889
+      C 127.20900623989687 81.99553907540889, 128.5 72.9955405774896, 128.5 62.99554057748961
+      Z
+    "
+          fill="#dc2626"
+          fill-opacity="0.15200000000000002"
+          stroke="#ff3b30"
+          stroke-width="2.2"
+          stroke-opacity="0.45"
+          stroke-linejoin="round"
+        />
+        <path
+          d="
+      M 47.5 55.99554057748961
+      C 46 67.9955405774896, 34.6114642640239 76.42935172559137, 35.811464264023904 86.42935172559137
+      L 35.33627912646125 112.5
+      L 34.73627912646125 118
+      L 41.73627912646125 118
+      L 41.33627912646125 112.5
+      L 43.1114642640239 88.42935172559137
+      C 44.311464264023904 74.42935172559137, 59.5 71.9955405774896, 59 55.99554057748961
+      Z
+    "
+          fill="#dc2626"
+          fill-opacity="0.15200000000000002"
+          stroke="#ff3b30"
+          stroke-width="2.2"
+          stroke-opacity="0.45"
+          stroke-linejoin="round"
+        />
+      </g>
+
+      <!-- 2. NEAR LIMBS (Tucked under body contour) -->
+      <g>
+        <path
+          d="
+      M 111.5 64.9955405774896
+      C 111.5 74.9955405774896, 112.79099376010313 83.99553907540889, 113.19099376010314 91.99553907540889
+      L 113.38198752020627 112.5
+      L 112.78198752020627 118
+      L 119.78198752020627 118
+      L 119.38198752020627 112.5
+      L 119.19099376010314 91.99553907540889
+      C 119.19099376010314 83.99553907540889, 120.5 74.9955405774896, 120.5 64.9955405774896
+      Z
+    "
+          fill="#dc2626"
+          fill-opacity="0.38"
+          stroke="#ff3b30"
+          stroke-width="3.0"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+          stroke-opacity="0.95"
+        />
+        <path
+          d="
+      M 39.5 57.99554057748961
+      C 38 69.9955405774896, 39.844902371085304 79.82024211776972, 41.04490237108531 89.82024211776972
+      L 45.79188859948308 108.50000507308984
+      L 45.19188859948308 114.00000507308984
+      L 52.19188859948308 114.00000507308984
+      L 51.79188859948308 108.50000507308984
+      L 48.344902371085304 91.82024211776972
+      C 49.54490237108531 77.82024211776972, 51.5 73.9955405774896, 51 57.99554057748961
+      Z
+    "
+          fill="#dc2626"
+          fill-opacity="0.38"
+          stroke="#ff3b30"
+          stroke-width="3.0"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+          stroke-opacity="0.95"
+        />
+      </g>
+
+      <!-- 3. MAIN COW TORSO & HEAD -->
+      <g transform="translate(0, -0.004459422510393186)">
+        <!-- Body Base + Holstein Spots (Clipped) -->
+        <g clip-path="url(#cowClip-3)">
+          <rect x="0" y="0" width="200" height="135" fill="#dc2626" fill-opacity="0.52" />
+
+          <!-- Large Mid-Rib Holstein Saddle Patch -->
+          <path
+            d="M 68 31.5 C 72 41, 66 51, 74 60 C 80 67, 88 68, 93 61 C 98 54, 104 63, 108 58 C 112 51, 110 37, 106 33 C 94 33, 80 32, 68 31.5 Z"
+            fill="#3b0712"
+            fill-opacity="0.9"
+            stroke="#ef4444"
+            stroke-width="0.9"
+            stroke-opacity="0.75"
+          />
+          <!-- Hip / Rump Patch -->
+          <path
+            d="M 25 36 C 30 35, 40 31, 47 30.5 C 45 42, 37 48, 41 57 C 36 61, 29 56, 27 49 C 25 43, 25 39, 25 36 Z"
+            fill="#3b0712"
+            fill-opacity="0.9"
+            stroke="#ef4444"
+            stroke-width="0.9"
+            stroke-opacity="0.75"
+          />
+          <!-- Shoulder / Neck Patch -->
+          <path
+            d="M 118 30 C 122 39, 127 48, 131 55 C 137 53, 144 47, 140 38 C 137 33, 130 29.5, 124 29.5 Z"
+            fill="#3b0712"
+            fill-opacity="0.9"
+            stroke="#ef4444"
+            stroke-width="0.9"
+            stroke-opacity="0.75"
+          />
+          <!-- Crown / Ear Patch -->
+          <path
+            d="M 148 25.5 C 151 31, 156 35, 158 32 C 159 28, 157 25, 153 25 Z"
+            fill="#3b0712"
+            fill-opacity="0.9"
+            stroke="#ef4444"
+            stroke-width="0.9"
+            stroke-opacity="0.75"
+          />
+        </g>
+
+        <!-- Body Outer Contour -->
+        <path
+          d="
+    M 25 36
+    C 31 32, 40 29.5, 48 30
+    C 68 31.5, 90 33, 106 33
+    C 112 33, 117 30, 122 30
+    C 133 29, 143 26.5, 153 25
+    C 157 24.5, 160 25.5, 164 28.5
+    C 169 32.5, 173 38.5, 177 43
+    C 179 45.5, 179 48, 176 49.5
+    C 174 51, 171 52, 168 52
+    C 162 51.5, 156 52.5, 150 55.5
+    C 142 60, 135 65, 128 68.5
+    C 122 71, 116 72, 112 72
+    C 100 76.5, 84 78, 70 76
+    C 66 75.5, 64 74, 63 73
+    C 62 78.5, 60 84, 57 85
+    L 57 88.5 L 55 88.5 L 55 85.2
+    C 53 85.8, 51 85.8, 49 85.2
+    L 49 88.5 L 47 88.5 L 47 84.5
+    C 43 82.5, 41 77, 40 71.5
+    C 38 66, 35 61, 32 54
+    C 28 46, 25 41, 25 36
+    Z
+  "
+          fill="none"
+          stroke="#ff3b30"
+          stroke-width="3.0"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+        />
+
+        <!-- Tail (swaying) -->
+        <path
+          d="M 25 37 C 23 54, 23 72, 24.004459428166165 88"
+          fill="none"
+          stroke="#ff3b30"
+          stroke-width="2.2"
+          stroke-linecap="round"
+        />
+        <!-- Tail Brush Switch -->
+        <path
+          d="M 24.004459428166165 88 C 21.004459428166165 93, 21.004459428166165 101, 24.004459428166165 104 C 27.004459428166165 101, 27.004459428166165 93, 24.004459428166165 88 Z"
+          fill="#dc2626"
+          fill-opacity="0.85"
+          stroke="#ff3b30"
+          stroke-width="1.2"
+        />
+
+        <!-- Ear -->
+        <path
+          d="M 152 25 C 145 22, 137 23, 135 26.5 C 137 30, 144 29.5, 150 27.5 Z"
+          fill="#dc2626"
+          fill-opacity="0.8"
+          stroke="#ff3b30"
+          stroke-width="1.8"
+        />
+        <path
+          d="M 149 26 C 144 24, 139 25, 138 26.8 C 139 28.5, 144 28, 148 27 Z"
+          fill="#ef4444"
+          fill-opacity="0.35"
+        />
+
+        <!-- Eye & Brow -->
+        <ellipse cx="164" cy="34" rx="2.5" ry="1.8" fill="#ff3b30" />
+        <ellipse cx="164.6" cy="34" rx="1.5" ry="1.2" fill="#030712" />
+        <circle cx="165.2" cy="33.4" r="0.6" fill="#ffffff" />
+        <path d="M 161 31.5 C 164 30.5, 167 31.5, 169 33" fill="none" stroke="#ff3b30" stroke-width="1" stroke-linecap="round" />
+
+        <!-- Nostril & Muzzle Line -->
+        <path d="M 175 46 C 176 46.5, 175.5 48, 174 48" fill="none" stroke="#ff3b30" stroke-width="1.2" stroke-linecap="round" />
+
+        <!-- Subtle Shoulder Crease -->
+        <path d="M 122 34 C 124 44, 126 54, 122 63" fill="none" stroke="#ff3b30" stroke-width="0.9" stroke-dasharray="3 2" stroke-opacity="0.35" />
+
+        <!-- COW 2: THERMAL LUNGS OVERLAY -->
+        
+          <g>
+            <g transform="translate(104, 53) scale(1.0473109720432687) translate(-104, -53)">
+              <ellipse cx="104" cy="53" rx="19" ry="13" fill="url(#lungGlow-3)" />
+              <path
+                d="M 112 42 C 108 46, 107 51, 109 61 C 107 63, 98 63, 95 57 C 92 51, 95 44, 105 44 Z"
+                fill="#ff2200"
+                fill-opacity="0.85"
+                stroke="#ffea00"
+                stroke-width="1.2"
+              />
+              <path
+                d="M 112 42 C 114 46, 116 51, 115 61 C 117 63, 122 63, 124 57 C 126 51, 123 44, 115 44 Z"
+                fill="#ff4400"
+                fill-opacity="0.85"
+                stroke="#ffea00"
+                stroke-width="1.2"
+              />
+              <path
+                d="M 112 42 L 112 50 M 112 48 L 104 53 M 112 48 L 118 53"
+                fill="none"
+                stroke="#ffffff"
+                stroke-width="0.9"
+                stroke-linecap="round"
+              />
+            </g>
+
+            <ellipse cx="166" cy="39" rx="15" ry="11" fill="url(#headFever-3)" />
+            <circle cx="174" cy="46" r="4.5" fill="#ff2200" fill-opacity="0.9" />
+
+            <line
+              x1="135.1"
+              y1="24"
+              x2="135.1"
+              y2="76"
+              stroke="#ff3b30"
+              stroke-width="1.2"
+              stroke-dasharray="2 2"
+              stroke-opacity="0.75"
+            />
+          </g>
+        
+
+        <!-- COW 3: MASTITIS UDDER OVERLAY -->
+        
+      </g>
+
+      <!-- 4. POSE SKELETON (COW 1) -->
+      
+    </svg>
+  </div>
+    </div>
+    <div class="card">
+      <div class="card-title">4. COW 3: CLINICAL MASTITIS UDDER INFLAMMATION (PHASE 4.71)</div>
+      <div class="cow-wrap">
+    <svg viewBox="0 0 200 135" style="filter: drop-shadow(0 0 16px rgba(239,68,68,0.9)); width: 100%; height: 100%; overflow: visible;">
+      <defs>
+        <radialGradient id="lungGlow-4" cx="50%" cy="50%" r="50%">
+          <stop offset="0%" stop-color="#ffff00" stop-opacity="0.95" />
+          <stop offset="35%" stop-color="#ff5500" stop-opacity="0.85" />
+          <stop offset="70%" stop-color="#dc2626" stop-opacity="0.5" />
+          <stop offset="100%" stop-color="#dc2626" stop-opacity="0.0" />
+        </radialGradient>
+        <radialGradient id="headFever-4" cx="50%" cy="50%" r="50%">
+          <stop offset="0%" stop-color="#ff2200" stop-opacity="0.95" />
+          <stop offset="60%" stop-color="#ff6600" stop-opacity="0.6" />
+          <stop offset="100%" stop-color="#ff0000" stop-opacity="0.0" />
+        </radialGradient>
+        <radialGradient id="udderGlow-4" cx="50%" cy="50%" r="50%">
+          <stop offset="0%" stop-color="#ff0066" stop-opacity="0.95" />
+          <stop offset="40%" stop-color="#f43f5e" stop-opacity="0.75" />
+          <stop offset="80%" stop-color="#e11d48" stop-opacity="0.3" />
+          <stop offset="100%" stop-color="#be123c" stop-opacity="0.0" />
+        </radialGradient>
+        <clipPath id="cowClip-4">
+          <path d="
+    M 25 36
+    C 31 32, 40 29.5, 48 30
+    C 68 31.5, 90 33, 106 33
+    C 112 33, 117 30, 122 30
+    C 133 29, 143 26.5, 153 25
+    C 157 24.5, 160 25.5, 164 28.5
+    C 169 32.5, 173 38.5, 177 43
+    C 179 45.5, 179 48, 176 49.5
+    C 174 51, 171 52, 168 52
+    C 162 51.5, 156 52.5, 150 55.5
+    C 142 60, 135 65, 128 68.5
+    C 122 71, 116 72, 112 72
+    C 100 76.5, 84 78, 70 76
+    C 66 75.5, 64 74, 63 73
+    C 62 78.5, 60 84, 57 85
+    L 57 88.5 L 55 88.5 L 55 85.2
+    C 53 85.8, 51 85.8, 49 85.2
+    L 49 88.5 L 47 88.5 L 47 84.5
+    C 43 82.5, 41 77, 40 71.5
+    C 38 66, 35 61, 32 54
+    C 28 46, 25 41, 25 36
+    Z
+  " />
+        </clipPath>
+      </defs>
+
+      <!-- 1. FAR LIMBS -->
+      <g>
+        <path
+          d="
+      M 119.5 63.00668911962618
+      C 119.5 73.00668911962617, 115.18640013209105 81.41667769446303, 115.58640013209106 89.41667769446303
+      L 110.1728002641821 112.5
+      L 109.5728002641821 118
+      L 116.5728002641821 118
+      L 116.1728002641821 112.5
+      L 121.58640013209106 89.41667769446303
+      C 121.58640013209106 81.41667769446303, 128.5 73.00668911962617, 128.5 63.00668911962618
+      Z
+    "
+          fill="#dc2626"
+          fill-opacity="0.15200000000000002"
+          stroke="#ff3b30"
+          stroke-width="2.2"
+          stroke-opacity="0.45"
+          stroke-linejoin="round"
+        />
+        <path
+          d="
+      M 47.5 56.00668911962618
+      C 46 68.00668911962617, 41.139166220205816 77.8297121737704, 42.33916622020582 87.8297121737704
+      L 48.116886343591645 112.5
+      L 47.51688634359164 118
+      L 54.51688634359164 118
+      L 54.116886343591645 112.5
+      L 49.639166220205816 89.8297121737704
+      C 50.83916622020582 75.8297121737704, 59.5 72.00668911962617, 59 56.00668911962618
+      Z
+    "
+          fill="#dc2626"
+          fill-opacity="0.15200000000000002"
+          stroke="#ff3b30"
+          stroke-width="2.2"
+          stroke-opacity="0.45"
+          stroke-linejoin="round"
+        />
+      </g>
+
+      <!-- 2. NEAR LIMBS (Tucked under body contour) -->
+      <g>
+        <path
+          d="
+      M 111.5 65.00668911962617
+      C 111.5 75.00668911962617, 118.41359986790894 83.41667769446302, 118.81359986790895 91.41667769446302
+      L 117.13018044264722 109.00000998764298
+      L 116.53018044264722 114.50000998764298
+      L 123.53018044264722 114.50000998764298
+      L 123.13018044264722 109.00000998764298
+      L 124.81359986790895 91.41667769446302
+      C 124.81359986790895 83.41667769446302, 120.5 75.00668911962617, 120.5 65.00668911962617
+      Z
+    "
+          fill="#dc2626"
+          fill-opacity="0.38"
+          stroke="#ff3b30"
+          stroke-width="3.0"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+          stroke-opacity="0.95"
+        />
+        <path
+          d="
+      M 39.5 58.00668911962618
+      C 38 70.00668911962617, 33.17101296805115 79.83305940184837, 34.371012968051154 89.83305940184837
+      L 40.16121153516587 112.49044408755087
+      L 39.56121153516587 117.99044408755087
+      L 46.56121153516587 117.99044408755087
+      L 46.16121153516587 112.49044408755087
+      L 41.67101296805115 91.83305940184837
+      C 42.871012968051154 77.83305940184837, 51.5 74.00668911962617, 51 58.00668911962618
+      Z
+    "
+          fill="#dc2626"
+          fill-opacity="0.38"
+          stroke="#ff3b30"
+          stroke-width="3.0"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+          stroke-opacity="0.95"
+        />
+      </g>
+
+      <!-- 3. MAIN COW TORSO & HEAD -->
+      <g transform="translate(0, 0.0066891196261799155)">
+        <!-- Body Base + Holstein Spots (Clipped) -->
+        <g clip-path="url(#cowClip-4)">
+          <rect x="0" y="0" width="200" height="135" fill="#dc2626" fill-opacity="0.52" />
+
+          <!-- Large Mid-Rib Holstein Saddle Patch -->
+          <path
+            d="M 68 31.5 C 72 41, 66 51, 74 60 C 80 67, 88 68, 93 61 C 98 54, 104 63, 108 58 C 112 51, 110 37, 106 33 C 94 33, 80 32, 68 31.5 Z"
+            fill="#3b0712"
+            fill-opacity="0.9"
+            stroke="#ef4444"
+            stroke-width="0.9"
+            stroke-opacity="0.75"
+          />
+          <!-- Hip / Rump Patch -->
+          <path
+            d="M 25 36 C 30 35, 40 31, 47 30.5 C 45 42, 37 48, 41 57 C 36 61, 29 56, 27 49 C 25 43, 25 39, 25 36 Z"
+            fill="#3b0712"
+            fill-opacity="0.9"
+            stroke="#ef4444"
+            stroke-width="0.9"
+            stroke-opacity="0.75"
+          />
+          <!-- Shoulder / Neck Patch -->
+          <path
+            d="M 118 30 C 122 39, 127 48, 131 55 C 137 53, 144 47, 140 38 C 137 33, 130 29.5, 124 29.5 Z"
+            fill="#3b0712"
+            fill-opacity="0.9"
+            stroke="#ef4444"
+            stroke-width="0.9"
+            stroke-opacity="0.75"
+          />
+          <!-- Crown / Ear Patch -->
+          <path
+            d="M 148 25.5 C 151 31, 156 35, 158 32 C 159 28, 157 25, 153 25 Z"
+            fill="#3b0712"
+            fill-opacity="0.9"
+            stroke="#ef4444"
+            stroke-width="0.9"
+            stroke-opacity="0.75"
+          />
+        </g>
+
+        <!-- Body Outer Contour -->
+        <path
+          d="
+    M 25 36
+    C 31 32, 40 29.5, 48 30
+    C 68 31.5, 90 33, 106 33
+    C 112 33, 117 30, 122 30
+    C 133 29, 143 26.5, 153 25
+    C 157 24.5, 160 25.5, 164 28.5
+    C 169 32.5, 173 38.5, 177 43
+    C 179 45.5, 179 48, 176 49.5
+    C 174 51, 171 52, 168 52
+    C 162 51.5, 156 52.5, 150 55.5
+    C 142 60, 135 65, 128 68.5
+    C 122 71, 116 72, 112 72
+    C 100 76.5, 84 78, 70 76
+    C 66 75.5, 64 74, 63 73
+    C 62 78.5, 60 84, 57 85
+    L 57 88.5 L 55 88.5 L 55 85.2
+    C 53 85.8, 51 85.8, 49 85.2
+    L 49 88.5 L 47 88.5 L 47 84.5
+    C 43 82.5, 41 77, 40 71.5
+    C 38 66, 35 61, 32 54
+    C 28 46, 25 41, 25 36
+    Z
+  "
+          fill="none"
+          stroke="#ff3b30"
+          stroke-width="3.0"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+        />
+
+        <!-- Tail (swaying) -->
+        <path
+          d="M 25 37 C 23 54, 23 72, 21.20000799011439 88"
+          fill="none"
+          stroke="#ff3b30"
+          stroke-width="2.2"
+          stroke-linecap="round"
+        />
+        <!-- Tail Brush Switch -->
+        <path
+          d="M 21.20000799011439 88 C 18.20000799011439 93, 18.20000799011439 101, 21.20000799011439 104 C 24.20000799011439 101, 24.20000799011439 93, 21.20000799011439 88 Z"
+          fill="#dc2626"
+          fill-opacity="0.85"
+          stroke="#ff3b30"
+          stroke-width="1.2"
+        />
+
+        <!-- Ear -->
+        <path
+          d="M 152 25 C 145 22, 137 23, 135 26.5 C 137 30, 144 29.5, 150 27.5 Z"
+          fill="#dc2626"
+          fill-opacity="0.8"
+          stroke="#ff3b30"
+          stroke-width="1.8"
+        />
+        <path
+          d="M 149 26 C 144 24, 139 25, 138 26.8 C 139 28.5, 144 28, 148 27 Z"
+          fill="#ef4444"
+          fill-opacity="0.35"
+        />
+
+        <!-- Eye & Brow -->
+        <ellipse cx="164" cy="34" rx="2.5" ry="1.8" fill="#ff3b30" />
+        <ellipse cx="164.6" cy="34" rx="1.5" ry="1.2" fill="#030712" />
+        <circle cx="165.2" cy="33.4" r="0.6" fill="#ffffff" />
+        <path d="M 161 31.5 C 164 30.5, 167 31.5, 169 33" fill="none" stroke="#ff3b30" stroke-width="1" stroke-linecap="round" />
+
+        <!-- Nostril & Muzzle Line -->
+        <path d="M 175 46 C 176 46.5, 175.5 48, 174 48" fill="none" stroke="#ff3b30" stroke-width="1.2" stroke-linecap="round" />
+
+        <!-- Subtle Shoulder Crease -->
+        <path d="M 122 34 C 124 44, 126 54, 122 63" fill="none" stroke="#ff3b30" stroke-width="0.9" stroke-dasharray="3 2" stroke-opacity="0.35" />
+
+        <!-- COW 2: THERMAL LUNGS OVERLAY -->
+        
+
+        <!-- COW 3: MASTITIS UDDER OVERLAY -->
+        
+          <g>
+            <ellipse cx="53" cy="80" rx="15" ry="11" fill="url(#udderGlow-4)" />
+            <path
+              d="
+    M 63 73
+    C 62 78.5, 60 84, 57 85
+    L 57 88.5 L 55 88.5 L 55 85.2
+    C 53 85.8, 51 85.8, 49 85.2
+    L 49 88.5 L 47 88.5 L 47 84.5
+    C 43 82.5, 41 77, 40 71.5
+    Z
+  "
+              fill="#ff0066"
+              fill-opacity="0.9"
+              stroke="#ffea00"
+              stroke-width="1.5"
+            />
+            <circle
+              cx="53"
+              cy="82"
+              r="14.519999999999996"
+              fill="none"
+              stroke="#ef4444"
+              stroke-width="1.2"
+              stroke-opacity="0.6450000000000002"
+            />
+            <circle
+              cx="53"
+              cy="82"
+              r="20.519999999999996"
+              fill="none"
+              stroke="#f43f5e"
+              stroke-width="0.9"
+              stroke-opacity="0.49500000000000016"
+            />
+          </g>
+        
+      </g>
+
+      <!-- 4. POSE SKELETON (COW 1) -->
+      
+    </svg>
+  </div>
+    </div>
+  </div>
+</body>
+</html>
