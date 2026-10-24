@@ -43,25 +43,25 @@ interface RearLegJoints {
   hoof: Joint2D;
 }
 
-// Front leg: flexes at carpus (knee) backward during swing, plants straight in stance
+// Front leg: flexes at carpus (knee) forward/backward during swing, plants straight in stance
 function calcFrontLeg(
   shoulder: Joint2D,
   phase: number,
   amp: number,
   isWalking: boolean,
+  standHoofX?: number,
   groundY: number = 118
 ): FrontLegJoints {
   const sinP = Math.sin(phase);
-  const cosP = Math.cos(phase);
   const swing = isWalking ? sinP * amp : 0;
 
   // Carpus (knee) lifts forward and folds lower leg backward during swing (sinP > 0)
-  const kneeFlex = isWalking && sinP > 0 ? sinP * 20 : 0;
+  const kneeFlex = isWalking && sinP > 0 ? sinP * 18 : 0;
   const upperAngle = swing;
   const lowerAngle = swing - kneeFlex;
 
-  const upperLen = 28;
-  const lowerLen = 26;
+  const upperLen = 24;
+  const lowerLen = 30;
 
   const uRad = (upperAngle * Math.PI) / 180;
   const lRad = (lowerAngle * Math.PI) / 180;
@@ -72,29 +72,32 @@ function calcFrontLeg(
   };
 
   const fetlock: Joint2D = {
-    x: knee.x + Math.sin(lRad) * (lowerLen - 5),
-    y: knee.y + Math.cos(lRad) * (lowerLen - 5),
+    x: knee.x + Math.sin(lRad) * (lowerLen - 8),
+    y: knee.y + Math.cos(lRad) * (lowerLen - 8),
   };
 
   let hoofY = groundY;
   let hoofX = knee.x + Math.sin(lRad) * lowerLen;
 
   if (isWalking && sinP > 0) {
-    // Smooth parabolic ground clearance during swing
+    // Parabolic ground clearance during swing
     hoofY = groundY - sinP * 6.5;
+  } else if (!isWalking && standHoofX !== undefined) {
+    hoofX = standHoofX;
   }
 
   const hoof: Joint2D = { x: hoofX, y: hoofY };
   return { shoulder, knee, fetlock, hoof };
 }
 
-// Rear leg: backward-pointing hock (tarsus), folds forward/upward during swing
+// Rear leg: authentic bovine hindlimb with backward-pointing hock (~140° angle)
 function calcRearLeg(
   hip: Joint2D,
   phase: number,
   amp: number,
   isWalking: boolean,
   isHurt: boolean = false,
+  standOffset?: { stifleX: number; hockX: number; hoofX: number },
   groundY: number = 118
 ): RearLegJoints {
   const sinP = Math.sin(phase);
@@ -102,43 +105,53 @@ function calcRearLeg(
 
   if (isHurt) {
     // Truncated, guarded stride for injured right hind limb
-    swing = isWalking ? (sinP * amp * 0.42 - 2.5) : 0;
+    swing = isWalking ? sinP * amp * 0.4 - 2.0 : 0;
   }
 
-  // Hock flexion folds cannon bone forward/upward
+  // Hock flexion folds cannon bone forward/upward during swing
   const hockFlex = isWalking && sinP > 0 ? sinP * (isHurt ? 6 : 18) : 0;
-  const thighAngle = -4 + swing;
-  const shankAngle = 6 + swing - hockFlex;
 
-  const thighLen = 33;
-  const shankLen = 29;
+  // Natural bovine hind leg angles:
+  // Femur slopes down-forward from hip to stifle (~15° forward)
+  // Tibia/gaskin slopes down-backward to the prominent hock (~25° backward)
+  // Cannon bone slopes slightly down-forward from hock to hoof (~8° forward)
+  const thighAngle = 15 + swing * 0.7;
+  const shankAngle = -25 + swing * 0.5;
+  const cannonAngle = 8 + swing - hockFlex;
 
-  const tRad = (thighAngle * Math.PI) / 180;
-  const sRad = (shankAngle * Math.PI) / 180;
+  const femurLen = 19;
+  const tibiaLen = 22;
+  const cannonLen = 31;
 
-  // Stifle (anterior knee of cow hindlimb)
-  const stifle: Joint2D = {
-    x: hip.x + 2 + Math.sin(tRad) * 14,
-    y: hip.y + Math.cos(tRad) * 14,
+  const fRad = (thighAngle * Math.PI) / 180;
+  const tRad = (shankAngle * Math.PI) / 180;
+  const cRad = (cannonAngle * Math.PI) / 180;
+
+  let stifle: Joint2D = {
+    x: hip.x + Math.sin(fRad) * femurLen,
+    y: hip.y + Math.cos(fRad) * femurLen,
   };
 
-  // Hock: prominent backward calcaneus spur
-  const hock: Joint2D = {
-    x: hip.x + Math.sin(tRad) * thighLen - 3.2,
-    y: hip.y + Math.cos(tRad) * thighLen,
+  let hock: Joint2D = {
+    x: stifle.x + Math.sin(tRad) * tibiaLen - 4.0,
+    y: stifle.y + Math.cos(tRad) * tibiaLen,
   };
 
   let hoofY = groundY;
-  let hoofX = hock.x + Math.sin(sRad) * shankLen + 2.5;
+  let hoofX = hock.x + Math.sin(cRad) * cannonLen + 3.0;
 
   if (isWalking && sinP > 0) {
-    // Hurt foot lifts less, dragging or tenderly clearing
-    hoofY = groundY - sinP * (isHurt ? 2.5 : 6.0);
+    // Hurt foot lifts less, tenderly clearing ground
+    hoofY = groundY - sinP * (isHurt ? 2.5 : 6.5);
+  } else if (!isWalking && standOffset) {
+    stifle.x = standOffset.stifleX;
+    hock.x = standOffset.hockX;
+    hoofX = standOffset.hoofX;
   }
 
   const fetlock: Joint2D = {
-    x: hock.x + Math.sin(sRad) * (shankLen - 5) + 2.0,
-    y: hoofY - 5.5,
+    x: hock.x + Math.sin(cRad) * (cannonLen - 7) + 2.5,
+    y: hoofY - 6.0,
   };
 
   const hoof: Joint2D = { x: hoofX, y: hoofY };
@@ -146,45 +159,84 @@ function calcRearLeg(
 }
 
 // ----------------------------------------------------------------------------
-// ANATOMICAL LEG CONTOUR GENERATION
+// ANATOMICAL LEG CONTOUR GENERATION (Muscular form & Seamless torso connection)
 // ----------------------------------------------------------------------------
 
-function drawFrontLegContour(shoulder: Joint2D, knee: Joint2D, hoof: Joint2D): string {
-  const toeX = hoof.x + 4.2;
-  const heelX = hoof.x - 3.2;
+function getFrontLegPaths(
+  shoulder: Joint2D,
+  knee: Joint2D,
+  fetlock: Joint2D,
+  hoof: Joint2D
+) {
+  const toeX = hoof.x + 4.5;
+  const heelX = hoof.x - 3.5;
   const fetlockY = hoof.y - 6.0;
 
-  return `
+  // Closed path for solid fill
+  const fillPath = `
     M ${shoulder.x - 5.5} ${shoulder.y}
-    C ${shoulder.x - 5.0} ${shoulder.y + 10}, ${knee.x - 3.8} ${knee.y - 8}, ${knee.x - 3.2} ${knee.y}
-    C ${knee.x - 2.8} ${knee.y + 8}, ${heelX + 0.4} ${fetlockY - 4}, ${heelX + 0.2} ${fetlockY}
+    C ${shoulder.x - 5.0} ${shoulder.y + 10}, ${knee.x - 4.0} ${knee.y - 8}, ${knee.x - 3.5} ${knee.y}
+    C ${knee.x - 3.0} ${knee.y + 8}, ${heelX + 0.5} ${fetlockY - 4}, ${heelX + 0.2} ${fetlockY}
     L ${heelX} ${hoof.y}
     L ${toeX} ${hoof.y}
     L ${toeX - 0.4} ${fetlockY}
-    C ${toeX - 0.2} ${fetlockY - 5}, ${knee.x + 3.2} ${knee.y + 8}, ${knee.x + 3.6} ${knee.y}
-    C ${knee.x + 4.0} ${knee.y - 8}, ${shoulder.x + 5.5} ${shoulder.y + 12}, ${shoulder.x + 5.5} ${shoulder.y}
+    C ${toeX - 0.2} ${fetlockY - 4}, ${knee.x + 3.8} ${knee.y + 8}, ${knee.x + 3.8} ${knee.y}
+    C ${knee.x + 3.8} ${knee.y - 8}, ${shoulder.x + 5.5} ${shoulder.y + 10}, ${shoulder.x + 5.5} ${shoulder.y}
     Z
   `;
+
+  // Open path for stroke (stops below shoulder to avoid harsh seam lines across body)
+  const strokePath = `
+    M ${shoulder.x - 5.5} ${shoulder.y + 4}
+    C ${shoulder.x - 5.0} ${shoulder.y + 10}, ${knee.x - 4.0} ${knee.y - 8}, ${knee.x - 3.5} ${knee.y}
+    C ${knee.x - 3.0} ${knee.y + 8}, ${heelX + 0.5} ${fetlockY - 4}, ${heelX + 0.2} ${fetlockY}
+    L ${heelX} ${hoof.y}
+    L ${toeX} ${hoof.y}
+    L ${toeX - 0.4} ${fetlockY}
+    C ${toeX - 0.2} ${fetlockY - 4}, ${knee.x + 3.8} ${knee.y + 8}, ${knee.x + 3.8} ${knee.y}
+    C ${knee.x + 3.8} ${knee.y - 8}, ${shoulder.x + 5.5} ${shoulder.y + 10}, ${shoulder.x + 5.5} ${shoulder.y + 4}
+  `;
+
+  return { fillPath, strokePath };
 }
 
-function drawRearLegContour(hip: Joint2D, hock: Joint2D, hoof: Joint2D): string {
-  const toeX = hoof.x + 4.2;
-  const heelX = hoof.x - 3.2;
+function getRearLegPaths(
+  hip: Joint2D,
+  stifle: Joint2D,
+  hock: Joint2D,
+  fetlock: Joint2D,
+  hoof: Joint2D
+) {
+  const toeX = hoof.x + 4.5;
+  const heelX = hoof.x - 3.5;
   const fetlockY = hoof.y - 6.0;
   const hockTipX = hock.x - 5.0;
-  const hockFrontX = hock.x + 3.0;
+  const hockFrontX = hock.x + 4.0;
 
-  return `
+  const fillPath = `
     M ${hip.x - 6.5} ${hip.y}
-    C ${hip.x - 7.5} ${hip.y + 12}, ${hockTipX - 1.4} ${hock.y - 12}, ${hockTipX} ${hock.y}
-    C ${hockTipX + 0.8} ${hock.y + 8}, ${heelX + 0.5} ${fetlockY - 5}, ${heelX + 0.3} ${fetlockY}
+    C ${hip.x - 7.5} ${hip.y + 10}, ${hockTipX - 1.2} ${hock.y - 12}, ${hockTipX} ${hock.y}
+    C ${hockTipX + 1.2} ${hock.y + 8}, ${heelX + 0.6} ${fetlockY - 4}, ${heelX + 0.2} ${fetlockY}
     L ${heelX} ${hoof.y}
     L ${toeX} ${hoof.y}
     L ${toeX - 0.4} ${fetlockY}
-    C ${toeX - 0.2} ${fetlockY - 5}, ${hockFrontX} ${hock.y + 8}, ${hockFrontX} ${hock.y}
-    C ${hockFrontX} ${hock.y - 10}, ${hip.x + 7.5} ${hip.y + 16}, ${hip.x + 7.0} ${hip.y}
+    C ${toeX - 0.2} ${fetlockY - 4}, ${hockFrontX} ${hock.y + 6}, ${hockFrontX} ${hock.y}
+    C ${hockFrontX} ${hock.y - 8}, ${stifle.x + 4.0} ${stifle.y - 4}, ${hip.x + 5.5} ${hip.y}
     Z
   `;
+
+  const strokePath = `
+    M ${hip.x - 6.5} ${hip.y + 4}
+    C ${hip.x - 7.5} ${hip.y + 10}, ${hockTipX - 1.2} ${hock.y - 12}, ${hockTipX} ${hock.y}
+    C ${hockTipX + 1.2} ${hock.y + 8}, ${heelX + 0.6} ${fetlockY - 4}, ${heelX + 0.2} ${fetlockY}
+    L ${heelX} ${hoof.y}
+    L ${toeX} ${hoof.y}
+    L ${toeX - 0.4} ${fetlockY}
+    C ${toeX - 0.2} ${fetlockY - 4}, ${hockFrontX} ${hock.y + 6}, ${hockFrontX} ${hock.y}
+    C ${hockFrontX} ${hock.y - 8}, ${stifle.x + 4.0} ${stifle.y - 4}, ${hip.x + 5.5} ${hip.y + 4}
+  `;
+
+  return { fillPath, strokePath };
 }
 
 // ----------------------------------------------------------------------------
@@ -217,7 +269,6 @@ export const Cow2D: React.FC<Cow2DProps> = ({
   const rrPhase = walkPhase + Math.PI * 1.5;
 
   // Bovine locomotion kinematics & smooth lameness weighting
-  // In bovine lameness, the head jerks upward and hip hitches when the lame leg bears weight
   const limpBob = isLimping && isWalking ? Math.sin(rrPhase) * 3.4 : 0;
   const limpHead = isLimping && isWalking ? Math.sin(rrPhase + 0.4) * 3.2 : 0;
 
@@ -227,96 +278,128 @@ export const Cow2D: React.FC<Cow2DProps> = ({
 
   const rrAmp = isLimping && isWalking ? 5.5 : baseAmp;
 
-  // Joint Anchors (attached to cow anatomy)
-  const pivotFR: Joint2D = { x: 122, y: 64 + bodyBobY };
-  const pivotFL: Joint2D = { x: 129, y: 62 + bodyBobY };
-  const pivotRR: Joint2D = { x: 46, y: 58 + bodyBobY };
-  const pivotRL: Joint2D = { x: 53, y: 56 + bodyBobY };
+  // Joint Anchors attached to cow anatomy
+  // Front legs attach at brisket/elbow level (X = 124, Y = 64)
+  // Rear legs attach at pelvis/hip level (X = 44, Y = 48)
+  const pivotFR: Joint2D = { x: 124, y: 64 + bodyBobY };
+  const pivotFL: Joint2D = { x: 133, y: 62 + bodyBobY };
+  const pivotRR: Joint2D = { x: 44, y: 48 + bodyBobY };
+  const pivotRL: Joint2D = { x: 48, y: 46 + bodyBobY };
 
-  // Calculate leg articulations
-  const legFR = calcFrontLeg(pivotFR, frPhase, baseAmp, isWalking);
-  const legFL = calcFrontLeg(pivotFL, flPhase, baseAmp, isWalking);
-  const legRR = calcRearLeg(pivotRR, rrPhase, rrAmp, isWalking, isLimping);
-  const legRL = calcRearLeg(pivotRL, rlPhase, baseAmp, isWalking, false);
+  // Calculate leg articulations (with natural standing stance support)
+  const legFR = calcFrontLeg(pivotFR, frPhase, baseAmp, isWalking, 124);
+  const legFL = calcFrontLeg(pivotFL, flPhase, baseAmp, isWalking, 133);
+  const legRR = calcRearLeg(pivotRR, rrPhase, rrAmp, isWalking, isLimping, {
+    stifleX: 50,
+    hockX: 34,
+    hoofX: 38,
+  });
+  const legRL = calcRearLeg(pivotRL, rlPhase, baseAmp, isWalking, false, {
+    stifleX: 54,
+    hockX: 42,
+    hoofX: 46,
+  });
 
-  const pathFR = drawFrontLegContour(legFR.shoulder, legFR.knee, legFR.hoof);
-  const pathFL = drawFrontLegContour(legFL.shoulder, legFL.knee, legFL.hoof);
-  const pathRR = drawRearLegContour(legRR.hip, legRR.hock, legRR.hoof);
-  const pathRL = drawRearLegContour(legRL.hip, legRL.hock, legRL.hoof);
+  const frPaths = getFrontLegPaths(legFR.shoulder, legFR.knee, legFR.fetlock, legFR.hoof);
+  const flPaths = getFrontLegPaths(legFL.shoulder, legFL.knee, legFL.fetlock, legFL.hoof);
+  const rrPaths = getRearLegPaths(legRR.hip, legRR.stifle, legRR.hock, legRR.fetlock, legRR.hoof);
+  const rlPaths = getRearLegPaths(legRL.hip, legRL.stifle, legRL.hock, legRL.fetlock, legRL.hoof);
 
-  // Anatomical Pose Estimation Keypoints (Russello 17 / Bovine Pose Schema)
-  const snout: Joint2D = { x: 180, y: 46 + bodyBobY + headTilt };
-  const nostril: Joint2D = { x: 177, y: 44 + bodyBobY + headTilt };
-  const eye: Joint2D = { x: 165, y: 33 + bodyBobY + headTilt };
-  const poll: Joint2D = { x: 154, y: 24 + bodyBobY + headTilt };
-  const earTip: Joint2D = { x: 142, y: 28 + bodyBobY + headTilt };
-  const throat: Joint2D = { x: 151, y: 52 + bodyBobY + headTilt };
-  const withers: Joint2D = { x: 124, y: 31 + bodyBobY };
-  const midSpine: Joint2D = { x: 86, y: 34 + bodyBobY };
-  const hip: Joint2D = { x: 48, y: 29 + bodyBobY };
-  const pinBone: Joint2D = { x: 26, y: 37 + bodyBobY };
-  const tailBase: Joint2D = { x: 24, y: 39 + bodyBobY };
+  // Anatomical Pose Estimation Keypoints (Russello 22 / Bovine Osteology Schema)
+  const snout: Joint2D = { x: 182, y: 48 + bodyBobY + headTilt * 0.4 };
+  const nostril: Joint2D = { x: 179, y: 47 + bodyBobY + headTilt * 0.4 };
+  const eye: Joint2D = { x: 167, y: 32 + bodyBobY + headTilt * 0.3 };
+  const poll: Joint2D = { x: 158, y: 22 + bodyBobY + headTilt * 0.2 };
+  const earTip: Joint2D = { x: 178, y: 28 + bodyBobY + headTilt * 0.2 };
+  const jaw: Joint2D = { x: 160, y: 49 + bodyBobY + headTilt * 0.3 };
+  const throat: Joint2D = { x: 151, y: 44 + bodyBobY + headTilt * 0.2 };
+  const midNeck: Joint2D = { x: 138, y: 34 + bodyBobY };
+  const withers: Joint2D = { x: 124, y: 27 + bodyBobY };
+  const midSpine: Joint2D = { x: 90, y: 28.5 + bodyBobY };
+  const hip: Joint2D = { x: 55, y: 28 + bodyBobY };
+  const pinBone: Joint2D = { x: 26, y: 33 + bodyBobY };
+  const tailBase: Joint2D = { x: 26, y: 34 + bodyBobY };
 
   // Styling & Theme (High-tech cybernetic dairy aesthetic)
   const isAlertState = isFlagged || isAlert;
   const strokeColor = isAlertState ? '#ff3b30' : '#f8fafc';
   const bodyBaseFill = isAlertState ? '#dc2626' : '#ffffff';
-  const bodyBaseOpacity = isAlertState ? 0.38 : 0.88;
-  const patchFill = isAlertState ? '#2a060e' : '#090d16';
+  const bodyBaseOpacity = isAlertState ? 0.85 : 0.98;
+  const patchFill = isAlertState ? '#2a060e' : '#080c16';
   const patchOpacity = isAlertState ? 0.95 : 0.92;
   const patchEdgeColor = isAlertState ? '#ef4444' : '#38bdf8';
   const patchEdgeOpacity = isAlertState ? 0.65 : 0.22;
   const filterGlow = isAlertState
     ? 'drop-shadow(0 0 14px rgba(239,68,68,0.85))'
-    : 'drop-shadow(0 0 5px rgba(255,255,255,0.35))';
+    : 'drop-shadow(0 0 5px rgba(255,255,255,0.38))';
 
   // Respiratory pulse for Cow 2 (Fever & Lungs)
-  const lungPulse = showFeverLungs ? 1 + Math.sin(walkPhase * 3.2) * 0.08 : 1;
+  const lungPulse = showFeverLungs ? 1 + Math.sin(walkPhase * 3.2) * 0.05 : 1;
   const feverWave = showFeverLungs ? (walkPhase * 16) % 36 : 0;
 
   // Mastitis pulse for Cow 3
   const udderPulse = showMastitisUdder ? (walkPhase * 14) % 24 : 0;
 
-  // Authentic Holstein Friesian Dairy Cow Silhouette
-  // Characterized by: refined dairy head, sloping poll, withers rise, deep dairy wedge belly,
-  // prominent hook and pin bones, well-balanced udder with 4 distinct teats
+  // Limp reticle pulse for Cow 1
+  const limpPulse = isLimping ? (walkPhase * 14) % 24 : 0;
+
+  // --------------------------------------------------------------------------
+  // AUTHENTIC HOLSTEIN FRIESIAN ANATOMICAL CONTOUR (Bovine Topline & Body)
+  // 100% matched to reference photograph:
+  // - Pin bone (tuber ischii) at X=26, Y=33
+  // - Hook bone (tuber coxae) at X=55, Y=28
+  // - Level, muscular chine & loin at X=90, Y=28.5
+  // - Withers crest (u vai nhô cao vững chãi) at X=124, Y=27
+  // - Crest of neck rising gracefully to poll at X=158, Y=22
+  // - Forehead & bridge of nose sloping smoothly to broad muzzle at X=182, Y=48
+  // - Ruminant jawline from chin (179, 54.5) to angle of jaw (159, 49)
+  // - Elegant undulating dewlap from throat (151, 44) to brisket (124, 70.5)
+  // - Deep brisket chest expanding into deep cylindrical barrel belly (74, 75)
+  // - Full flesh-pink dairy udder attached firmly at X=73..43 with 4 teats
+  // --------------------------------------------------------------------------
   const bodyContour = `
-    M 26 37
-    C 32 32, 40 29.5, 48 29
-    C 66 30.5, 86 33.5, 106 33.5
-    C 114 33.5, 118 31, 124 31
-    C 134 30.5, 144 26, 154 24
-    C 158 23.5, 161 24.8, 165 28
-    C 171 33, 176 38.5, 180 43
-    C 182 45.5, 182 48.5, 178 50
-    C 175 51.2, 171 52, 167 52
-    C 161 51.5, 155 53, 150 56
-    C 142 61, 135 66, 127 69
-    C 120 71.5, 114 72.5, 108 72.5
-    C 96 77, 82 78.5, 70 76.5
-    C 66 76, 64 74.5, 63 73.5
-    C 63 78, 62 83.5, 59 84.5
-    C 59 87, 58 89.5, 57 89.5
-    C 56 89.5, 55 87, 55 84.8
-    C 53.5 85.2, 51.5 85.2, 50 84.8
-    C 50 87, 49 89.5, 48 89.5
-    C 47 89.5, 46 87, 46 84.2
-    C 42 82.2, 40 76.5, 39 71
-    C 37 65.5, 35 60.5, 32 54
-    C 28 46, 26 41.5, 26 37
+    M 26 33
+    C 35 31, 45 29, 55 28
+    C 72 28.5, 94 29, 108 28.5
+    C 114 28, 120 27, 124 27
+    C 134 26, 146 24, 158 22
+    C 163 23, 168 28, 172 35
+    C 176 41, 180 44, 182 48
+    C 183.5 50.5, 182.5 53.5, 179 54.5
+    C 177.5 55, 175 55, 173 54
+    C 168 53, 163 51, 159 49
+    C 155 46.5, 153 45, 151 44
+    C 146 48, 141 55, 136 63
+    C 132 67, 128 69.5, 124 70.5
+    C 119 71.5, 111 72.5, 103 74
+    C 94 76, 84 76.5, 74 75
+    C 68 76, 62 78.5, 56 81
+    C 48 81, 44 76, 43 66
+    C 40 60, 36 54, 32 46
+    C 28 42, 26 38, 26 33
     Z
   `;
 
-  // Udder hotspot contour for Cow 3 Mastitis Overlay
-  const udderHotspotContour = `
-    M 63 73.5
-    C 63 78, 62 83.5, 59 84.5
-    C 59 87, 58 89.5, 57 89.5
-    C 56 89.5, 55 87, 55 84.8
-    C 53.5 85.2, 51.5 85.2, 50 84.8
-    C 50 87, 49 89.5, 48 89.5
-    C 47 89.5, 46 87, 46 84.2
-    C 42 82.2, 40 76.5, 39 71
+  // True Bovine Anatomical Lung Organ Contour (filling thoracic cavity inside ribcage)
+  const lungsAnatomicalContour = `
+    M 124 35
+    C 118 34.8, 105 34.8, 90 35
+    C 86 36, 84 41, 86 47
+    C 88 54, 94 60, 102 62
+    C 109 62.5, 114 60, 118 55
+    C 122 52, 125 47, 126 42
+    Z
+  `;
+
+  // Swollen Mastitis Rear Quarter - situated directly on the rear quarter of the udder bag
+  const mastitisSwollenQuarterContour = `
+    M 56 75
+    C 57 78, 56 82, 53.5 84.5
+    L 53.5 90.5
+    C 52.5 91.3, 49.5 91.3, 48.5 90.5
+    L 48.5 83.5
+    C 45 81, 44 76, 44 68
+    C 47 70, 52 72.5, 56 75
     Z
   `;
 
@@ -326,7 +409,7 @@ export const Cow2D: React.FC<Cow2DProps> = ({
       style={style}
     >
       {/* ================= 1. FLOATING BARS / HUD LABELS ================= */}
-      {/* A. Bounding Box & AI Target Bracket */}
+      {/* A. Bounding Box & AI Target Bracket (Displayed during flagged overview) */}
       {isFlagged && (
         <div className="absolute -inset-3 border border-red-500/80 rounded-lg pointer-events-none animate-pulse">
           {/* Tech Corner Brackets */}
@@ -336,11 +419,13 @@ export const Cow2D: React.FC<Cow2DProps> = ({
           <div className="absolute -bottom-1 -right-1 w-2.5 h-2.5 border-b-2 border-r-2 border-red-400" />
 
           {/* Top Detection Tag */}
-          <div className="absolute -top-5 left-0 flex items-center gap-1.5 bg-red-950/90 border border-red-500/80 px-2 py-0.5 rounded text-[10px] font-mono text-red-200 shadow-[0_0_12px_rgba(239,68,68,0.6)]">
-            <span className="w-1.5 h-1.5 rounded-full bg-red-400 animate-ping" />
-            <span className="font-bold">COW #{cowTag}</span>
-            <span className="text-red-400/80">· CONF: 98.6%</span>
-          </div>
+          {!alertTitle && (
+            <div className="absolute -top-5 left-0 flex items-center gap-1.5 bg-red-950/90 border border-red-500/80 px-2 py-0.5 rounded text-[10px] font-mono text-red-200 shadow-[0_0_12px_rgba(239,68,68,0.6)]">
+              <span className="w-1.5 h-1.5 rounded-full bg-red-400 animate-ping" />
+              <span className="font-bold">COW #{cowTag}</span>
+              <span className="text-red-400/80">· CONF: 98.6%</span>
+            </div>
+          )}
         </div>
       )}
 
@@ -363,9 +448,9 @@ export const Cow2D: React.FC<Cow2DProps> = ({
             </div>
           )}
           {alertMetric && (
-            <div className="mt-1.5 pt-1 border-t border-white/10 flex items-center justify-between text-[9px] font-mono text-amber-300">
-              <span>{alertMetric}</span>
-              <span className="text-neutral-400">LOC: PEN-B4</span>
+            <div className="mt-1.5 pt-1 border-t border-white/10 flex items-center justify-between gap-2 text-[9px] font-mono text-amber-300">
+              <span className="truncate">{alertMetric}</span>
+              <span className="text-neutral-400 shrink-0">LOC: PEN-B4</span>
             </div>
           )}
         </div>
@@ -378,12 +463,13 @@ export const Cow2D: React.FC<Cow2DProps> = ({
         style={{ filter: filterGlow }}
       >
         <defs>
-          {/* Lungs Gradient */}
-          <radialGradient id={`lungGlow-${id}`} cx="50%" cy="50%" r="50%">
-            <stop offset="0%" stopColor="#ffff00" stopOpacity="0.95" />
-            <stop offset="35%" stopColor="#ff5500" stopOpacity="0.85" />
-            <stop offset="70%" stopColor="#dc2626" stopOpacity="0.5" />
-            <stop offset="100%" stopColor="#dc2626" stopOpacity="0.0" />
+          {/* Thermal Lung Gradient */}
+          <radialGradient id={`lungThermal-${id}`} cx="75%" cy="65%" r="75%">
+            <stop offset="0%" stopColor="#ffffff" stopOpacity="0.98" />
+            <stop offset="20%" stopColor="#ffff00" stopOpacity="0.95" />
+            <stop offset="45%" stopColor="#ff4400" stopOpacity="0.90" />
+            <stop offset="75%" stopColor="#dc2626" stopOpacity="0.85" />
+            <stop offset="100%" stopColor="#7f1d1d" stopOpacity="0.75" />
           </radialGradient>
 
           {/* Head Fever Glow */}
@@ -393,18 +479,26 @@ export const Cow2D: React.FC<Cow2DProps> = ({
             <stop offset="100%" stopColor="#ff0000" stopOpacity="0.0" />
           </radialGradient>
 
-          {/* Mastitis Udder Glow */}
-          <radialGradient id={`udderGlow-${id}`} cx="50%" cy="50%" r="50%">
-            <stop offset="0%" stopColor="#ff0066" stopOpacity="0.95" />
-            <stop offset="40%" stopColor="#f43f5e" stopOpacity="0.75" />
-            <stop offset="80%" stopColor="#e11d48" stopOpacity="0.3" />
-            <stop offset="100%" stopColor="#be123c" stopOpacity="0.0" />
+          {/* Mastitis Quarter Gradient */}
+          <radialGradient id={`mastitisGrad-${id}`} cx="50%" cy="55%" r="65%">
+            <stop offset="0%" stopColor="#ffffff" stopOpacity="0.98" />
+            <stop offset="25%" stopColor="#ffff00" stopOpacity="0.95" />
+            <stop offset="55%" stopColor="#ff0055" stopOpacity="0.90" />
+            <stop offset="80%" stopColor="#dc2626" stopOpacity="0.85" />
+            <stop offset="100%" stopColor="#881337" stopOpacity="0.75" />
           </radialGradient>
 
           {/* Clip path conforming exactly to the Holstein body */}
           <clipPath id={`cowClip-${id}`}>
             <path d={bodyContour} />
           </clipPath>
+
+          {/* Authentic Dairy Udder Soft Flesh-Pink Gradient */}
+          <linearGradient id={`udderGrad-${id}`} x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0%" stopColor={isAlertState ? '#f87171' : '#fdf2f8'} />
+            <stop offset="50%" stopColor={isAlertState ? '#ef4444' : '#fce7f3'} />
+            <stop offset="100%" stopColor={isAlertState ? '#dc2626' : '#f472b6'} />
+          </linearGradient>
 
           {/* Leg dark hoof gradient */}
           <linearGradient id={`hoofGrad-${id}`} x1="0" y1="0" x2="0" y2="1">
@@ -413,99 +507,46 @@ export const Cow2D: React.FC<Cow2DProps> = ({
           </linearGradient>
         </defs>
 
-        {/* ================= FAR LIMBS (Drawn behind body with lower opacity) ================= */}
+        {/* ================= FAR LIMBS (Rendered behind body) ================= */}
         <g>
           {/* Far Front Leg (FL) */}
           <path
-            d={pathFL}
-            fill={isAlertState ? '#dc2626' : strokeColor}
-            fillOpacity={isAlertState ? 0.25 : 0.4}
+            d={flPaths.fillPath}
+            fill={isAlertState ? '#dc2626' : '#cbd5e1'}
+            fillOpacity={isAlertState ? 0.35 : 0.65}
+          />
+          <path
+            d={flPaths.strokePath}
+            fill="none"
             stroke={strokeColor}
             strokeWidth={isAlertState ? '2.0' : '1.6'}
             strokeOpacity={0.45}
             strokeLinejoin="round"
           />
-          {/* Far Front Hoof Cap */}
-          <rect
-            x={legFL.hoof.x - 3.2}
-            y={legFL.hoof.y - 4}
-            width="7.4"
-            height="4"
-            rx="1"
+          <path
+            d={`M ${legFL.hoof.x - 3.5} ${legFL.hoof.y} L ${legFL.hoof.x + 4.5} ${legFL.hoof.y} L ${legFL.hoof.x + 3.8} ${legFL.hoof.y - 5.0} L ${legFL.hoof.x - 3.0} ${legFL.hoof.y - 4.5} Z`}
             fill={`url(#hoofGrad-${id})`}
-            opacity="0.6"
+            opacity="0.65"
           />
 
           {/* Far Rear Leg (RL) */}
           <path
-            d={pathRL}
-            fill={isAlertState ? '#dc2626' : strokeColor}
-            fillOpacity={isAlertState ? 0.25 : 0.4}
+            d={rlPaths.fillPath}
+            fill={isAlertState ? '#dc2626' : '#cbd5e1'}
+            fillOpacity={isAlertState ? 0.35 : 0.65}
+          />
+          <path
+            d={rlPaths.strokePath}
+            fill="none"
             stroke={strokeColor}
             strokeWidth={isAlertState ? '2.0' : '1.6'}
             strokeOpacity={0.45}
             strokeLinejoin="round"
           />
-          {/* Far Rear Hoof Cap */}
-          <rect
-            x={legRL.hoof.x - 3.2}
-            y={legRL.hoof.y - 4}
-            width="7.4"
-            height="4"
-            rx="1"
-            fill={`url(#hoofGrad-${id})`}
-            opacity="0.6"
-          />
-        </g>
-
-        {/* ================= NEAR LIMBS ================= */}
-        <g>
-          {/* Near Front Leg (FR) */}
           <path
-            d={pathFR}
-            fill={isAlertState ? '#dc2626' : strokeColor}
-            fillOpacity={isAlertState ? 0.35 : 0.85}
-            stroke={strokeColor}
-            strokeWidth={isAlertState ? '2.6' : '2.0'}
-            strokeLinecap="round"
-            strokeLinejoin="round"
-            strokeOpacity={0.95}
-          />
-          {/* Near Front Hoof Cap */}
-          <rect
-            x={legFR.hoof.x - 3.2}
-            y={legFR.hoof.y - 4.5}
-            width="7.4"
-            height="4.5"
-            rx="1"
+            d={`M ${legRL.hoof.x - 3.5} ${legRL.hoof.y} L ${legRL.hoof.x + 4.5} ${legRL.hoof.y} L ${legRL.hoof.x + 3.8} ${legRL.hoof.y - 5.0} L ${legRL.hoof.x - 3.0} ${legRL.hoof.y - 4.5} Z`}
             fill={`url(#hoofGrad-${id})`}
-            stroke={strokeColor}
-            strokeWidth="0.8"
-            strokeOpacity="0.8"
-          />
-
-          {/* Near Rear Leg (RR) - INJURED LIMB FOR COW 1 */}
-          <path
-            d={pathRR}
-            fill={isAlertState ? '#dc2626' : strokeColor}
-            fillOpacity={isAlertState ? 0.35 : 0.85}
-            stroke={strokeColor}
-            strokeWidth={isAlertState ? '2.6' : '2.0'}
-            strokeLinecap="round"
-            strokeLinejoin="round"
-            strokeOpacity={0.95}
-          />
-          {/* Near Rear Hoof Cap */}
-          <rect
-            x={legRR.hoof.x - 3.2}
-            y={legRR.hoof.y - 4.5}
-            width="7.4"
-            height="4.5"
-            rx="1"
-            fill={`url(#hoofGrad-${id})`}
-            stroke={isLimping ? '#ef4444' : strokeColor}
-            strokeWidth={isLimping ? '1.4' : '0.8'}
-            strokeOpacity="0.9"
+            opacity="0.65"
           />
         </g>
 
@@ -513,7 +554,7 @@ export const Cow2D: React.FC<Cow2DProps> = ({
         <g transform={`translate(0, ${bodyBobY})`}>
           {/* Body Base Coat + Holstein Friesian Pied Markings (Clipped to body) */}
           <g clipPath={`url(#cowClip-${id})`}>
-            {/* Base Coat: Pristine white dairy fur (or red warning glow) */}
+            {/* Base Coat: Solid pristine white dairy fur (or red warning glow) */}
             <rect
               x="0"
               y="0"
@@ -523,36 +564,46 @@ export const Cow2D: React.FC<Cow2DProps> = ({
               fillOpacity={bodyBaseOpacity}
             />
 
-            {/* A. Large Mid-Rib Holstein Saddle Patch */}
+            {/* A. Neck & Shoulder Double-Lobe Black Patch (from reference image) */}
             <path
-              d="M 68 31 C 72 40, 66 50, 74 59 C 80 66, 88 67, 93 60 C 98 53, 104 62, 108 57 C 112 50, 110 36, 106 32 C 94 32, 80 31.5, 68 31 Z"
+              d="
+                M 158 22
+                C 150 24, 142 26, 134 27
+                C 133 35, 131 43, 136 51
+                C 140 56, 146 55, 149 47
+                C 152 43, 155 37, 158 31
+                Z
+              "
               fill={patchFill}
               fillOpacity={patchOpacity}
               stroke={patchEdgeColor}
               strokeWidth="0.8"
               strokeOpacity={patchEdgeOpacity}
             />
-            {/* B. Hip / Rump Patch */}
             <path
-              d="M 26 37 C 31 35, 40 30.5, 47 30 C 45 41, 37 47, 41 56 C 36 60, 29 55, 27 48 C 25 42, 25 39, 26 37 Z"
+              d="
+                M 134 27
+                C 128 33, 126 43, 130 53
+                C 133 59, 138 63, 143 57
+                C 145 53, 140 47, 136 39
+                C 135 33, 134 29, 134 27
+                Z
+              "
               fill={patchFill}
               fillOpacity={patchOpacity}
               stroke={patchEdgeColor}
               strokeWidth="0.8"
               strokeOpacity={patchEdgeOpacity}
             />
-            {/* C. Shoulder / Neck Patch */}
+            {/* Cheek & Temple patch (around eye, framing white blaze) */}
             <path
-              d="M 119 31 C 123 40, 128 49, 132 56 C 138 54, 145 48, 141 39 C 138 34, 131 30.5, 125 30.5 Z"
-              fill={patchFill}
-              fillOpacity={patchOpacity}
-              stroke={patchEdgeColor}
-              strokeWidth="0.8"
-              strokeOpacity={patchEdgeOpacity}
-            />
-            {/* D. Crown / Eye Patch */}
-            <path
-              d="M 152 24 C 156 30, 161 35, 164 32 C 165 27, 160 24, 154 24 Z"
+              d="
+                M 156 24
+                C 161 26, 166 31, 168 37
+                C 164 45, 156 49, 152 45
+                C 149 40, 151 31, 156 24
+                Z
+              "
               fill={patchFill}
               fillOpacity={patchOpacity}
               stroke={patchEdgeColor}
@@ -560,14 +611,144 @@ export const Cow2D: React.FC<Cow2DProps> = ({
               strokeOpacity={patchEdgeOpacity}
             />
 
+            {/* B. The Great Mid-Rib Holstein Saddle Patch (from reference image) */}
+            <path
+              d="
+                M 68 28.5
+                C 74 34, 70 44, 75 52
+                C 79 58, 86 63, 93 64
+                C 100 65, 106 60, 109 52
+                C 112 44, 115 50, 118 45
+                C 121 38, 118 31, 112 28.5
+                C 98 29.5, 84 29, 68 28.5
+                Z
+              "
+              fill={patchFill}
+              fillOpacity={patchOpacity}
+              stroke={patchEdgeColor}
+              strokeWidth="0.8"
+              strokeOpacity={patchEdgeOpacity}
+            />
+
+            {/* C. Standalone Rump / Flank Patch (from reference image) */}
+            <path
+              d="
+                M 34 38
+                C 34 32, 40 31, 46 33
+                C 51 36, 51 44, 46 48
+                C 40 51, 34 46, 34 38
+                Z
+              "
+              fill={patchFill}
+              fillOpacity={patchOpacity}
+              stroke={patchEdgeColor}
+              strokeWidth="0.8"
+              strokeOpacity={patchEdgeOpacity}
+            />
+
+            {/* D. White Blaze down the center of the forehead */}
+            <path
+              d="
+                M 158 22
+                C 162 23, 166 26, 170 30
+                C 174 35, 177 40, 179 45
+                C 177 46, 174 46, 171 44
+                C 169 39, 165 35, 162 30
+                C 159 27, 158 24, 158 22
+                Z
+              "
+              fill="#ffffff"
+              fillOpacity="0.96"
+            />
+
             {/* Subtle Milk Vein (Tĩnh mạch sữa nổi đặc trưng ở thành bụng bò sữa cao sản) */}
             <path
-              d="M 64 74 C 76 75, 88 74, 98 71 C 108 68, 118 67, 124 64"
+              d="M 72 74 C 82 75.5, 92 74, 102 71 C 110 68.5, 116 68, 122 66"
               fill="none"
               stroke={isAlertState ? '#f87171' : '#38bdf8'}
-              strokeWidth="0.8"
-              strokeOpacity="0.4"
+              strokeWidth="0.9"
+              strokeOpacity="0.45"
               strokeDasharray="4 2"
+            />
+          </g>
+
+          {/* ================= DEDICATED ANATOMICAL UDDER LAYER ================= */}
+          <g id={`udder-${id}`}>
+            {/* Flesh-pink Udder Base Bag */}
+            <path
+              d="
+                M 73 74.8
+                C 68 76, 64 78.5, 62 81.5
+                C 58 82, 54 82, 51 81
+                C 46 79.5, 44 74, 43 66
+                C 48 69, 58 71.5, 66 73.5
+                C 69 74.2, 71 74.5, 73 74.8
+                Z
+              "
+              fill={`url(#udderGrad-${id})`}
+              fillOpacity={isAlertState ? 0.9 : 0.85}
+              stroke={isAlertState ? '#ef4444' : '#f472b6'}
+              strokeWidth="0.8"
+              strokeOpacity="0.5"
+            />
+
+            {/* Far teats (Núm vú thùy đối diện - tạo chiều sâu 4 núm vú tách bạch) */}
+            <path
+              d="M 65.5 80 L 65.5 85 C 65.5 85.8, 63.8 85.8, 63.8 85 L 63.8 80"
+              fill={isAlertState ? '#dc2626' : '#fda4af'}
+              fillOpacity={0.75}
+              stroke={strokeColor}
+              strokeWidth="0.7"
+            />
+            <path
+              d="M 54.5 79.5 L 54.5 84.5 C 54.5 85.3, 52.8 85.3, 52.8 84.5 L 52.8 79.5"
+              fill={isAlertState ? '#dc2626' : '#fda4af'}
+              fillOpacity={0.75}
+              stroke={strokeColor}
+              strokeWidth="0.7"
+            />
+
+            {/* Near front teat */}
+            <path
+              d="M 61 81.5 L 61 87 C 61 88.2, 63.4 88.2, 63.4 87 L 63.4 81.5 Z"
+              fill={`url(#udderGrad-${id})`}
+              stroke={strokeColor}
+              strokeWidth="0.8"
+              strokeOpacity={0.85}
+            />
+            <ellipse
+              cx="62.2"
+              cy="87.2"
+              rx="1.1"
+              ry="0.6"
+              fill="#f43f5e"
+              fillOpacity={isAlertState ? 0.4 : 0.85}
+            />
+
+            {/* Near rear teat */}
+            <path
+              d="M 51 81 L 51 86.5 C 51 87.7, 53.4 87.7, 53.4 86.5 L 53.4 81 Z"
+              fill={`url(#udderGrad-${id})`}
+              stroke={strokeColor}
+              strokeWidth="0.8"
+              strokeOpacity={0.85}
+            />
+            <ellipse
+              cx="52.2"
+              cy="86.7"
+              rx="1.1"
+              ry="0.6"
+              fill="#f43f5e"
+              fillOpacity={isAlertState ? 0.4 : 0.85}
+            />
+
+            {/* Udder Medial Suspensory Groove */}
+            <path
+              d="M 57 74.5 C 56.5 76.5, 56.2 79, 56.2 81.5"
+              fill="none"
+              stroke={isAlertState ? '#ef4444' : '#f472b6'}
+              strokeWidth="0.8"
+              strokeOpacity="0.6"
             />
           </g>
 
@@ -585,7 +766,7 @@ export const Cow2D: React.FC<Cow2DProps> = ({
 
           {/* Tail (Swishing gently with locomotion) */}
           <path
-            d={`M 25 39 C 23 55, 23 73, ${24 + tailSway} 88`}
+            d={`M 26 34 C 25 49, 24 67, ${25 + tailSway} 84`}
             fill="none"
             stroke={strokeColor}
             strokeWidth={isAlertState ? '2.0' : '1.6'}
@@ -593,129 +774,280 @@ export const Cow2D: React.FC<Cow2DProps> = ({
           />
           {/* Tail Brush Switch (Chùm lông chóp đuôi mềm mại) */}
           <path
-            d={`M ${24 + tailSway} 88 C ${21 + tailSway} 93, ${20 + tailSway} 101, ${24 + tailSway} 105 C ${28 + tailSway} 101, ${27 + tailSway} 93, ${24 + tailSway} 88 Z`}
+            d={`M ${25 + tailSway} 84 C ${21 + tailSway} 90, ${20 + tailSway} 98, ${25 + tailSway} 102 C ${29 + tailSway} 98, ${28 + tailSway} 90, ${25 + tailSway} 84 Z`}
             fill={isAlertState ? '#dc2626' : strokeColor}
-            fillOpacity={0.88}
+            fillOpacity={0.9}
             stroke={strokeColor}
             strokeWidth="1.2"
           />
 
-          {/* Lateral Dairy Cow Ear (Tai bò sữa vểnh ngang thanh thoát) */}
+          {/* ================= BOVINE EARS ================= */}
+          {/* Far Ear (Pointing up-left from poll) */}
           <path
-            d="M 153 25 C 146 22.5, 138 24, 136 27.5 C 138 31, 145 30.5, 151 28.5 Z"
+            d="M 156 22 C 153 17, 147 13.5, 143 13 C 144 16.5, 148 20, 153 22.5 Z"
             fill={isAlertState ? '#dc2626' : patchFill}
-            fillOpacity={isAlertState ? 0.8 : 0.95}
-            stroke={strokeColor}
-            strokeWidth="1.6"
-          />
-          {/* Inner ear pink highlight */}
-          <path
-            d="M 150 26 C 145 24, 140 25, 139 27 C 140 28.5, 145 28, 149 27 Z"
-            fill={isAlertState ? '#ef4444' : '#fda4af'}
-            fillOpacity={0.5}
-          />
-
-          {/* Expressive Eye & Brow */}
-          <ellipse cx="165" cy="33.5" rx="2.5" ry="1.8" fill={strokeColor} />
-          <ellipse cx="165.6" cy="33.5" rx="1.6" ry="1.2" fill="#030712" />
-          <circle cx="166.2" cy="32.8" r="0.6" fill="#ffffff" />
-          <path
-            d="M 162 31 C 165 30, 168 31, 170 32.5"
-            fill="none"
-            stroke={strokeColor}
-            strokeWidth="1"
-            strokeLinecap="round"
-          />
-
-          {/* Nostril & Muzzle Line */}
-          <path
-            d="M 176 45.5 C 177 46, 176.5 47.5, 175 47.5"
-            fill="none"
+            fillOpacity={isAlertState ? 0.85 : 0.95}
             stroke={strokeColor}
             strokeWidth="1.2"
+          />
+          <path
+            d="M 154 21 C 151 17.5, 147 15, 144 14.5 C 145 17, 149 19, 152 21.3 Z"
+            fill={isAlertState ? '#ef4444' : '#fda4af'}
+            fillOpacity="0.6"
+          />
+
+          {/* Near Ear (Lateral, extending horizontally to the right as in reference photo) */}
+          <path
+            d="M 164 26 C 171 25.5, 177 27, 182 29.5 C 179 32.5, 173 33.5, 166 30.5 Z"
+            fill={isAlertState ? '#dc2626' : patchFill}
+            fillOpacity={isAlertState ? 0.85 : 0.95}
+            stroke={strokeColor}
+            strokeWidth="1.3"
+          />
+          <path
+            d="M 165 27 C 171 26.5, 176 27.8, 180 29.8 C 177 31.8, 173 32.5, 167 30 Z"
+            fill={isAlertState ? '#ef4444' : '#fda4af'}
+            fillOpacity="0.65"
+          />
+
+          {/* ================= LIVESTOCK EAR TAG (Thẻ tai màu cam/đỏ đặc trưng từ ảnh mẫu) ================= */}
+          <g id={`earTag-${id}`}>
+            {/* Connector Pin piercing ear cartilage */}
+            <line
+              x1="174"
+              y1="30.5"
+              x2="174"
+              y2="33"
+              stroke="#334155"
+              strokeWidth="0.9"
+            />
+            <circle cx="174" cy="31" r="0.8" fill="#0f172a" />
+
+            {/* High-visibility Orange Tag Blade */}
+            <polygon
+              points="171,33 177,33 178.5,42 169.5,42"
+              fill={isAlertState ? '#ef4444' : '#f97316'}
+              stroke={isAlertState ? '#b91c1c' : '#c2410c'}
+              strokeWidth="0.6"
+            />
+            {/* Inner Tag Emboss Highlight */}
+            <polygon
+              points="171.8,33.8 176.2,33.8 177.5,41.2 170.5,41.2"
+              fill="none"
+              stroke={isAlertState ? '#fca5a5' : '#fed7aa'}
+              strokeWidth="0.3"
+              strokeOpacity="0.7"
+            />
+            {/* Fastener Stud */}
+            <circle cx="174" cy="34.3" r="0.75" fill="#0f172a" />
+            <circle cx="174.2" cy="34.1" r="0.25" fill="#94a3b8" />
+
+            {/* Printed Livestock ID (Micro-typography) */}
+            <text
+              x="174"
+              y="39.7"
+              textAnchor="middle"
+              fill="#0f172a"
+              fontSize="2.8"
+              fontWeight="900"
+              fontFamily="ui-monospace, monospace"
+              letterSpacing="-0.02em"
+            >
+              {cowTag.slice(-4)}
+            </text>
+
+            {/* IoT Smart Sensor Beacon Indicator */}
+            <circle
+              cx="176.5"
+              cy="34.7"
+              r="0.5"
+              fill={isAlertState ? '#ffffff' : '#22c55e'}
+            />
+          </g>
+
+          {/* Expressive Eye & Brow (High contrast on cheek patch) */}
+          <ellipse cx="167" cy="32" rx="2.4" ry="1.8" fill={strokeColor} />
+          <ellipse cx="167.4" cy="32" rx="1.5" ry="1.2" fill="#030712" />
+          <circle cx="168" cy="31.5" r="0.55" fill="#ffffff" />
+          <path
+            d="M 164 29.5 C 166 28.5, 170 29.5, 172 31"
+            fill="none"
+            stroke={strokeColor}
+            strokeWidth="0.9"
             strokeLinecap="round"
           />
 
-          {/* Subtle Shoulder Blade Crease */}
+          {/* Muzzle Flesh-Pink Pad */}
           <path
-            d="M 124 34 C 126 44, 127 54, 124 63"
+            d="M 178 45.5 C 181 45.5, 183 47, 183 49.5 C 183 51.5, 181 53.5, 177 54 C 174 54.2, 171 53, 171 51 C 171 48.5, 174 45.8, 178 45.5 Z"
+            fill={isAlertState ? '#ef4444' : '#fda4af'}
+            fillOpacity={isAlertState ? 0.5 : 0.75}
+            stroke={strokeColor}
+            strokeWidth="0.8"
+            strokeOpacity="0.6"
+          />
+
+          {/* Dual Nostrils & Muzzle Line */}
+          <ellipse cx="179" cy="47.5" rx="1.4" ry="1.1" fill={strokeColor} />
+          <ellipse cx="182" cy="46.5" rx="0.9" ry="1.2" fill={strokeColor} />
+          <path
+            d="M 180.5 51 C 178 52, 175 52.2, 172 51.8"
             fill="none"
             stroke={strokeColor}
             strokeWidth="0.8"
+            strokeLinecap="round"
+          />
+
+          {/* Subtle Jawline & Dewlap Fold Creases */}
+          <path
+            d="M 167 51 C 161 52.5, 157 52, 153 48"
+            fill="none"
+            stroke={strokeColor}
+            strokeWidth="0.8"
+            strokeOpacity="0.35"
+          />
+          <path
+            d="M 151 44 C 146 49, 141 55, 136 63"
+            fill="none"
+            stroke={strokeColor}
+            strokeWidth="0.8"
+            strokeOpacity="0.4"
+          />
+          <path
+            d="M 147 48 C 143 53, 139 59, 133 66"
+            fill="none"
+            stroke={strokeColor}
+            strokeWidth="0.7"
             strokeDasharray="3 2"
             strokeOpacity="0.3"
           />
 
-          {/* ================= COW 2: THERMAL LUNGS & FEVER OVERLAY ================= */}
+          {/* ================= COW 2: THERMAL LUNGS OVERLAY ================= */}
           {showFeverLungs && (
             <g className="transition-all duration-300">
+              {/* Thoracic rib cage anatomical guidelines */}
+              <g stroke="#ff5500" strokeWidth="0.7" strokeOpacity="0.35" strokeDasharray="3 2" fill="none">
+                <path d="M 124 32 C 126 41, 127 50, 122 60" />
+                <path d="M 117 33 C 119 42, 119 52, 114 62" />
+                <path d="M 110 33.5 C 111 43, 111 53, 106 64" />
+                <path d="M 103 34 C 103 44, 102 54, 98 65" />
+                <path d="M 96 34.5 C 96 44, 94 54, 90 65" />
+              </g>
+
               {/* Lungs anatomical silhouette in ribcage */}
-              <g
-                transform={`translate(104, 53) scale(${lungPulse}) translate(-104, -53)`}
-              >
-                {/* Glowing thermal aura */}
-                <ellipse
-                  cx="104"
-                  cy="53"
-                  rx="20"
-                  ry="14"
-                  fill={`url(#lungGlow-${id})`}
-                />
-                {/* Trachea (Khí quản) */}
+              <g transform={`translate(108, 48) scale(${lungPulse}) translate(-108, -48)`}>
+                {/* Diffuse thoracic fever radiation */}
+                <ellipse cx="108" cy="48" rx="26" ry="18" fill={`url(#lungThermal-${id})`} opacity="0.35" />
+
+                {/* Trachea descending through thoracic inlet into carina */}
                 <path
-                  d="M 132 46 C 124 47, 116 48, 112 50"
+                  d="M 151 44 C 139 49, 127 51, 116 51"
                   fill="none"
-                  stroke="#ffea00"
-                  strokeWidth="2.0"
+                  stroke="#ffff00"
+                  strokeWidth="3.4"
                   strokeLinecap="round"
                 />
-                {/* Left Lung Lobe */}
                 <path
-                  d="M 112 42 C 108 46, 107 51, 109 61 C 107 63, 98 63, 95 57 C 92 51, 95 44, 105 44 Z"
-                  fill="#ff2200"
-                  fillOpacity="0.88"
-                  stroke="#ffea00"
-                  strokeWidth="1.2"
-                />
-                {/* Right Lung Lobe */}
-                <path
-                  d="M 112 42 C 114 46, 116 51, 115 61 C 117 63, 122 63, 124 57 C 126 51, 123 44, 115 44 Z"
-                  fill="#ff4400"
-                  fillOpacity="0.88"
-                  stroke="#ffea00"
-                  strokeWidth="1.2"
-                />
-                {/* Bronchial Tree Branches */}
-                <path
-                  d="M 112 46 L 112 54 M 112 50 L 102 54 M 112 50 L 118 54 M 102 54 L 98 57 M 118 54 L 122 57"
+                  d="M 151 44 C 139 49, 127 51, 116 51"
                   fill="none"
                   stroke="#ffffff"
+                  strokeWidth="1.6"
+                  strokeLinecap="round"
+                />
+                {/* Tracheal cartilage rings */}
+                <line x1="145" y1="45" x2="144" y2="48" stroke="#ff3300" strokeWidth="0.8" />
+                <line x1="138" y1="47.5" x2="137" y2="50.5" stroke="#ff3300" strokeWidth="0.8" />
+                <line x1="131" y1="49.5" x2="130" y2="52.5" stroke="#ff3300" strokeWidth="0.8" />
+                <line x1="124" y1="50.5" x2="123" y2="53.5" stroke="#ff3300" strokeWidth="0.8" />
+
+                {/* TRUE DUAL BOVINE LUNGS: Left lung (far silhouette with depth) */}
+                <path
+                  d="
+                    M 124 35
+                    C 118 34.8, 105 34.8, 90 35
+                    C 86 36, 84 41, 86 47
+                    C 88 54, 94 60, 102 62
+                    C 109 62.5, 114 60, 118 55
+                    C 122 52, 125 47, 126 42
+                    Z
+                  "
+                  fill="#ff4400"
+                  fillOpacity="0.35"
+                  stroke="#ff7700"
+                  strokeWidth="1.0"
+                />
+
+                {/* Right Lung: Solid Anatomical Organ Contour */}
+                <path
+                  d={lungsAnatomicalContour}
+                  fill={`url(#lungThermal-${id})`}
+                  stroke="#ffea00"
+                  strokeWidth="1.6"
+                  strokeLinejoin="round"
+                />
+
+                {/* Interlobar Fissure Lines */}
+                <path d="M 120 36 C 119 42, 117 48, 114 54" fill="none" stroke="#ffe600" strokeWidth="1.2" strokeOpacity="0.85" />
+                <path d="M 114 54 C 110 57, 106 60, 104 63" fill="none" stroke="#ffe600" strokeWidth="1.2" strokeOpacity="0.85" />
+
+                {/* Bronchial Tree */}
+                <path d="M 122 49 C 124 46, 126 43, 127 40" fill="none" stroke="#ffffff" strokeWidth="1.5" strokeLinecap="round" />
+                <path d="M 116 51 C 108 48, 98 45, 90 42" fill="none" stroke="#ffffff" strokeWidth="1.5" strokeLinecap="round" />
+                <path d="M 116 51 C 114 53, 110 55, 107 57" fill="none" stroke="#ffffff" strokeWidth="1.2" strokeLinecap="round" />
+
+                {/* Hierarchical Bronchial Branches */}
+                <path
+                  d="
+                    M 124 43 L 127 39
+                    M 125 45 L 128 47
+                    M 120 48 L 122 52
+                    M 112 51 L 114 56
+                    M 109 53 L 107 58
+                    M 110 46 L 108 40
+                    M 105 45 L 102 38
+                    M 104 47 L 100 52
+                    M 98 45 L 95 39
+                    M 97 46 L 94 52
+                    M 93 43 L 88 41
+                    M 92 44 L 88 48
+                  "
+                  fill="none"
+                  stroke="#ffffdd"
                   strokeWidth="0.9"
                   strokeLinecap="round"
                 />
+
+                {/* Illuminated terminal alveoli clusters */}
+                <g fill="#ffff00" stroke="#ff0000" strokeWidth="0.5">
+                  <circle cx="127" cy="39" r="1.3" />
+                  <circle cx="128" cy="47" r="1.2" />
+                  <circle cx="122" cy="52" r="1.1" />
+                  <circle cx="114" cy="56" r="1.2" />
+                  <circle cx="107" cy="58" r="1.3" />
+                  <circle cx="108" cy="40" r="1.2" />
+                  <circle cx="102" cy="38" r="1.3" />
+                  <circle cx="100" cy="52" r="1.2" />
+                  <circle cx="95" cy="39" r="1.3" />
+                  <circle cx="94" cy="52" r="1.3" />
+                  <circle cx="88" cy="41" r="1.2" />
+                  <circle cx="88" cy="48" r="1.2" />
+                </g>
               </g>
 
               {/* Head & Muzzle Fever Heat Glow */}
-              <ellipse
-                cx="168"
-                cy="39"
-                rx="16"
-                ry="12"
-                fill={`url(#headFever-${id})`}
-              />
+              <ellipse cx="178" cy="47" rx="14" ry="11" fill={`url(#headFever-${id})`} />
               <circle
-                cx="176"
-                cy="46"
-                r="4.5"
+                cx="180"
+                cy="48"
+                r={4.2 + Math.sin(walkPhase * 6) * 1.0}
                 fill="#ff2200"
-                fillOpacity="0.9"
-                className="animate-ping"
+                fillOpacity={0.88 + Math.sin(walkPhase * 6) * 0.12}
               />
 
               {/* Thermal Wave Rings around head */}
               <circle
-                cx="168"
-                cy="39"
+                cx="178"
+                cy="47"
                 r={10 + feverWave}
                 fill="none"
                 stroke="#ff3b30"
@@ -725,10 +1057,10 @@ export const Cow2D: React.FC<Cow2DProps> = ({
 
               {/* Thermal Sweep Scan Line */}
               <line
-                x1={86 + ((walkPhase * 16) % 90)}
+                x1={84 + ((walkPhase * 16) % 96)}
                 y1="22"
-                x2={86 + ((walkPhase * 16) % 90)}
-                y2="76"
+                x2={84 + ((walkPhase * 16) % 96)}
+                y2="74"
                 stroke="#ff3b30"
                 strokeWidth="1.2"
                 strokeDasharray="2 2"
@@ -740,63 +1072,158 @@ export const Cow2D: React.FC<Cow2DProps> = ({
           {/* ================= COW 3: CLINICAL MASTITIS UDDER INFLAMMATION ================= */}
           {showMastitisUdder && (
             <g className="transition-all duration-300">
-              {/* Hot glowing aura over the udder */}
-              <ellipse
-                cx="53"
-                cy="80"
-                rx="16"
-                ry="12"
-                fill={`url(#udderGlow-${id})`}
-              />
-              {/* Swollen udder quarter hotspot */}
+              {/* Glowing mastitis thermal aura centered on udder rear quarter */}
+              <ellipse cx="53" cy="81" rx="16" ry="12" fill={`url(#mastitisGrad-${id})`} opacity="0.45" />
+
+              {/* Swollen rear quarter hotspot (Enlarged inflamed quarter) */}
               <path
-                d={udderHotspotContour}
-                fill="#ff0066"
-                fillOpacity="0.9"
+                d={mastitisSwollenQuarterContour}
+                fill={`url(#mastitisGrad-${id})`}
                 stroke="#ffea00"
-                strokeWidth="1.5"
+                strokeWidth="1.8"
+                strokeLinejoin="round"
               />
+
+              {/* Inflamed glandular parenchyma lobules */}
+              <g fill="#ffffff" stroke="#ff0055" strokeWidth="0.6">
+                <circle cx="52" cy="77" r="1.3" />
+                <circle cx="48" cy="78" r="1.3" />
+                <circle cx="51" cy="82" r="1.4" />
+                <circle cx="46" cy="82" r="1.1" />
+                <circle cx="51.5" cy="86" r="1.2" />
+                <circle cx="49" cy="89" r="1.0" />
+              </g>
+
               {/* Concentric inflammation shockwaves */}
               <circle
-                cx="53"
+                cx="52"
                 cy="82"
                 r={6 + udderPulse}
                 fill="none"
                 stroke="#ef4444"
-                strokeWidth="1.2"
+                strokeWidth="1.4"
                 strokeOpacity={1 - udderPulse / 24}
               />
               <circle
-                cx="53"
+                cx="52"
                 cy="82"
                 r={12 + udderPulse}
                 fill="none"
                 stroke="#f43f5e"
-                strokeWidth="0.9"
+                strokeWidth="1.0"
                 strokeOpacity={Math.max(0, 0.85 - udderPulse / 24)}
+              />
+              <circle
+                cx="52"
+                cy="82"
+                r={18 + udderPulse}
+                fill="none"
+                stroke="#fb7185"
+                strokeWidth="0.8"
+                strokeOpacity={Math.max(0, 0.6 - udderPulse / 24)}
               />
             </g>
           )}
         </g>
 
+        {/* ================= NEAR LIMBS (Rendered in front of body) ================= */}
+        <g>
+          {/* Near Front Leg (FR) */}
+          <path
+            d={frPaths.fillPath}
+            fill={isAlertState ? '#dc2626' : strokeColor}
+            fillOpacity={isAlertState ? 0.45 : 0.95}
+          />
+          {/* Forearm / Knee Black Spot from Holstein reference photo */}
+          <path
+            d={`M ${legFR.knee.x - 3.5} ${legFR.knee.y - 8} C ${legFR.knee.x - 4.2} ${legFR.knee.y - 1}, ${legFR.knee.x - 3.2} ${legFR.knee.y + 3}, ${legFR.knee.x + 3.4} ${legFR.knee.y + 2} C ${legFR.knee.x + 3.8} ${legFR.knee.y - 3}, ${legFR.knee.x + 3.2} ${legFR.knee.y - 8}, ${legFR.knee.x - 3.5} ${legFR.knee.y - 8} Z`}
+            fill={patchFill}
+            fillOpacity={patchOpacity}
+          />
+          <path
+            d={frPaths.strokePath}
+            fill="none"
+            stroke={strokeColor}
+            strokeWidth={isAlertState ? '2.6' : '2.0'}
+            strokeLinecap="round"
+            strokeLinejoin="round"
+            strokeOpacity={0.95}
+          />
+          {/* Cloven Hoof with dark horn gradient */}
+          <path
+            d={`M ${legFR.hoof.x - 3.5} ${legFR.hoof.y} L ${legFR.hoof.x + 4.5} ${legFR.hoof.y} L ${legFR.hoof.x + 3.8} ${legFR.hoof.y - 5.0} L ${legFR.hoof.x - 3.0} ${legFR.hoof.y - 4.5} Z`}
+            fill={`url(#hoofGrad-${id})`}
+            stroke={strokeColor}
+            strokeWidth="0.8"
+            strokeOpacity="0.85"
+          />
+          <line
+            x1={legFR.hoof.x + 0.6}
+            y1={legFR.hoof.y}
+            x2={legFR.hoof.x + 0.6}
+            y2={legFR.hoof.y - 4.2}
+            stroke={strokeColor}
+            strokeWidth="0.6"
+            strokeOpacity="0.7"
+          />
+
+          {/* Near Rear Leg (RR) - INJURED LIMB FOR COW 1 */}
+          <path
+            d={rrPaths.fillPath}
+            fill={isAlertState ? '#dc2626' : strokeColor}
+            fillOpacity={isAlertState ? 0.45 : 0.95}
+          />
+          <path
+            d={rrPaths.strokePath}
+            fill="none"
+            stroke={strokeColor}
+            strokeWidth={isAlertState ? '2.6' : '2.0'}
+            strokeLinecap="round"
+            strokeLinejoin="round"
+            strokeOpacity={0.95}
+          />
+          {/* Cloven Hoof (Highlighted red when limping) */}
+          <path
+            d={`M ${legRR.hoof.x - 3.5} ${legRR.hoof.y} L ${legRR.hoof.x + 4.5} ${legRR.hoof.y} L ${legRR.hoof.x + 3.8} ${legRR.hoof.y - 5.0} L ${legRR.hoof.x - 3.0} ${legRR.hoof.y - 4.5} Z`}
+            fill={`url(#hoofGrad-${id})`}
+            stroke={isLimping ? '#ef4444' : strokeColor}
+            strokeWidth={isLimping ? '1.4' : '0.8'}
+            strokeOpacity="0.9"
+          />
+          <line
+            x1={legRR.hoof.x + 0.6}
+            y1={legRR.hoof.y}
+            x2={legRR.hoof.x + 0.6}
+            y2={legRR.hoof.y - 4.2}
+            stroke={isLimping ? '#ef4444' : strokeColor}
+            strokeWidth="0.6"
+            strokeOpacity="0.7"
+          />
+        </g>
+
         {/* ================= COW 1: POSE SKELETON & LAMENESS TARGET ================= */}
         {showSkeleton && (
           <g className="transition-all duration-300">
-            {/* A. Skeleton Connecting Bones (Neon Cyan / Electric Blue) */}
+            {/* A. Skeleton Connecting Bones (Neon Cyan strictly along bovine osteology) */}
             <g
               stroke="#00f0ff"
               strokeWidth="1.8"
               strokeLinecap="round"
               strokeOpacity="0.85"
             >
-              {/* Spine & Head Chain */}
+              {/* Cranial / Facial Chain */}
               <line x1={snout.x} y1={snout.y} x2={nostril.x} y2={nostril.y} />
               <line x1={nostril.x} y1={nostril.y} x2={eye.x} y2={eye.y} />
               <line x1={eye.x} y1={eye.y} x2={poll.x} y2={poll.y} />
               <line x1={poll.x} y1={poll.y} x2={earTip.x} y2={earTip.y} />
-              <line x1={poll.x} y1={poll.y} x2={throat.x} y2={throat.y} />
-              <line x1={poll.x} y1={poll.y} x2={withers.x} y2={withers.y} />
-              <line x1={throat.x} y1={throat.y} x2={withers.x} y2={withers.y} />
+              <line x1={poll.x} y1={poll.y} x2={jaw.x} y2={jaw.y} />
+              <line x1={jaw.x} y1={jaw.y} x2={throat.x} y2={throat.y} />
+
+              {/* Cervical Vertebrae (C1-C7) */}
+              <line x1={poll.x} y1={poll.y} x2={midNeck.x} y2={midNeck.y} />
+              <line x1={midNeck.x} y1={midNeck.y} x2={withers.x} y2={withers.y} />
+
+              {/* Spine / Pelvis Chain */}
               <line x1={withers.x} y1={withers.y} x2={midSpine.x} y2={midSpine.y} />
               <line x1={midSpine.x} y1={midSpine.y} x2={hip.x} y2={hip.y} />
               <line x1={hip.x} y1={hip.y} x2={pinBone.x} y2={pinBone.y} />
@@ -804,8 +1231,8 @@ export const Cow2D: React.FC<Cow2DProps> = ({
               <line
                 x1={tailBase.x}
                 y1={tailBase.y}
-                x2={24 + tailSway}
-                y2={96 + bodyBobY}
+                x2={25 + tailSway}
+                y2={84 + bodyBobY}
               />
 
               {/* Front Right Limb (Near) */}
@@ -924,7 +1351,9 @@ export const Cow2D: React.FC<Cow2DProps> = ({
               <circle cx={eye.x} cy={eye.y} r="2.2" />
               <circle cx={poll.x} cy={poll.y} r="2.4" />
               <circle cx={earTip.x} cy={earTip.y} r="2.0" />
+              <circle cx={jaw.x} cy={jaw.y} r="2.0" />
               <circle cx={throat.x} cy={throat.y} r="2.0" />
+              <circle cx={midNeck.x} cy={midNeck.y} r="2.2" />
               <circle cx={withers.x} cy={withers.y} r="2.8" />
               <circle cx={midSpine.x} cy={midSpine.y} r="2.4" />
               <circle cx={hip.x} cy={hip.y} r="2.8" />
@@ -947,15 +1376,15 @@ export const Cow2D: React.FC<Cow2DProps> = ({
             {/* C. Pulsing Red Target Circle on Hurt Right Hind Foot */}
             {isLimping && (
               <g transform={`translate(${legRR.hoof.x}, ${legRR.hoof.y})`}>
-                <circle cx="0" cy="0" r="5" fill="#ef4444" fillOpacity="0.8" />
+                <circle cx="0" cy="0" r="5" fill="#ef4444" fillOpacity="0.85" />
                 <circle
                   cx="0"
                   cy="0"
-                  r="14"
+                  r={8 + limpPulse}
                   fill="none"
                   stroke="#ef4444"
-                  strokeWidth="1.8"
-                  className="animate-ping"
+                  strokeWidth="1.6"
+                  strokeOpacity={Math.max(0, 1 - limpPulse / 24)}
                 />
                 <circle
                   cx="0"
@@ -985,17 +1414,31 @@ export const Cow2D: React.FC<Cow2DProps> = ({
                   strokeWidth="1.5"
                 />
 
-                {/* Telemetry Label */}
-                <text
-                  x="20"
-                  y="4"
-                  fill="#ff3b30"
-                  fontSize="8"
-                  fontFamily="monospace"
-                  fontWeight="bold"
-                >
-                  RIGHT HIND [PAIN DETECTED]
-                </text>
+                {/* High-contrast Telemetry Badge */}
+                <g transform="translate(18, -8)">
+                  <rect
+                    x="0"
+                    y="0"
+                    width="125"
+                    height="16"
+                    rx="3"
+                    fill="#050508"
+                    fillOpacity="0.88"
+                    stroke="#ff3b30"
+                    strokeWidth="0.8"
+                  />
+                  <text
+                    x="6"
+                    y="11"
+                    fill="#ff3b30"
+                    fontSize="7.5"
+                    fontFamily="monospace"
+                    fontWeight="bold"
+                    letterSpacing="0.05em"
+                  >
+                    RIGHT HIND [PAIN DETECTED]
+                  </text>
+                </g>
               </g>
             )}
           </g>
