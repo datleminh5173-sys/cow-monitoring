@@ -166,7 +166,27 @@ test_hl.*
 node_modules/
 **/node_modules/
 presentation-app/dist/
+web/dist/
+.tmp_edge/
+**/.tmp_edge/
+web/preview.html
+web/preview.png
+web/preview_*.html
+web/render_preview.tsx
+web/test_herd.tsx
+web/test_preview.html
+web/test_render.js
 .opencode-v2/
 data/annotation_machine_logs.jsonl
+
+# ---- Whitelist UI Assets & Demo Media ----
+!web/public/**
+!presentation-app/public/**
+!presentation-app/src/assets/**
+!docs/assets/**
+!docs/images/**
+!docs/*.png
+!docs/*.jpg
+
 
 
