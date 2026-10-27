@@ -748,60 +748,112 @@ export default function OverviewView({ alerts: _alerts, devices: _devices, onNav
       {/* 5.B.2. BENTO ANALYTICS CHARTS: QUANTITY DISTRIBUTION & 24H AI TRENDS      */}
       {/* ========================================================================= */}
       {showAnalyticsCharts && (
-        <section className="grid grid-cols-1 lg:grid-cols-12 gap-2.5 rounded-xl bg-[#141414] border border-[#242424] p-3 shrink-0">
+        <section className="grid grid-cols-1 lg:grid-cols-3 gap-2.5 rounded-xl bg-[#141414] border border-[#242424] p-3 shrink-0 items-stretch">
           
-          {/* Bento Card 1 (4 cols): BIỂU ĐỒ SỐ LƯỢNG BÒ THEO PHÂN KHU CHUỒNG */}
-          <div className="lg:col-span-4 flex flex-col gap-2 p-2.5 rounded-lg bg-[#0f1013] border border-[#22242a]">
-            <div className="flex items-center justify-between text-xs pb-1.5 border-b border-[#202227]">
+          {/* ===================================================================== */}
+          {/* BENTO CARD 1: PHÂN BỔ QUY MÔ & CÔNG SUẤT CHUỒNG TRẠI (1/3 COL)        */}
+          {/* ===================================================================== */}
+          <div className="flex flex-col justify-between gap-2 p-3 rounded-lg bg-[#0f1013] border border-[#22242a] h-full">
+            {/* Header */}
+            <div className="flex items-center justify-between text-xs pb-2 border-b border-[#202227]">
               <div className="flex items-center gap-1.5 font-semibold text-white">
                 <BarChart3 className="w-3.5 h-3.5 text-white" />
-                <span>Số Lượng Đàn Theo Chuồng</span>
+                <span>Quy Mô & Công Suất Chuồng</span>
               </div>
-              <span className="font-mono text-[11px] text-neutral-400">1,840 / 2,050 chỗ (89.8%)</span>
+              <span className="font-mono text-[11px] text-neutral-400 tabular-nums">
+                1,840 / 2,050 con (89.8%)
+              </span>
             </div>
 
-            {/* Horizontal Bar Chart for all 7 Barns */}
-            <div className="space-y-1.5 flex-1 justify-center flex flex-col">
-              {BARN_CATALOG.map(barn => {
-                const percent = Math.round((barn.cowCount / 450) * 100);
-                const hasAlert = (barnAlertCounts[barn.id] || 0) > 0;
+            {/* 7 Barn Rows (Perfect Column Alignment) */}
+            <div className="space-y-1.5 flex-1 justify-center flex flex-col py-0.5">
+              {[
+                { id: 'B142', name: 'Chuồng 01', type: 'Vắt 1', count: 420, cap: 450, alerts: 3 },
+                { id: 'B089', name: 'Chuồng 02', type: 'Vắt 2', count: 415, cap: 450, alerts: 1 },
+                { id: 'B012', name: 'Chuồng 03', type: 'Cạn sữa', count: 380, cap: 400, alerts: 1 },
+                { id: 'B058', name: 'Chuồng 04', type: 'Hậu bị', count: 395, cap: 420, alerts: 0 },
+                { id: 'B201', name: 'Chuồng 05', type: 'Mới đẻ', count: 212, cap: 250, alerts: 0 },
+                { id: 'ROTARY', name: 'Mâm xoay 72', type: 'Vắt sữa', count: 450, cap: 450, alerts: 0 },
+                { id: 'T-02', name: 'Cách ly T-02', type: 'Y tế', count: 18, cap: 30, alerts: 2 }
+              ].map(barn => {
+                const percent = Math.round((barn.count / barn.cap) * 100);
+                const hasAlert = barn.alerts > 0;
                 const isSelected = selectedBarnId === barn.id;
                 return (
                   <div 
                     key={barn.id}
                     onClick={() => handleSelectBarn(barn.id)}
-                    className={`flex items-center gap-2 text-[11px] font-mono cursor-pointer p-1 rounded transition ${
-                      isSelected ? 'bg-[#1e2026] text-white' : 'hover:bg-[#16171c] text-neutral-300'
+                    className={`flex items-center justify-between gap-2 px-2 py-1 rounded transition cursor-pointer text-[11px] font-mono ${
+                      isSelected ? 'bg-[#1e2026] text-white' : 'hover:bg-[#16171d] text-neutral-300'
                     }`}
-                    title={`Nhấn để lọc theo ${barn.name}`}
+                    title={`Lọc phân vùng: ${barn.name} (${barn.type})`}
                   >
-                    <span className="w-24 truncate font-medium text-neutral-200">{barn.shortCode}</span>
-                    <div className="flex-1 bg-[#1a1b20] h-3.5 rounded overflow-hidden flex items-center relative">
-                      <div 
-                        className={`h-full transition-all duration-500 rounded ${
-                          isSelected ? 'bg-white' : hasAlert ? 'bg-neutral-300' : 'bg-neutral-500'
-                        }`}
-                        style={{ width: `${percent}%` }}
-                      />
-                      {hasAlert && (
-                        <span className="absolute right-1 text-[11px] font-bold text-rose-400 tabular-nums">
-                          {barnAlertCounts[barn.id]} ca
+                    {/* Barn Name & Status Dot */}
+                    <div className="w-24 shrink-0 flex items-center gap-1.5 min-w-0">
+                      <span className={`w-1.5 h-1.5 rounded-full shrink-0 ${
+                        barn.alerts > 1 
+                          ? 'bg-rose-500 animate-pulse' 
+                          : barn.alerts === 1 
+                            ? 'bg-amber-400' 
+                            : 'bg-neutral-600'
+                      }`} />
+                      <span className="font-semibold text-neutral-200 truncate">{barn.name}</span>
+                    </div>
+
+                    {/* Progress Bar & Capacity % */}
+                    <div className="flex-1 flex items-center gap-2 min-w-0">
+                      <div className="flex-1 bg-[#1c1d24] h-2.5 rounded-full overflow-hidden">
+                        <div 
+                          className={`h-full rounded-full transition-all duration-300 ${
+                            isSelected ? 'bg-white' : hasAlert ? 'bg-neutral-300' : 'bg-neutral-500'
+                          }`}
+                          style={{ width: `${percent}%` }}
+                        />
+                      </div>
+                      <span className="w-8 text-right text-[11px] text-neutral-400 tabular-nums shrink-0">
+                        {percent}%
+                      </span>
+                    </div>
+
+                    {/* Alert Badge & Cow Count (Fixed Columns) */}
+                    <div className="shrink-0 flex items-center gap-2 justify-end">
+                      {hasAlert ? (
+                        <span className="px-1.5 py-0.2 rounded bg-[#241314] border border-rose-500/30 text-rose-400 font-bold text-[11px] tabular-nums shrink-0">
+                          {barn.alerts} ca
+                        </span>
+                      ) : (
+                        <span className="px-1.5 py-0.2 rounded bg-[#16171c] text-neutral-400 text-[11px] shrink-0">
+                          0 ca
                         </span>
                       )}
+                      <span className="w-14 text-right font-bold text-white tabular-nums text-[11px] shrink-0">
+                        {barn.count} con
+                      </span>
                     </div>
-                    <span className="w-12 text-right font-bold text-white tabular-nums">{barn.cowCount}</span>
                   </div>
                 );
               })}
             </div>
+
+            {/* Footer Summary */}
+            <div className="pt-1.5 border-t border-[#1f2127] flex items-center justify-between text-[11px] font-mono text-neutral-400">
+              <span className="flex items-center gap-1 text-emerald-400">
+                <span className="w-1.5 h-1.5 rounded-full bg-emerald-400" />
+                <span>7/7 Cụm Chuồng Hoạt Động</span>
+              </span>
+              <span>210 Chỗ Trống Khả Dụng</span>
+            </div>
           </div>
 
-          {/* Bento Card 2 (5 cols): BIỂU ĐỒ DIỆN TÍCH XU HƯỚNG CẢNH BÁO 24 GIỜ */}
-          <div className="lg:col-span-5 flex flex-col gap-2 p-2.5 rounded-lg bg-[#0f1013] border border-[#22242a]">
-            <div className="flex items-center justify-between text-xs pb-1.5 border-b border-[#202227]">
+          {/* ===================================================================== */}
+          {/* BENTO CARD 2: DIỄN BIẾN CẢNH BÁO AI 24H VỚI TRỤC Y VÀ LƯỚI TỌA ĐỘ (1/3) */}
+          {/* ===================================================================== */}
+          <div className="flex flex-col justify-between gap-2 p-3 rounded-lg bg-[#0f1013] border border-[#22242a] h-full">
+            {/* Header */}
+            <div className="flex items-center justify-between text-xs pb-2 border-b border-[#202227]">
               <div className="flex items-center gap-1.5 font-semibold text-white">
                 <TrendingUp className="w-3.5 h-3.5 text-white" />
-                <span>Diễn Biến Cảnh Báo AI Theo Giờ (24h)</span>
+                <span>Diễn Biến Cảnh Báo AI 24h</span>
               </div>
               <div className="flex items-center gap-2 text-[11px] font-mono">
                 <span className="flex items-center gap-1 text-rose-400">
@@ -812,121 +864,211 @@ export default function OverviewView({ alerts: _alerts, devices: _devices, onNav
                   <span className="w-1.5 h-1.5 rounded-full bg-amber-400" />
                   Động dục
                 </span>
-                <span className="flex items-center gap-1 text-amber-400">
-                  <span className="w-1.5 h-1.5 rounded-full bg-amber-400" />
-                  Bỏ ăn / Sốt
+                <span className="flex items-center gap-1 text-yellow-300">
+                  <span className="w-1.5 h-1.5 rounded-full bg-yellow-400" />
+                  Sốt / Máng
                 </span>
               </div>
             </div>
 
-            {/* SVG 24h Multi-series Area Chart */}
-            <div className="flex-1 flex flex-col justify-between pt-1">
-              <svg viewBox="0 0 360 85" className="w-full h-24 overflow-visible">
+            {/* SVG 24h Area & Trend Chart with Unified Axes & Coordinates */}
+            <div className="flex-1 flex flex-col justify-center py-1">
+              <svg viewBox="0 0 445 178" className="w-full h-auto overflow-visible select-none">
                 <defs>
-                  <linearGradient id="roseArea" x1="0" y1="0" x2="0" y2="1">
-                    <stop offset="0%" stopColor="#f43f5e" stopOpacity="0.3" />
+                  <linearGradient id="roseGradient" x1="0" y1="0" x2="0" y2="1">
+                    <stop offset="0%" stopColor="#f43f5e" stopOpacity="0.32" />
                     <stop offset="100%" stopColor="#f43f5e" stopOpacity="0.0" />
                   </linearGradient>
-                  <linearGradient id="amberArea" x1="0" y1="0" x2="0" y2="1">
-                    <stop offset="0%" stopColor="#fbbf24" stopOpacity="0.25" />
+                  <linearGradient id="amberGradient" x1="0" y1="0" x2="0" y2="1">
+                    <stop offset="0%" stopColor="#fbbf24" stopOpacity="0.28" />
                     <stop offset="100%" stopColor="#fbbf24" stopOpacity="0.0" />
                   </linearGradient>
                 </defs>
 
-                {/* Grid lines */}
-                <line x1="0" y1="15" x2="360" y2="15" stroke="rgba(255,255,255,0.05)" strokeDasharray="3 3" />
-                <line x1="0" y1="45" x2="360" y2="45" stroke="rgba(255,255,255,0.05)" strokeDasharray="3 3" />
-                <line x1="0" y1="75" x2="360" y2="75" stroke="rgba(255,255,255,0.08)" />
+                {/* Y-Axis Grid Lines & Tick Labels (0, 2, 4, 6 ca) */}
+                <line x1="36" y1="25" x2="430" y2="25" stroke="rgba(255,255,255,0.06)" strokeDasharray="3 3" />
+                <text x="28" y="29" textAnchor="end" fill="#a3a3a3" fontSize="12" fontFamily="monospace">6</text>
 
-                {/* Current Hour vertical indicator line (08:00 -> x=130) */}
-                <line x1="130" y1="5" x2="130" y2="75" stroke="#ffffff" strokeWidth="1" strokeDasharray="2 2" opacity="0.4" />
-                <text x="133" y="14" fill="#ffffff" fontSize="11" fontFamily="monospace" opacity="0.8">08:42 Hiện tại</text>
+                <line x1="36" y1="65" x2="430" y2="65" stroke="rgba(255,255,255,0.06)" strokeDasharray="3 3" />
+                <text x="28" y="69" textAnchor="end" fill="#a3a3a3" fontSize="12" fontFamily="monospace">4</text>
 
-                {/* Estrus Curve & Area (Peaks at night 02:00 -> x=32, val=4, y=25) */}
+                <line x1="36" y1="105" x2="430" y2="105" stroke="rgba(255,255,255,0.06)" strokeDasharray="3 3" />
+                <text x="28" y="109" textAnchor="end" fill="#a3a3a3" fontSize="12" fontFamily="monospace">2</text>
+
+                <line x1="36" y1="145" x2="430" y2="145" stroke="rgba(255,255,255,0.18)" />
+                <text x="28" y="149" textAnchor="end" fill="#a3a3a3" fontSize="12" fontFamily="monospace">0</text>
+                <text x="12" y="16" fill="#a3a3a3" fontSize="11" fontFamily="monospace">(ca)</text>
+
+                {/* X-Axis Ticks & Hour Labels */}
+                <line x1="36" y1="145" x2="36" y2="150" stroke="rgba(255,255,255,0.3)" />
+                <text x="36" y="166" textAnchor="middle" fill="#a3a3a3" fontSize="12" fontFamily="monospace">00h</text>
+
+                <line x1="101.7" y1="145" x2="101.7" y2="150" stroke="rgba(255,255,255,0.3)" />
+                <text x="101.7" y="166" textAnchor="middle" fill="#a3a3a3" fontSize="12" fontFamily="monospace">04h</text>
+
+                <line x1="167.3" y1="145" x2="167.3" y2="150" stroke="#ffffff" />
+                <text x="167.3" y="166" textAnchor="middle" fill="#ffffff" fontWeight="bold" fontSize="12" fontFamily="monospace">08h</text>
+
+                <line x1="233" y1="145" x2="233" y2="150" stroke="rgba(255,255,255,0.3)" />
+                <text x="233" y="166" textAnchor="middle" fill="#a3a3a3" fontSize="12" fontFamily="monospace">12h</text>
+
+                <line x1="298.7" y1="145" x2="298.7" y2="150" stroke="rgba(255,255,255,0.3)" />
+                <text x="298.7" y="166" textAnchor="middle" fill="#a3a3a3" fontSize="12" fontFamily="monospace">16h</text>
+
+                <line x1="364.3" y1="145" x2="364.3" y2="150" stroke="rgba(255,255,255,0.3)" />
+                <text x="364.3" y="166" textAnchor="middle" fill="#a3a3a3" fontSize="12" fontFamily="monospace">20h</text>
+
+                <line x1="430" y1="145" x2="430" y2="150" stroke="rgba(255,255,255,0.3)" />
+                <text x="430" y="166" textAnchor="middle" fill="#a3a3a3" fontSize="12" fontFamily="monospace">24h</text>
+
+                {/* Estrus Trend & Area */}
                 <path
-                  d="M 0 65 L 32 25 L 65 35 L 98 65 L 130 65 L 163 75 L 195 75 L 228 65 L 260 65 L 293 45 L 325 35 L 360 65 L 360 75 L 0 75 Z"
-                  fill="url(#amberArea)"
+                  d="M 36 145 L 36.0 105.0 L 68.8 65.0 L 101.7 85.0 L 134.5 125.0 L 167.3 125.0 L 200.2 145.0 L 233.0 145.0 L 265.8 125.0 L 298.7 125.0 L 331.5 105.0 L 364.3 85.0 L 397.2 105.0 L 430.0 125.0 L 430 145 Z"
+                  fill="url(#amberGradient)"
                 />
                 <path
-                  d="M 0 65 L 32 25 L 65 35 L 98 65 L 130 65 L 163 75 L 195 75 L 228 65 L 260 65 L 293 45 L 325 35 L 360 65"
+                  d="M 36.0 105.0 L 68.8 65.0 L 101.7 85.0 L 134.5 125.0 L 167.3 125.0 L 200.2 145.0 L 233.0 145.0 L 265.8 125.0 L 298.7 125.0 L 331.5 105.0 L 364.3 85.0 L 397.2 105.0 L 430.0 125.0"
                   fill="none"
                   stroke="#fbbf24"
-                  strokeWidth="1.8"
-                />
-
-                {/* Lameness Curve & Area (Peaks at 06:00 -> x=98, val=3, y=38 & 14:00 -> x=228, val=3, y=38) */}
-                <path
-                  d="M 0 75 L 32 75 L 65 65 L 98 38 L 130 50 L 163 65 L 195 75 L 228 38 L 260 65 L 293 65 L 325 75 L 360 75 L 360 75 L 0 75 Z"
-                  fill="url(#roseArea)"
-                />
-                <path
-                  d="M 0 75 L 32 75 L 65 65 L 98 38 L 130 50 L 163 65 L 195 75 L 228 38 L 260 65 L 293 65 L 325 75 L 360 75"
-                  fill="none"
-                  stroke="#f43f5e"
                   strokeWidth="2"
                 />
 
-                {/* Key Points */}
-                <circle cx="32" cy="25" r="3" fill="#fbbf24" />
-                <circle cx="98" cy="38" r="3" fill="#f43f5e" />
-                <circle cx="130" cy="50" r="3.5" fill="#f43f5e" stroke="#ffffff" strokeWidth="1" />
-              </svg>
+                {/* Lameness Trend & Area */}
+                <path
+                  d="M 36 145 L 36.0 145.0 L 68.8 145.0 L 101.7 125.0 L 134.5 85.0 L 167.3 105.0 L 200.2 125.0 L 233.0 145.0 L 265.8 85.0 L 298.7 125.0 L 331.5 125.0 L 364.3 145.0 L 397.2 145.0 L 430.0 145.0 L 430 145 Z"
+                  fill="url(#roseGradient)"
+                />
+                <path
+                  d="M 36.0 145.0 L 68.8 145.0 L 101.7 125.0 L 134.5 85.0 L 167.3 105.0 L 200.2 125.0 L 233.0 145.0 L 265.8 85.0 L 298.7 125.0 L 331.5 125.0 L 364.3 145.0 L 397.2 145.0 L 430.0 145.0"
+                  fill="none"
+                  stroke="#f43f5e"
+                  strokeWidth="2.2"
+                />
 
-              {/* X Axis Time Labels */}
-              <div className="flex justify-between text-[11px] font-mono text-neutral-400 pt-1 border-t border-[#1f2127]">
-                <span>00:00</span>
-                <span>04:00</span>
-                <span className="text-white font-bold">08:00</span>
-                <span>12:00</span>
-                <span>16:00</span>
-                <span>20:00</span>
-                <span>24:00</span>
-              </div>
+                {/* Behavior & Bunk Trend (Dashed Gold Curve) */}
+                <path
+                  d="M 36.0 145.0 L 68.8 145.0 L 101.7 125.0 L 134.5 105.0 L 167.3 105.0 L 200.2 125.0 L 233.0 85.0 L 265.8 125.0 L 298.7 125.0 L 331.5 145.0 L 364.3 145.0 L 397.2 145.0 L 430.0 145.0"
+                  fill="none"
+                  stroke="#facc15"
+                  strokeWidth="1.6"
+                  strokeDasharray="4 2"
+                />
+
+                {/* Key Points */}
+                <circle cx="68.8" cy="65.0" r="3.2" fill="#fbbf24" stroke="#ffffff" strokeWidth="0.8" />
+                <circle cx="134.5" cy="85.0" r="3.2" fill="#f43f5e" stroke="#ffffff" strokeWidth="0.8" />
+                <circle cx="233.0" cy="85.0" r="3.2" fill="#facc15" stroke="#ffffff" strokeWidth="0.8" />
+                <circle cx="265.8" cy="85.0" r="3.2" fill="#f43f5e" stroke="#ffffff" strokeWidth="0.8" />
+
+                {/* Current Time Cursor Line (08:42 -> x = 190.3) */}
+                <line x1="190.3" y1="20" x2="190.3" y2="145" stroke="#ffffff" strokeWidth="1" strokeDasharray="2 2" opacity="0.6" />
+                <circle cx="190.3" cy="115" r="3.8" fill="#f43f5e" stroke="#ffffff" strokeWidth="1.4" />
+
+                {/* Anchored Callout Badge */}
+                <rect x="145" y="2" width="92" height="17" rx="3" fill="#1c1d24" stroke="#444444" strokeWidth="0.8" />
+                <text x="191" y="14" textAnchor="middle" fill="#ffffff" fontSize="11" fontFamily="monospace" fontWeight="bold">
+                  08:42 Hiện tại (2 ca)
+                </text>
+              </svg>
+            </div>
+
+            {/* Footer Summary */}
+            <div className="pt-1.5 border-t border-[#1f2127] flex items-center justify-between text-[11px] font-mono text-neutral-400">
+              <span>Tổng cộng 24h: 39 ca phân tích</span>
+              <span className="text-white font-medium">Đỉnh cảnh báo: 02h & 06h</span>
             </div>
           </div>
 
-          {/* Bento Card 3 (3 cols): CHỈ SỐ SỨC KHỎE & VẬN ĐỘNG ĐÀN */}
-          <div className="lg:col-span-3 flex flex-col gap-2 p-2.5 rounded-lg bg-[#0f1013] border border-[#22242a]">
-            <div className="flex items-center justify-between text-xs pb-1.5 border-b border-[#202227]">
-              <span className="font-semibold text-white">Chỉ Số Tổng Hợp</span>
-              <span className="font-mono text-[11px] text-emerald-400 font-bold">99.2% Chuẩn</span>
+          {/* ===================================================================== */}
+          {/* BENTO CARD 3: CHẨN ĐOÁN SỨC KHỎE & VẬN ĐỘNG THEO CHUẨN ISO (1/3 COL)   */}
+          {/* ===================================================================== */}
+          <div className="flex flex-col justify-between gap-2 p-3 rounded-lg bg-[#0f1013] border border-[#22242a] h-full">
+            {/* Header */}
+            <div className="flex items-center justify-between text-xs pb-2 border-b border-[#202227]">
+              <span className="font-semibold text-white">Chỉ Số Sinh Học & Vận Động</span>
+              <span className="font-mono text-[11px] text-emerald-400 font-bold px-1.5 py-0.2 rounded bg-emerald-950/40 border border-emerald-500/30">
+                99.2% Chuẩn ISO
+              </span>
             </div>
 
-            <div className="flex-1 flex flex-col justify-around gap-1.5 py-0.5 text-[11px] font-mono">
-              <div>
-                <div className="flex justify-between text-neutral-300 mb-0.5">
-                  <span>Tỷ lệ bò khỏe mạnh</span>
-                  <span className="text-emerald-400 font-bold tabular-nums">1,835 / 1,840 con</span>
+            {/* 4 Diagnostic Benchmark Widgets */}
+            <div className="space-y-2 flex-1 justify-center flex flex-col py-0.5 text-[11px] font-mono">
+              {/* Metric 1: Tỷ lệ bò khỏe */}
+              <div className="p-2 rounded bg-[#15161b] border border-[#202228] flex flex-col gap-1">
+                <div className="flex justify-between items-center">
+                  <span className="text-neutral-300 font-medium font-sans">Tỷ Lệ Bò Khỏe Mạnh</span>
+                  <div className="flex items-center gap-1.5">
+                    <span className="text-emerald-400 font-bold tabular-nums">99.2%</span>
+                    <span className="text-neutral-400">(1,835 / 1,840 con)</span>
+                  </div>
                 </div>
-                <div className="w-full bg-[#1e2026] h-1.5 rounded-full overflow-hidden">
-                  <div className="bg-emerald-400 h-full rounded-full" style={{ width: '99.2%' }} />
+                <div className="w-full bg-[#20222a] h-2 rounded-full overflow-hidden relative">
+                  <div className="bg-emerald-400 h-full rounded-full transition-all duration-500" style={{ width: '99.2%' }} />
                 </div>
-              </div>
-
-              <div>
-                <div className="flex justify-between text-neutral-300 mb-0.5">
-                  <span>Thời gian nhai lại TB</span>
-                  <span className="text-white font-bold tabular-nums">455 phút/ngày</span>
-                </div>
-                <div className="w-full bg-[#1e2026] h-1.5 rounded-full overflow-hidden">
-                  <div className="bg-white h-full rounded-full" style={{ width: '94.8%' }} />
-                </div>
-              </div>
-
-              <div>
-                <div className="flex justify-between text-neutral-300 mb-0.5">
-                  <span>Vận động bước chân TB</span>
-                  <span className="text-white font-bold tabular-nums">8.4 km/ngày</span>
-                </div>
-                <div className="w-full bg-[#1e2026] h-1.5 rounded-full overflow-hidden">
-                  <div className="bg-white h-full rounded-full" style={{ width: '93.3%' }} />
+                <div className="flex justify-between text-[11px] text-neutral-400 font-mono">
+                  <span>Mục tiêu &gt;= 98.0%</span>
+                  <span className="text-emerald-400 font-semibold">+1.2% Vượt chuẩn</span>
                 </div>
               </div>
 
-              <div className="pt-1 border-t border-[#1f2127] flex items-center justify-between text-neutral-400">
-                <span>Thời gian can thiệp TB:</span>
-                <span className="text-emerald-400 font-bold tabular-nums">&lt; 28 phút</span>
+              {/* Metric 2: Nhai lại */}
+              <div className="p-2 rounded bg-[#15161b] border border-[#202228] flex flex-col gap-1">
+                <div className="flex justify-between items-center">
+                  <span className="text-neutral-300 font-medium font-sans">Thời Gian Nhai Lại TB</span>
+                  <div className="flex items-center gap-1.5">
+                    <span className="text-white font-bold tabular-nums">455 phút/ngày</span>
+                    <span className="px-1.5 py-0.2 rounded bg-[#1e2026] text-neutral-300 text-[11px]">Tối ưu</span>
+                  </div>
+                </div>
+                <div className="w-full bg-[#20222a] h-2 rounded-full overflow-hidden flex">
+                  <div className="w-[30%] bg-neutral-700 opacity-40" title="Thấp (<420p)" />
+                  <div className="w-[50%] bg-neutral-300" title="Tối ưu (420-500p)" />
+                  <div className="w-[20%] bg-neutral-700 opacity-40" title="Cao (>500p)" />
+                </div>
+                <div className="flex justify-between text-[11px] text-neutral-400 font-mono">
+                  <span>Khoảng tối ưu: 420 - 500 phút</span>
+                  <span className="text-neutral-300 font-medium">94.8% công suất</span>
+                </div>
               </div>
+
+              {/* Metric 3: Vận động bước chân */}
+              <div className="p-2 rounded bg-[#15161b] border border-[#202228] flex flex-col gap-1">
+                <div className="flex justify-between items-center">
+                  <span className="text-neutral-300 font-medium font-sans">Vận Động Bước Chân</span>
+                  <div className="flex items-center gap-1.5">
+                    <span className="text-white font-bold tabular-nums">8.4 km/ngày</span>
+                    <span className="px-1.5 py-0.2 rounded bg-[#1e2026] text-neutral-300 text-[11px]">Bình thường</span>
+                  </div>
+                </div>
+                <div className="w-full bg-[#20222a] h-2 rounded-full overflow-hidden">
+                  <div className="bg-white h-full rounded-full transition-all duration-500" style={{ width: '84%' }} />
+                </div>
+                <div className="flex justify-between text-[11px] text-neutral-400 font-mono">
+                  <span>Khoảng chuẩn: 7.0 - 9.5 km</span>
+                  <span className="text-neutral-300">Bầy đàn ổn định</span>
+                </div>
+              </div>
+
+              {/* Metric 4: Tốc độ can thiệp SLA */}
+              <div className="p-2 rounded bg-[#15161b] border border-[#202228] flex justify-between items-center">
+                <div className="flex flex-col gap-0.5">
+                  <span className="text-neutral-300 font-medium font-sans text-xs">Tốc Độ Can Thiệp Y Tế (SLA)</span>
+                  <span className="text-[11px] text-neutral-400">Từ AI phát hiện đến bác sĩ tiếp nhận</span>
+                </div>
+                <div className="text-right">
+                  <span className="text-emerald-400 font-bold tabular-nums text-xs">&lt; 28 phút</span>
+                  <span className="text-[11px] text-neutral-400 block">Mục tiêu &lt; 45p (Đạt 100%)</span>
+                </div>
+              </div>
+            </div>
+
+            {/* Footer Summary */}
+            <div className="pt-1.5 border-t border-[#1f2127] flex items-center justify-between text-[11px] font-mono text-neutral-400">
+              <span className="flex items-center gap-1">
+                <span className="w-1.5 h-1.5 rounded-full bg-emerald-400" />
+                <span>Bầy Đàn Ổn Định</span>
+              </span>
+              <span>Cập nhật: 08:42:15</span>
             </div>
           </div>
 
