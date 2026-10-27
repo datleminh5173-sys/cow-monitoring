@@ -18,7 +18,10 @@ import {
   ChevronDown,
   ChevronUp,
   Cpu,
-  Wifi
+  Wifi,
+  HelpCircle,
+  Info,
+  Maximize2
 } from 'lucide-react';
 import { CowAlert, Device } from '../types';
 
@@ -164,16 +167,16 @@ const INITIAL_HEALTH_ALERTS: HealthAlertItem[] = [
     id: 'ALT-2311',
     cowId: 'VN-2311',
     rfidTag: '982-000994',
-    barnId: 'B012',
-    barnName: 'Chuồng 03 (Hậu bị)',
-    camId: 'CAM X-01',
-    camName: 'Hành lang trung tâm chuồng 03',
+    barnId: 'ROTARY',
+    barnName: 'Chuồng Vắt Sữa (Rotary 72)',
+    camId: 'CAM V-01',
+    camName: 'Sân Chờ Vắt Sữa & Cổng Dồn Bò',
     timestamp: '08:10:45',
     type: 'behavior',
     title: 'Thân nhiệt tăng cao đột ngột · Lượng ăn giảm 65%',
-    description: 'Camera nhiệt ghi nhận nhiệt độ bề mặt vùng trán đạt 39.9°C (ngưỡng bình thường 38.5°C).',
+    description: 'Camera nhiệt FLIR tại sân chờ ghi nhận thân nhiệt vùng trán đạt 39.9°C (ngưỡng bình thường 38.5°C).',
     scoreLabel: 'Sốt 39.9°C',
-    streamUrl: '/media/demo_pose.mp4',
+    streamUrl: '/media/demo_behavior.mp4',
     posterUrl: '/media/demo_pose_cow.jpg',
     status: 'pending',
     details: {
@@ -182,7 +185,7 @@ const INITIAL_HEALTH_ALERTS: HealthAlertItem[] = [
       ruminationMinutes: 180,
       ocrConfidence: '99.1%',
       suggestedAction: 'Cách ly ô riêng kiểm tra vú viêm cấp hoặc nhiễm trùng đường hô hấp.',
-      spatialCoords: 'Tọa độ: X: 34.0m · Y: 12.5m'
+      spatialCoords: 'Tọa độ: Sân chờ rotary · Vị trí 4'
     }
   },
   {
@@ -250,7 +253,7 @@ interface CameraFeedMeta {
 
 const CAMERA_FEEDS: CameraFeedMeta[] = [
   { id: 'CAM 05', title: 'Hành lang di chuyển Chuồng 01 (Cụm A)', streamUrl: '/media/demo_pose.mp4', posterUrl: '/media/demo_pose_cow.jpg', resolution: '2688×1520', fps: '30.0 FPS', latency: '24ms', aiBadge: 'YOLOv8-Pose' },
-  { id: 'CAM X-01', title: 'Hành lang trung tâm Chuồng 03', streamUrl: '/media/demo_pose.mp4', posterUrl: '/media/demo_pose_cow.jpg', resolution: '2688×1520', fps: '30.0 FPS', latency: '28ms', aiBadge: 'Thermal Vision' },
+  { id: 'CAM V-01', title: 'Sân Chờ Vắt Sữa & Cổng Dồn Bò (Rotary 72)', streamUrl: '/media/demo_behavior.mp4', posterUrl: '/media/demo_pose_cow.jpg', resolution: '2688×1520', fps: '30.0 FPS', latency: '28ms', aiBadge: 'Thermal Vision' },
   { id: 'CAM 07', title: 'Máng ăn TMR Dãy Bắc Chuồng 01', streamUrl: '/media/demo_pose.mp4', posterUrl: '/media/demo_pose_cow.jpg', resolution: '1920×1080', fps: '30.0 FPS', latency: '21ms', aiBadge: 'Bunk Monitor' },
   { id: 'CAM 02', title: 'Cửa ra khu vắt sữa Mâm xoay', streamUrl: '/media/demo_pose.mp4', posterUrl: '/media/demo_pose_cow.jpg', resolution: '2688×1520', fps: '30.0 FPS', latency: '26ms', aiBadge: 'Gait Analyzer' },
   { id: 'CAM 09', title: 'Khu vực chổi cọ massage tự động', streamUrl: '/media/demo_pose.mp4', posterUrl: '/media/demo_pose_cow.jpg', resolution: '1920×1080', fps: '30.0 FPS', latency: '19ms', aiBadge: 'Estrus Tracker' },
@@ -266,11 +269,13 @@ export default function OverviewView({ alerts: _alerts, devices: _devices, onNav
   const [selectedCamId, setSelectedCamId] = useState<string>('CAM 05');
   const [queueViewMode, setQueueViewMode] = useState<'cards' | 'table'>('cards');
   const [showAnalyticsCharts, setShowAnalyticsCharts] = useState<boolean>(true);
+  const [showChartExplanation, setShowChartExplanation] = useState<boolean>(false);
+  const [isChartModalOpen, setIsChartModalOpen] = useState<boolean>(false);
 
   const [eventLogs, setEventLogs] = useState<Array<{ id: string; time: string; camId: string; model: string; cowId: string; text: string; level: 'info' | 'warn' | 'crit' }>>([
     { id: 'EV-101', time: '08:42:15', camId: 'CAM 05', model: 'YOLOv8-Pose', cowId: '#VN-8842', text: 'Phát hiện sống lưng cong gù 152° (Sprecher 3.8/5.0). Chi sau phải (RR) chịu tải bất đối xứng.', level: 'crit' },
     { id: 'EV-102', time: '08:35:10', camId: 'CAM 09', model: 'Vision-Behavior', cowId: '#VN-1240', text: 'Nhận diện chu kỳ nhảy đè lần 8 trong 2h. Kích hoạt thông báo cửa sổ phối giống.', level: 'warn' },
-    { id: 'EV-103', time: '08:10:45', camId: 'CAM X-01', model: 'Thermal-IR', cowId: '#VN-2311', text: 'Nhiệt độ vùng trán vượt ngưỡng 39.9°C. Cảnh báo sốt cấp tính.', level: 'crit' },
+    { id: 'EV-103', time: '08:10:45', camId: 'CAM V-01', model: 'Thermal-IR', cowId: '#VN-2311', text: 'Nhiệt độ vùng trán vượt ngưỡng 39.9°C tại sân chờ vắt sữa. Cảnh báo sốt cấp tính.', level: 'crit' },
     { id: 'EV-104', time: '07:15:30', camId: 'CAM 02', model: 'YOLOv8-Pose', cowId: '#VN-7612', text: 'Khập khiễng nhẹ bàn chân trước trái (FL), Sprecher 3.2.', level: 'warn' },
     { id: 'EV-105', time: '06:50:20', camId: 'CAM 07', model: 'Bunk-Volume', cowId: '#VN-5519', text: 'Lượng thức ăn TMR tiêu thụ giảm 70%, thời gian tiếp cận máng < 45 phút.', level: 'warn' }
   ]);
@@ -382,6 +387,35 @@ export default function OverviewView({ alerts: _alerts, devices: _devices, onNav
   const handleSelectAlert = (item: HealthAlertItem) => {
     setSelectedAlertId(item.id);
     setSelectedCamId(item.camId);
+  };
+
+  const handleAlertItemClick = (item: HealthAlertItem) => {
+    setSelectedAlertId(item.id);
+    setSelectedCamId(item.camId);
+    const isMilking = item.barnId === 'ROTARY' || item.barnName.toLowerCase().includes('mâm xoay') || item.barnName.toLowerCase().includes('rotary') || item.camId.startsWith('CAM V-') || item.camId.startsWith('m-cam');
+    const targetTab = isMilking ? 'milking_barn' : 'housing_barn';
+    
+    if (typeof window !== 'undefined') {
+      sessionStorage.setItem('cow_pending_jump', JSON.stringify({
+        camId: item.camId,
+        cowId: item.cowId,
+        barnId: item.barnId,
+        barnType: isMilking ? 'milking' : 'housing'
+      }));
+    }
+
+    onNavigateToTab(targetTab);
+
+    setTimeout(() => {
+      window.dispatchEvent(new CustomEvent('cow_select_camera', {
+        detail: {
+          camId: item.camId,
+          cowId: item.cowId,
+          barnId: item.barnId,
+          barnType: isMilking ? 'milking' : 'housing'
+        }
+      }));
+    }, 60);
   };
 
   const handleSelectCamera = (camId: string) => {
@@ -850,26 +884,82 @@ export default function OverviewView({ alerts: _alerts, devices: _devices, onNav
           {/* ===================================================================== */}
           <div className="flex flex-col justify-between gap-2 p-3 rounded-lg bg-[#0f1013] border border-[#22242a] h-full">
             {/* Header */}
-            <div className="flex items-center justify-between text-xs pb-2 border-b border-[#202227]">
+            <div className="flex items-center justify-between text-xs pb-2 border-b border-[#202227] gap-1">
               <div className="flex items-center gap-1.5 font-semibold text-white">
                 <TrendingUp className="w-3.5 h-3.5 text-white" />
                 <span>Diễn Biến Cảnh Báo AI 24h</span>
               </div>
-              <div className="flex items-center gap-2 text-[11px] font-mono">
-                <span className="flex items-center gap-1 text-rose-400">
-                  <span className="w-1.5 h-1.5 rounded-full bg-rose-500" />
-                  Đau móng
-                </span>
-                <span className="flex items-center gap-1 text-amber-300">
-                  <span className="w-1.5 h-1.5 rounded-full bg-amber-400" />
-                  Động dục
-                </span>
-                <span className="flex items-center gap-1 text-yellow-300">
-                  <span className="w-1.5 h-1.5 rounded-full bg-yellow-400" />
-                  Sốt / Máng
-                </span>
+              <div className="flex items-center gap-2">
+                <div className="hidden sm:flex items-center gap-2 text-[11px] font-mono">
+                  <span className="flex items-center gap-1 text-rose-400">
+                    <span className="w-1.5 h-1.5 rounded-full bg-rose-500" />
+                    Đau móng
+                  </span>
+                  <span className="flex items-center gap-1 text-amber-300">
+                    <span className="w-1.5 h-1.5 rounded-full bg-amber-400" />
+                    Động dục
+                  </span>
+                  <span className="flex items-center gap-1 text-yellow-300">
+                    <span className="w-1.5 h-1.5 rounded-full bg-yellow-400" />
+                    Sốt / Máng
+                  </span>
+                </div>
+                {/* Info / Explanation toggle button */}
+                <button
+                  onClick={() => setShowChartExplanation(prev => !prev)}
+                  title="Nhấn để xem giải thích quy luật sinh học & vận hành đàn theo giờ"
+                  className={`px-1.5 py-0.5 rounded transition cursor-pointer border flex items-center gap-1 text-[11px] font-mono ${
+                    showChartExplanation
+                      ? 'bg-amber-400 text-black border-amber-400 font-bold'
+                      : 'bg-[#18191e] hover:bg-[#22242b] text-neutral-300 border-[#2b2e38]'
+                  }`}
+                >
+                  <HelpCircle className="w-3.5 h-3.5" />
+                  <span className="hidden md:inline">Giải thích</span>
+                </button>
+                {/* Fullscreen Zoom button */}
+                <button
+                  onClick={() => setIsChartModalOpen(true)}
+                  title="Nhấn để phóng to toàn màn hình và xem sổ nhật ký 24h"
+                  className="p-1 rounded bg-[#18191e] hover:bg-[#22242b] text-neutral-300 hover:text-white border border-[#2b2e38] transition cursor-pointer"
+                >
+                  <Maximize2 className="w-3.5 h-3.5" />
+                </button>
               </div>
             </div>
+
+            {/* Explanation Drawer when info button is clicked */}
+            {showChartExplanation && (
+              <div className="p-2.5 rounded-lg bg-[#14161c] border border-amber-500/30 text-[11px] text-neutral-300 space-y-1.5 animate-in fade-in duration-200">
+                <div className="flex items-center justify-between font-semibold text-white border-b border-[#222530] pb-1">
+                  <span className="flex items-center gap-1.5 text-amber-300">
+                    <Info className="w-3.5 h-3.5" />
+                    Giải Thích Quy Luật Phân Bổ Diễn Biến 24h
+                  </span>
+                  <button onClick={() => setShowChartExplanation(false)} className="text-neutral-400 hover:text-white text-xs">Đóng ✕</button>
+                </div>
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 pt-0.5 font-mono">
+                  <div className="p-1.5 rounded bg-[#181a22] border border-[#232632]">
+                    <div className="text-amber-300 font-bold mb-0.5 font-sans">02:00 - 04:00 · Đỉnh Động Dục</div>
+                    <div className="text-neutral-300 leading-relaxed text-[11px]">
+                      Hành vi động dục thầm lặng (silent estrus) và phản xạ nhảy đè diễn ra mạnh nhất ban đêm khi chuồng tĩnh lặng và mát mẻ.
+                    </div>
+                  </div>
+                  <div className="p-1.5 rounded bg-[#181a22] border border-[#232632]">
+                    <div className="text-rose-400 font-bold mb-0.5 font-sans">06:00 & 14:00 · Đỉnh Đau Móng</div>
+                    <div className="text-neutral-300 leading-relaxed text-[11px]">
+                      Khung giờ lùa đàn vắt sữa qua lối đi bê tông cứng, camera YOLOv8-Pose bộc lộ rõ nhất dáng đi khập khiễng (Sprecher 3–4).
+                    </div>
+                  </div>
+                  <div className="p-1.5 rounded bg-[#181a22] border border-[#232632]">
+                    <div className="text-yellow-300 font-bold mb-0.5 font-sans">08:00 & 18:00 · Sốt & Bỏ Ăn</div>
+                    <div className="text-neutral-300 leading-relaxed text-[11px]">
+                      Sau giờ rải khẩu phần TMR tươi, camera đo máng phát hiện bò bỏ ăn, kết hợp camera nhiệt FLIR cảnh báo stress nhiệt trưa.
+                    </div>
+                  </div>
+                </div>
+              </div>
+            )}
 
             {/* SVG 24h Area & Trend Chart with Unified Axes & Coordinates */}
             <div className="flex-1 flex flex-col justify-center py-1">
@@ -972,92 +1062,111 @@ export default function OverviewView({ alerts: _alerts, devices: _devices, onNav
               </svg>
             </div>
 
-            {/* Footer Summary */}
-            <div className="pt-1.5 border-t border-[#1f2127] flex items-center justify-between text-[11px] font-mono text-neutral-400">
-              <span>Tổng cộng 24h: 39 ca phân tích</span>
-              <span className="text-white font-medium">Đỉnh cảnh báo: 02h & 06h</span>
+            {/* Footer Summary with Rich Detailed Parameters */}
+            <div className="pt-2 border-t border-[#1f2127] space-y-1.5 text-[11px] font-mono">
+              <div className="grid grid-cols-4 gap-1 text-center">
+                <div className="p-1 rounded bg-[#15161b] border border-[#202228]">
+                  <div className="text-neutral-400 text-[11px]">TỔNG 24H</div>
+                  <div className="text-white font-bold text-xs">39 ca</div>
+                </div>
+                <div className="p-1 rounded bg-[#15161b] border border-[#202228]">
+                  <div className="text-rose-400 text-[11px]">ĐAU MÓNG</div>
+                  <div className="text-rose-400 font-bold text-xs">11 ca (28%)</div>
+                </div>
+                <div className="p-1 rounded bg-[#15161b] border border-[#202228]">
+                  <div className="text-amber-300 text-[11px]">ĐỘNG DỤC</div>
+                  <div className="text-amber-300 font-bold text-xs">18 ca (46%)</div>
+                </div>
+                <div className="p-1 rounded bg-[#15161b] border border-[#202228]">
+                  <div className="text-yellow-300 text-[11px]">SỐT/MÁNG</div>
+                  <div className="text-yellow-300 font-bold text-xs">10 ca (26%)</div>
+                </div>
+              </div>
+              <div className="flex items-center justify-between text-neutral-400 pt-0.5">
+                <span>Tỷ lệ ban đêm (20h - 06h): <strong className="text-white">64.1%</strong></span>
+                <span>Độ tin cậy AI: <strong className="text-emerald-400">98.6% mAP</strong></span>
+              </div>
             </div>
           </div>
 
           {/* ===================================================================== */}
-          {/* BENTO CARD 3: CHẨN ĐOÁN SỨC KHỎE & VẬN ĐỘNG THEO CHUẨN ISO (1/3 COL)   */}
+          {/* BENTO CARD 3: CHỈ SỐ THỊ GIÁC AI & TẦM SOÁT THỰC TẾ (1/3 COL)         */}
           {/* ===================================================================== */}
           <div className="flex flex-col justify-between gap-2 p-3 rounded-lg bg-[#0f1013] border border-[#22242a] h-full">
             {/* Header */}
             <div className="flex items-center justify-between text-xs pb-2 border-b border-[#202227]">
-              <span className="font-semibold text-white">Chỉ Số Sinh Học & Vận Động</span>
+              <span className="font-semibold text-white">Chỉ Số Thị Giác AI & Tầm Soát</span>
               <span className="font-mono text-[11px] text-emerald-400 font-bold px-1.5 py-0.2 rounded bg-emerald-950/40 border border-emerald-500/30">
-                99.2% Chuẩn ISO
+                4 Cụm Edge AI 30 FPS
               </span>
             </div>
 
-            {/* 4 Diagnostic Benchmark Widgets */}
+            {/* 4 Diagnostic Computer Vision Widgets (NO FABRICATED COLLAR METRICS) */}
             <div className="space-y-2 flex-1 justify-center flex flex-col py-0.5 text-[11px] font-mono">
-              {/* Metric 1: Tỷ lệ bò khỏe */}
+              {/* Metric 1: Độ tin cậy nhận diện thẻ tai Ear Tag OCR 2.5K */}
               <div className="p-2 rounded bg-[#15161b] border border-[#202228] flex flex-col gap-1">
                 <div className="flex justify-between items-center">
-                  <span className="text-neutral-300 font-medium font-sans">Tỷ Lệ Bò Khỏe Mạnh</span>
+                  <span className="text-neutral-300 font-medium font-sans">Độ Tin Cậy Thẻ Tai (Ear Tag OCR 2.5K)</span>
                   <div className="flex items-center gap-1.5">
-                    <span className="text-emerald-400 font-bold tabular-nums">99.2%</span>
-                    <span className="text-neutral-400">(1,835 / 1,840 con)</span>
+                    <span className="text-emerald-400 font-bold tabular-nums">99.4%</span>
+                    <span className="text-neutral-400">(1,829 / 1,840 con)</span>
                   </div>
                 </div>
                 <div className="w-full bg-[#20222a] h-2 rounded-full overflow-hidden relative">
-                  <div className="bg-emerald-400 h-full rounded-full transition-all duration-500" style={{ width: '99.2%' }} />
+                  <div className="bg-emerald-400 h-full rounded-full transition-all duration-500" style={{ width: '99.4%' }} />
                 </div>
                 <div className="flex justify-between text-[11px] text-neutral-400 font-mono">
-                  <span>Mục tiêu &gt;= 98.0%</span>
-                  <span className="text-emerald-400 font-semibold">+1.2% Vượt chuẩn</span>
+                  <span>Camera 2.5K cự ly 27m</span>
+                  <span className="text-emerald-400 font-semibold">Khử chói phản quang đạt chuẩn</span>
                 </div>
               </div>
 
-              {/* Metric 2: Nhai lại */}
+              {/* Metric 2: Tầm soát dáng đi YOLOv8-Pose */}
               <div className="p-2 rounded bg-[#15161b] border border-[#202228] flex flex-col gap-1">
                 <div className="flex justify-between items-center">
-                  <span className="text-neutral-300 font-medium font-sans">Thời Gian Nhai Lại TB</span>
+                  <span className="text-neutral-300 font-medium font-sans">Tầm Soát Dáng Đi (YOLOv8-Pose)</span>
                   <div className="flex items-center gap-1.5">
-                    <span className="text-white font-bold tabular-nums">455 phút/ngày</span>
-                    <span className="px-1.5 py-0.2 rounded bg-[#1e2026] text-neutral-300 text-[11px]">Tối ưu</span>
+                    <span className="text-rose-400 font-bold tabular-nums">11 ca cảnh báo</span>
+                    <span className="text-neutral-400">/ 1,829 bình thường</span>
                   </div>
                 </div>
                 <div className="w-full bg-[#20222a] h-2 rounded-full overflow-hidden flex">
-                  <div className="w-[30%] bg-neutral-700 opacity-40" title="Thấp (<420p)" />
-                  <div className="w-[50%] bg-neutral-300" title="Tối ưu (420-500p)" />
-                  <div className="w-[20%] bg-neutral-700 opacity-40" title="Cao (>500p)" />
+                  <div className="bg-emerald-500 h-full" style={{ width: '99.4%' }} title="Bình thường (Điểm 1-2)" />
+                  <div className="bg-rose-500 h-full" style={{ width: '0.6%' }} title="Cảnh báo (Điểm 3-4)" />
                 </div>
                 <div className="flex justify-between text-[11px] text-neutral-400 font-mono">
-                  <span>Khoảng tối ưu: 420 - 500 phút</span>
-                  <span className="text-neutral-300 font-medium">94.8% công suất</span>
+                  <span>Theo dõi góc cong sống lưng</span>
+                  <span className="text-rose-400 font-medium">11 ca Sprecher &ge; 3.0</span>
                 </div>
               </div>
 
-              {/* Metric 3: Vận động bước chân */}
+              {/* Metric 3: Giám sát hành vi & động dục Mounting Vision */}
               <div className="p-2 rounded bg-[#15161b] border border-[#202228] flex flex-col gap-1">
                 <div className="flex justify-between items-center">
-                  <span className="text-neutral-300 font-medium font-sans">Vận Động Bước Chân</span>
+                  <span className="text-neutral-300 font-medium font-sans">Giám Sát Hành Vi & Động Dục</span>
                   <div className="flex items-center gap-1.5">
-                    <span className="text-white font-bold tabular-nums">8.4 km/ngày</span>
-                    <span className="px-1.5 py-0.2 rounded bg-[#1e2026] text-neutral-300 text-[11px]">Bình thường</span>
+                    <span className="text-amber-300 font-bold tabular-nums">18 lượt phát hiện</span>
+                    <span className="px-1.5 py-0.2 rounded bg-[#1e2026] text-amber-300 text-[11px]">Khu chổi cọ CAM 09</span>
                   </div>
                 </div>
                 <div className="w-full bg-[#20222a] h-2 rounded-full overflow-hidden">
-                  <div className="bg-white h-full rounded-full transition-all duration-500" style={{ width: '84%' }} />
+                  <div className="bg-amber-400 h-full rounded-full transition-all duration-500" style={{ width: '85%' }} />
                 </div>
                 <div className="flex justify-between text-[11px] text-neutral-400 font-mono">
-                  <span>Khoảng chuẩn: 7.0 - 9.5 km</span>
-                  <span className="text-neutral-300">Bầy đàn ổn định</span>
+                  <span>Phát hiện nhảy đè & đứng yên</span>
+                  <span className="text-amber-300">Cửa sổ phối giống 14h - 18h</span>
                 </div>
               </div>
 
-              {/* Metric 4: Tốc độ can thiệp SLA */}
+              {/* Metric 4: Thân nhiệt FLIR hồng ngoại & Máng ăn TMR */}
               <div className="p-2 rounded bg-[#15161b] border border-[#202228] flex justify-between items-center">
                 <div className="flex flex-col gap-0.5">
-                  <span className="text-neutral-300 font-medium font-sans text-xs">Tốc Độ Can Thiệp Y Tế (SLA)</span>
-                  <span className="text-[11px] text-neutral-400">Từ AI phát hiện đến bác sĩ tiếp nhận</span>
+                  <span className="text-neutral-300 font-medium font-sans text-xs">Thân Nhiệt IR & Máng Ăn TMR</span>
+                  <span className="text-[11px] text-neutral-400">FLIR nhiệt trán + Camera 3D thể tích máng</span>
                 </div>
-                <div className="text-right">
-                  <span className="text-emerald-400 font-bold tabular-nums text-xs">&lt; 28 phút</span>
-                  <span className="text-[11px] text-neutral-400 block">Mục tiêu &lt; 45p (Đạt 100%)</span>
+                <div className="text-right font-mono">
+                  <div className="text-yellow-300 font-bold tabular-nums text-xs">2 ca sốt &gt;39.5°C</div>
+                  <div className="text-[11px] text-emerald-400">Máng ăn đầy 92.4%</div>
                 </div>
               </div>
             </div>
@@ -1066,7 +1175,7 @@ export default function OverviewView({ alerts: _alerts, devices: _devices, onNav
             <div className="pt-1.5 border-t border-[#1f2127] flex items-center justify-between text-[11px] font-mono text-neutral-400">
               <span className="flex items-center gap-1">
                 <span className="w-1.5 h-1.5 rounded-full bg-emerald-400" />
-                <span>Bầy Đàn Ổn Định</span>
+                <span>24 Camera RTSP Hoạt Động</span>
               </span>
               <span>Cập nhật: 08:42:15</span>
             </div>
@@ -1164,7 +1273,7 @@ export default function OverviewView({ alerts: _alerts, devices: _devices, onNav
           </div>
 
           {/* Alert Queue Body */}
-          <div className="flex-1 overflow-y-auto pr-0.5 scrollbar-thin min-h-[220px]">
+          <div className="flex-1 overflow-y-auto pr-0.5 scrollbar-thin min-h-[480px] max-h-[640px]">
             {filteredAlerts.length === 0 ? (
               <div className="h-full flex flex-col items-center justify-center p-3 text-center rounded-lg bg-[#0e0e0e] border border-[#222222] gap-1">
                 <ShieldCheck className="w-5 h-5 text-white" />
@@ -1186,6 +1295,7 @@ export default function OverviewView({ alerts: _alerts, devices: _devices, onNav
                   const isSelected = selectedAlertId === item.id;
                   const isResolved = item.status === 'resolved';
                   const isSevere = item.type === 'lameness' || (item.details.bodyTemp !== undefined && item.details.bodyTemp >= 39.5);
+                  const isMilking = item.barnId === 'ROTARY' || item.barnName.toLowerCase().includes('mâm xoay') || item.barnName.toLowerCase().includes('rotary') || item.camId.startsWith('CAM V-') || item.camId.startsWith('m-cam');
 
                   const scoreColor = isSevere
                     ? 'text-rose-400'
@@ -1196,7 +1306,7 @@ export default function OverviewView({ alerts: _alerts, devices: _devices, onNav
                   return (
                     <div
                       key={item.id}
-                      onClick={() => handleSelectAlert(item)}
+                      onClick={() => handleAlertItemClick(item)}
                       className={`p-2.5 rounded-lg border text-left transition-all cursor-pointer flex flex-col gap-1.5 ${
                         isSelected
                           ? 'bg-[#1e2026] border-[#444854] text-white'
@@ -1306,17 +1416,17 @@ export default function OverviewView({ alerts: _alerts, devices: _devices, onNav
                                 <CheckCircle2 className="w-3 h-3" />
                                 <span>Xử lý</span>
                               </button>
-                              <span 
+                              <button 
                                 onClick={(e) => {
                                   e.stopPropagation();
-                                  onNavigateToTab('barn_166m');
+                                  handleAlertItemClick(item);
                                 }}
-                                className="text-neutral-400 hover:text-white flex items-center gap-0.5 transition cursor-pointer"
-                                title="Xem chi tiết tại Sơ Đồ Chuồng Nuôi"
+                                className="px-2 py-0.5 rounded bg-[#1e2026] hover:bg-white hover:text-black text-neutral-200 border border-[#2e313c] flex items-center gap-1 transition cursor-pointer font-medium"
+                                title={isMilking ? "Xem trực tiếp camera tại Chuồng Vắt Sữa [03]" : "Xem trực tiếp camera tại Chuồng Nuôi [02]"}
                               >
-                                <span>Xem chuồng [02]</span>
-                                <ArrowUpRight className="w-3 h-3 text-neutral-400" />
-                              </span>
+                                <span>{isMilking ? 'Xem vắt sữa [03]' : 'Xem chuồng [02]'}</span>
+                                <ArrowUpRight className="w-3 h-3 text-neutral-400 group-hover:text-black" />
+                              </button>
                             </div>
                           )}
                         </div>
@@ -1352,7 +1462,7 @@ export default function OverviewView({ alerts: _alerts, devices: _devices, onNav
                   return (
                     <div
                       key={item.id}
-                      onClick={() => handleSelectAlert(item)}
+                      onClick={() => handleAlertItemClick(item)}
                       className={`grid grid-cols-12 gap-2 px-2.5 py-2 text-xs items-center cursor-pointer transition ${
                         isSelected
                           ? 'bg-[#1e2026] text-white font-medium'
@@ -1526,6 +1636,283 @@ export default function OverviewView({ alerts: _alerts, devices: _devices, onNav
         </section>
 
       </div>
+
+      {/* ========================================================================= */}
+      {/* 5.E. FULLSCREEN 24H AI TREND & BIOLOGICAL ANALYSIS MODAL                  */}
+      {/* ========================================================================= */}
+      {isChartModalOpen && (
+        <div className="fixed inset-0 z-50 bg-black/80 backdrop-blur-md flex items-center justify-center p-3 sm:p-6 animate-in fade-in duration-200">
+          <div className="bg-[#101115] border border-[#2b2e38] rounded-xl max-w-5xl w-full max-h-[92vh] flex flex-col overflow-hidden shadow-2xl text-neutral-200">
+            {/* Modal Header */}
+            <div className="flex items-center justify-between px-4 py-3 border-b border-[#222530] bg-[#14151b]">
+              <div className="flex items-center gap-2">
+                <TrendingUp className="w-4 h-4 text-white" />
+                <h2 className="text-sm font-bold text-white uppercase tracking-wider font-mono">
+                  Phân Tích Diễn Biến Cảnh Báo AI 24h (Toàn Trang Trại)
+                </h2>
+                <span className="px-2 py-0.5 rounded text-[11px] font-mono bg-emerald-950/60 text-emerald-400 border border-emerald-500/30">
+                  39 Ca Phân Tích
+                </span>
+              </div>
+              <div className="flex items-center gap-3">
+                <div className="hidden sm:flex items-center gap-3 text-xs font-mono">
+                  <span className="flex items-center gap-1.5 text-rose-400">
+                    <span className="w-2 h-2 rounded-full bg-rose-500" />
+                    Đau móng (11 ca)
+                  </span>
+                  <span className="flex items-center gap-1.5 text-amber-300">
+                    <span className="w-2 h-2 rounded-full bg-amber-400" />
+                    Động dục (18 ca)
+                  </span>
+                  <span className="flex items-center gap-1.5 text-yellow-300">
+                    <span className="w-2 h-2 rounded-full bg-yellow-400" />
+                    Sốt/Máng (10 ca)
+                  </span>
+                </div>
+                <button
+                  onClick={() => setIsChartModalOpen(false)}
+                  className="px-2.5 py-1 rounded bg-[#20222a] hover:bg-[#2b2e38] text-white border border-[#343845] text-xs font-mono transition cursor-pointer"
+                >
+                  Đóng ✕
+                </button>
+              </div>
+            </div>
+
+            {/* Modal Scrollable Body */}
+            <div className="flex-1 overflow-y-auto p-4 space-y-4 scrollbar-thin">
+              {/* 1. Large High-Resolution SVG Canvas */}
+              <div className="p-3 rounded-lg bg-[#0c0d10] border border-[#202229]">
+                <div className="text-xs font-semibold text-white mb-2 font-mono flex items-center justify-between">
+                  <span>BIỂU ĐỒ DIỄN BIẾN MẬT ĐỘ THEO GIỜ (CHÍNH XÁC CA LÂM SÀNG)</span>
+                  <span className="text-neutral-400 text-[11px]">Độ phân giải 24 mốc thời gian · Trục Y chuẩn hóa</span>
+                </div>
+                <svg viewBox="0 0 900 220" className="w-full h-auto overflow-visible select-none">
+                  <defs>
+                    <linearGradient id="roseGradientModal" x1="0" y1="0" x2="0" y2="1">
+                      <stop offset="0%" stopColor="#f43f5e" stopOpacity="0.35" />
+                      <stop offset="100%" stopColor="#f43f5e" stopOpacity="0.0" />
+                    </linearGradient>
+                    <linearGradient id="amberGradientModal" x1="0" y1="0" x2="0" y2="1">
+                      <stop offset="0%" stopColor="#fbbf24" stopOpacity="0.3" />
+                      <stop offset="100%" stopColor="#fbbf24" stopOpacity="0.0" />
+                    </linearGradient>
+                  </defs>
+
+                  {/* Y-Axis Lines (0, 2, 4, 6, 8 ca) */}
+                  <line x1="50" y1="20" x2="880" y2="20" stroke="rgba(255,255,255,0.06)" strokeDasharray="3 3" />
+                  <text x="40" y="24" textAnchor="end" fill="#888" fontSize="11" fontFamily="monospace">8 ca</text>
+
+                  <line x1="50" y1="60" x2="880" y2="60" stroke="rgba(255,255,255,0.06)" strokeDasharray="3 3" />
+                  <text x="40" y="64" textAnchor="end" fill="#888" fontSize="11" fontFamily="monospace">6 ca</text>
+
+                  <line x1="50" y1="100" x2="880" y2="100" stroke="rgba(255,255,255,0.06)" strokeDasharray="3 3" />
+                  <text x="40" y="104" textAnchor="end" fill="#888" fontSize="11" fontFamily="monospace">4 ca</text>
+
+                  <line x1="50" y1="140" x2="880" y2="140" stroke="rgba(255,255,255,0.06)" strokeDasharray="3 3" />
+                  <text x="40" y="144" textAnchor="end" fill="#888" fontSize="11" fontFamily="monospace">2 ca</text>
+
+                  <line x1="50" y1="180" x2="880" y2="180" stroke="rgba(255,255,255,0.18)" />
+                  <text x="40" y="184" textAnchor="end" fill="#888" fontSize="11" fontFamily="monospace">0 ca</text>
+
+                  {/* X-Axis Ticks & Labels (00h - 24h every 2h) */}
+                  {[
+                    { h: '00h', x: 50 },
+                    { h: '02h', x: 119.2 },
+                    { h: '04h', x: 188.3 },
+                    { h: '06h', x: 257.5 },
+                    { h: '08h', x: 326.7, current: true },
+                    { h: '10h', x: 395.8 },
+                    { h: '12h', x: 465.0 },
+                    { h: '14h', x: 534.2 },
+                    { h: '16h', x: 603.3 },
+                    { h: '18h', x: 672.5 },
+                    { h: '20h', x: 741.7 },
+                    { h: '22h', x: 810.8 },
+                    { h: '24h', x: 880 }
+                  ].map((tick) => (
+                    <g key={tick.h}>
+                      <line x1={tick.x} y1="180" x2={tick.x} y2="185" stroke="rgba(255,255,255,0.3)" />
+                      <text
+                        x={tick.x}
+                        y="202"
+                        textAnchor="middle"
+                        fill={tick.current ? '#ffffff' : '#888'}
+                        fontWeight={tick.current ? 'bold' : 'normal'}
+                        fontSize="11"
+                        fontFamily="monospace"
+                      >
+                        {tick.h}
+                      </text>
+                    </g>
+                  ))}
+
+                  {/* Estrus Area & Line */}
+                  <path
+                    d="M 50 180 L 50 140 L 119.2 60 L 188.3 100 L 257.5 160 L 326.7 160 L 395.8 180 L 465 180 L 534.2 160 L 603.3 160 L 672.5 140 L 741.7 100 L 810.8 140 L 880 160 L 880 180 Z"
+                    fill="url(#amberGradientModal)"
+                  />
+                  <path
+                    d="M 50 140 L 119.2 60 L 188.3 100 L 257.5 160 L 326.7 160 L 395.8 180 L 465 180 L 534.2 160 L 603.3 160 L 672.5 140 L 741.7 100 L 810.8 140 L 880 160"
+                    fill="none"
+                    stroke="#fbbf24"
+                    strokeWidth="2.5"
+                  />
+
+                  {/* Lameness Area & Line */}
+                  <path
+                    d="M 50 180 L 50 180 L 119.2 180 L 188.3 160 L 257.5 100 L 326.7 140 L 395.8 160 L 465 180 L 534.2 100 L 603.3 140 L 672.5 160 L 741.7 180 L 810.8 180 L 880 180 Z"
+                    fill="url(#roseGradientModal)"
+                  />
+                  <path
+                    d="M 50 180 L 119.2 180 L 188.3 160 L 257.5 100 L 326.7 140 L 395.8 160 L 465 180 L 534.2 100 L 603.3 140 L 672.5 160 L 741.7 180 L 810.8 180 L 880 180"
+                    fill="none"
+                    stroke="#f43f5e"
+                    strokeWidth="2.5"
+                  />
+
+                  {/* Sốt & Máng Curve */}
+                  <path
+                    d="M 50 180 L 119.2 180 L 188.3 160 L 257.5 140 L 326.7 140 L 395.8 160 L 465 100 L 534.2 160 L 603.3 160 L 672.5 180 L 741.7 180 L 810.8 180 L 880 180"
+                    fill="none"
+                    stroke="#facc15"
+                    strokeWidth="2"
+                    strokeDasharray="4 2"
+                  />
+
+                  {/* Peak Keypoint Badges */}
+                  <circle cx="119.2" cy="60" r="4.5" fill="#fbbf24" stroke="#ffffff" strokeWidth="1.2" />
+                  <text x="119.2" y="48" textAnchor="middle" fill="#fbbf24" fontSize="10" fontFamily="monospace" fontWeight="bold">02:00 Đỉnh Động Dục (6 ca/h)</text>
+
+                  <circle cx="257.5" cy="100" r="4.5" fill="#f43f5e" stroke="#ffffff" strokeWidth="1.2" />
+                  <text x="257.5" y="88" textAnchor="middle" fill="#f43f5e" fontSize="10" fontFamily="monospace" fontWeight="bold">06:00 Vắt Sữa Sáng (4 ca móng)</text>
+
+                  <circle cx="534.2" cy="100" r="4.5" fill="#f43f5e" stroke="#ffffff" strokeWidth="1.2" />
+                  <text x="534.2" y="88" textAnchor="middle" fill="#f43f5e" fontSize="10" fontFamily="monospace" fontWeight="bold">14:00 Vắt Sữa Chiều (4 ca móng)</text>
+
+                  <circle cx="465" cy="100" r="4" fill="#facc15" stroke="#ffffff" strokeWidth="1" />
+                  <text x="465" y="88" textAnchor="middle" fill="#facc15" fontSize="10" fontFamily="monospace" fontWeight="bold">12:00 Đỉnh Thân Nhiệt Trưa</text>
+
+                  {/* Current Time Cursor Line (08:42 -> x = 351) */}
+                  <line x1="351" y1="10" x2="351" y2="180" stroke="#ffffff" strokeWidth="1.2" strokeDasharray="3 3" opacity="0.8" />
+                  <circle cx="351" cy="150" r="4.5" fill="#f43f5e" stroke="#ffffff" strokeWidth="1.5" />
+                  <rect x="305" y="5" width="92" height="18" rx="3" fill="#1b1d24" stroke="#555" strokeWidth="1" />
+                  <text x="351" y="18" textAnchor="middle" fill="#ffffff" fontSize="10" fontFamily="monospace" fontWeight="bold">08:42 Hiện tại</text>
+                </svg>
+              </div>
+
+              {/* 2. Biological & Operational Explanation Cards */}
+              <div className="grid grid-cols-1 md:grid-cols-3 gap-3 text-xs">
+                <div className="p-3 rounded-lg bg-[#14151b] border border-amber-500/30 flex flex-col gap-1.5">
+                  <div className="flex items-center gap-1.5 font-bold text-amber-300">
+                    <span className="w-2 h-2 rounded-full bg-amber-400" />
+                    <span>02:00 - 04:00 · Đỉnh Động Dục Thầm Lặng</span>
+                  </div>
+                  <p className="text-neutral-300 leading-relaxed text-[11px]">
+                    Bò sữa HF thường bộc lộ tập tính nhảy đè và phản xạ đứng yên (standing heat) vào ban đêm khi chuồng yên tĩnh và mát mẻ. Camera CAM 09 khu chổi cọ ghi nhận 18 lượt nhảy đè, mở cửa sổ phối giống tối ưu từ 14:00 đến 18:00.
+                  </p>
+                </div>
+
+                <div className="p-3 rounded-lg bg-[#14151b] border border-rose-500/30 flex flex-col gap-1.5">
+                  <div className="flex items-center gap-1.5 font-bold text-rose-400">
+                    <span className="w-2 h-2 rounded-full bg-rose-500" />
+                    <span>06:00 & 14:00 · Đỉnh Đau Móng Ca Vắt Sữa</span>
+                  </div>
+                  <p className="text-neutral-300 leading-relaxed text-[11px]">
+                    Hai khung giờ lùa đàn di chuyển tập trung trên sàn bê tông cứng ra mâm xoay Rotary 72 chỗ. Áp lực bước chân bộc lộ rõ nhất dáng đi khập khiễng và lưng cong gù &gt;150°, được YOLOv8-Pose phát hiện sớm trước khi loét móng nặng.
+                  </p>
+                </div>
+
+                <div className="p-3 rounded-lg bg-[#14151b] border border-yellow-500/30 flex flex-col gap-1.5">
+                  <div className="flex items-center gap-1.5 font-bold text-yellow-300">
+                    <span className="w-2 h-2 rounded-full bg-yellow-400" />
+                    <span>08:00 & 18:00 · Thân Nhiệt & Tiêu Thụ TMR</span>
+                  </div>
+                  <p className="text-neutral-300 leading-relaxed text-[11px]">
+                    Sau giờ xe rải thức ăn TMR tươi (06:30 và 16:30), camera 3D thể tích máng nhận diện bò bỏ ăn sau 1.5h, kết hợp FLIR hồng ngoại quét thân nhiệt trán phát hiện sớm bò sốt và stress nhiệt buổi trưa.
+                  </p>
+                </div>
+              </div>
+
+              {/* 3. Hour-by-Hour Triage & Clinical Ledger */}
+              <div className="border border-[#26282e] rounded-lg overflow-hidden bg-[#121316]">
+                <div className="px-3 py-2 bg-[#0d0e11] border-b border-[#202227] text-xs font-bold text-white font-mono flex items-center justify-between">
+                  <span>NHẬT KÝ THEO DÕI LÂM SÀNG THEO CÁC CA TRONG NGÀY (24H LEDGER)</span>
+                  <span className="text-[11px] text-neutral-400">Đồng bộ dữ liệu từ 24 camera RTSP</span>
+                </div>
+                <div className="overflow-x-auto">
+                  <table className="w-full text-left text-xs font-mono">
+                    <thead className="bg-[#15161b] text-neutral-400 border-b border-[#22242a] text-[11px]">
+                      <tr>
+                        <th className="py-2 px-3">Khung Giờ</th>
+                        <th className="py-2 px-3">Đau Móng (Pose)</th>
+                        <th className="py-2 px-3">Động Dục (Behavior)</th>
+                        <th className="py-2 px-3">Sốt / Máng TMR</th>
+                        <th className="py-2 px-3">Tổng Ca</th>
+                        <th className="py-2 px-3">Ghi Chú Vận Hành & Sinh Lý Đàn</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-[#1e2026] text-neutral-300">
+                      <tr>
+                        <td className="py-2 px-3 font-bold text-white">00:00 - 04:00</td>
+                        <td className="py-2 px-3 text-neutral-400">1 ca</td>
+                        <td className="py-2 px-3 text-amber-300 font-bold">12 ca (Đỉnh)</td>
+                        <td className="py-2 px-3 text-neutral-400">1 ca</td>
+                        <td className="py-2 px-3 font-bold text-white">14 ca</td>
+                        <td className="py-2 px-3 text-neutral-400 font-sans text-[11px]">Động dục thầm lặng ban đêm; phát tín hiệu KTV gieo tinh ca chiều.</td>
+                      </tr>
+                      <tr className="bg-[#15161b]/50">
+                        <td className="py-2 px-3 font-bold text-white">04:00 - 08:00</td>
+                        <td className="py-2 px-3 text-rose-400 font-bold">4 ca (Đỉnh 1)</td>
+                        <td className="py-2 px-3 text-amber-300">2 ca</td>
+                        <td className="py-2 px-3 text-yellow-300">3 ca</td>
+                        <td className="py-2 px-3 font-bold text-white">9 ca</td>
+                        <td className="py-2 px-3 text-neutral-400 font-sans text-[11px]">Ca vắt sữa sáng 1; đàn di chuyển bộc lộ khập khiễng; rải TMR tươi đợt 1.</td>
+                      </tr>
+                      <tr>
+                        <td className="py-2 px-3 font-bold text-white">08:00 - 12:00</td>
+                        <td className="py-2 px-3 text-neutral-400">1 ca</td>
+                        <td className="py-2 px-3 text-neutral-400">1 ca</td>
+                        <td className="py-2 px-3 text-yellow-300 font-bold">3 ca (Sốt)</td>
+                        <td className="py-2 px-3 font-bold text-white">5 ca</td>
+                        <td className="py-2 px-3 text-neutral-400 font-sans text-[11px]">Đàn nằm nghỉ nhai lại ô đệm cát; theo dõi 2 ca sốt thân nhiệt trưa.</td>
+                      </tr>
+                      <tr className="bg-[#15161b]/50">
+                        <td className="py-2 px-3 font-bold text-white">12:00 - 16:00</td>
+                        <td className="py-2 px-3 text-rose-400 font-bold">4 ca (Đỉnh 2)</td>
+                        <td className="py-2 px-3 text-neutral-400">1 ca</td>
+                        <td className="py-2 px-3 text-neutral-400">1 ca</td>
+                        <td className="py-2 px-3 font-bold text-white">6 ca</td>
+                        <td className="py-2 px-3 text-neutral-400 font-sans text-[11px]">Ca vắt sữa chiều 2; phát hiện bò khập khiễng tại lối dồn mâm xoay Rotary.</td>
+                      </tr>
+                      <tr>
+                        <td className="py-2 px-3 font-bold text-white">16:00 - 20:00</td>
+                        <td className="py-2 px-3 text-neutral-400">1 ca</td>
+                        <td className="py-2 px-3 text-amber-300">2 ca</td>
+                        <td className="py-2 px-3 text-yellow-300">2 ca</td>
+                        <td className="py-2 px-3 font-bold text-white">5 ca</td>
+                        <td className="py-2 px-3 text-neutral-400 font-sans text-[11px]">Rải TMR đợt 2; đàn ăn mạnh và uống nước tại trạm phao cơ crossover.</td>
+                      </tr>
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+            </div>
+
+            {/* Modal Footer */}
+            <div className="flex items-center justify-between px-4 py-3 border-t border-[#222530] bg-[#14151b] text-xs font-mono">
+              <span className="text-neutral-400">
+                Tỷ lệ cảnh báo ban đêm: <strong className="text-white">64.1%</strong> · Độ chính xác AI: <strong className="text-emerald-400">98.6% mAP</strong>
+              </span>
+              <button
+                onClick={() => setIsChartModalOpen(false)}
+                className="px-4 py-1.5 rounded bg-white text-black font-semibold hover:bg-neutral-200 transition cursor-pointer"
+              >
+                Đóng Cửa Sổ
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
 
     </div>
   );

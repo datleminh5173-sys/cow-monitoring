@@ -74,19 +74,40 @@ export default function BarnOverview({ initialType = 'housing', lockType = false
   const currentBarnName = barnNames[currentKey] || (barnType === 'housing' ? `Chuồng Nuôi ${barnNumber} (166m x 33.3m)` : `Chuồng Vắt Sữa ${barnNumber}`);
   const [tempName, setTempName] = useState<string>(currentBarnName);
 
-  // Active Camera selection: defaults to CAM 05 (Khoang A Lối cào phân - có bò què & sốt)
+  // Active Camera selection: defaults to CAM 05 or pending jump camera
   const [selectedCam, setSelectedCam] = useState<CameraDef>(() => {
-    const camId = new URLSearchParams(window.location.search).get('cam');
     const stored = getStoredCameras();
-    if (camId) {
-      const found = stored.find(c => c.id === camId);
-      if (found) return found;
+    if (typeof window !== 'undefined') {
+      const pending = sessionStorage.getItem('cow_pending_jump');
+      if (pending) {
+        try {
+          const { camId } = JSON.parse(pending);
+          const found = stored.find(c => c.id === camId || c.code === camId);
+          if (found) return found;
+        } catch (e) {}
+      }
+      const camId = new URLSearchParams(window.location.search).get('cam');
+      if (camId) {
+        const found = stored.find(c => c.id === camId || c.code === camId);
+        if (found) return found;
+      }
     }
     return stored.find(c => c.id === 'h-cam-05') || stored[0];
   });
 
   // Selected cow ID for AI Zoom & Tracking in Column 3
-  const [selectedCowId, setSelectedCowId] = useState<string>('VN-8842');
+  const [selectedCowId, setSelectedCowId] = useState<string>(() => {
+    if (typeof window !== 'undefined') {
+      const pending = sessionStorage.getItem('cow_pending_jump');
+      if (pending) {
+        try {
+          const { cowId } = JSON.parse(pending);
+          if (cowId) return cowId;
+        } catch (e) {}
+      }
+    }
+    return 'VN-8842';
+  });
 
   // Action toast state for vet dispatch and sorting gate
   const [toastMsg, setToastMsg] = useState<string | null>(null);
@@ -117,8 +138,32 @@ export default function BarnOverview({ initialType = 'housing', lockType = false
     return () => window.removeEventListener(CAMERA_UPDATE_EVENT, handleUpdate);
   }, []);
 
-  // Listen to camera jump events from Notifications Center
+  // Listen to camera jump events from Notifications Center & Overview Queue
   useEffect(() => {
+    // Check if there was a pending jump from OverviewView
+    if (typeof window !== 'undefined') {
+      const pending = sessionStorage.getItem('cow_pending_jump');
+      if (pending) {
+        sessionStorage.removeItem('cow_pending_jump');
+        try {
+          const { camId, cowId, barnType: targetType } = JSON.parse(pending);
+          if (targetType && targetType !== barnType) {
+            handleBarnTypeChange(targetType);
+          }
+          if (camId) {
+            const found = allCameras.find(c => c.id === camId || c.code === camId);
+            if (found) {
+              if (found.barnNumber && found.barnNumber !== barnNumber) {
+                setBarnNumber(found.barnNumber);
+              }
+              setSelectedCam(found);
+              if (cowId) setSelectedCowId(cowId);
+            }
+          }
+        } catch (e) {}
+      }
+    }
+
     const handleSelectCamEvent = (e: any) => {
       const { camId, cowId, barnType: targetType } = e.detail || {};
       if (targetType && targetType !== barnType) {
@@ -127,6 +172,9 @@ export default function BarnOverview({ initialType = 'housing', lockType = false
       if (camId) {
         const found = allCameras.find(c => c.id === camId || c.code === camId);
         if (found) {
+          if (found.barnNumber && found.barnNumber !== barnNumber) {
+            setBarnNumber(found.barnNumber);
+          }
           setSelectedCam(found);
           if (cowId) setSelectedCowId(cowId);
         }
@@ -134,7 +182,7 @@ export default function BarnOverview({ initialType = 'housing', lockType = false
     };
     window.addEventListener('cow_select_camera', handleSelectCamEvent);
     return () => window.removeEventListener('cow_select_camera', handleSelectCamEvent);
-  }, [allCameras, barnType]);
+  }, [allCameras, barnType, barnNumber]);
 
   // Filter cameras according to current barn type and barn number
   // If no custom camera matches the specific barn number, fall back to matching barnType
@@ -163,8 +211,10 @@ export default function BarnOverview({ initialType = 'housing', lockType = false
     if (selectedCam) {
       const cows = getCowsForCamera(selectedCam.id, selectedCam.code);
       if (cows.length > 0) {
-        const priority = cows.find(c => c.severity === 'critical') || cows.find(c => c.severity === 'warning') || cows[0];
-        setSelectedCowId(priority.id);
+        if (!cows.some(c => c.id === selectedCowId)) {
+          const priority = cows.find(c => c.severity === 'critical') || cows.find(c => c.severity === 'warning') || cows[0];
+          setSelectedCowId(priority.id);
+        }
       }
     }
   }, [selectedCam.id]);
@@ -2025,7 +2075,7 @@ export default function BarnOverview({ initialType = 'housing', lockType = false
             {/* Video Player chuẩn CCTV công nghiệp */}
             <div className="relative flex-1 bg-black flex items-center justify-center overflow-hidden min-h-[200px]">
               <video
-                key={selectedCam.streamUrl}
+                key={selectedCam.id + selectedCam.streamUrl}
                 src={selectedCam.streamUrl}
                 autoPlay
                 loop
