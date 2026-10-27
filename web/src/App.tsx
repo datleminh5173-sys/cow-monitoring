@@ -114,7 +114,7 @@ export default function App() {
                 devices={devices}
                 onNavigateToTab={(tab) => {
                   if (tab === 'milking' || tab === 'milking_barn') setActiveView('milking_barn');
-                  else if (tab === 'housing' || tab === 'housing_barn' || tab === 'cows' || tab === 'feeding' || tab === 'barn_overview') setActiveView('housing_barn');
+                  else if (tab === 'housing' || tab === 'housing_barn' || tab === 'barn_166m' || tab === 'cows' || tab === 'feeding' || tab === 'barn_overview') setActiveView('housing_barn');
                   else if (tab === 'videowall' || tab === 'video_wall') setActiveView('video_wall');
                   else setActiveView(tab);
                 }}
