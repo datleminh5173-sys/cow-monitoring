@@ -34,7 +34,7 @@ export default function EmergencyDrillModal({
   const scenarios = [
     {
       id: 'drill_antibiotic',
-      title: '🚨 Kịch Bản 1: Bò Mang Kháng Sinh Lọt Vào Dàn Vắt Sữa Rotary',
+      title: 'Kịch Bản 1: Bò Mang Kháng Sinh Lọt Vào Dàn Vắt Sữa Rotary',
       severity: 'Thảm họa tài chính (Hủy bồn 450 triệu VNĐ)',
       desc: 'Giả lập tình huống công nhân vô tình lùa cá thể bò #VN-8842 (đang tiêm Ketoprofen 10%, còn 3 ngày cách ly) bước vào ô vắt số 4 của dàn xoay Rotary 80 chỗ.',
       expectedAction: 'Hệ thống đọc thẻ RFID qua Afimilk MPC-II → Tự động KHÓA ngắt cốc vắt chân không trong 4ms → Hú còi cảnh báo đèn đỏ → Kích hoạt van chuyển hướng xả vào Thùng Phế Phẩm (Dump Bucket), tuyệt đối không để 1 giọt sữa lọt vào bồn 15.000L!',
@@ -43,7 +43,7 @@ export default function EmergencyDrillModal({
     },
     {
       id: 'drill_chiller',
-      title: '❄️ Kịch Bản 2: Sự Cố Giàn Lạnh Bồn Sữa 15.000L Tăng Lên 7.2°C',
+      title: 'Kịch Bản 2: Sự Cố Giàn Lạnh Bồn Sữa 15.000L Tăng Lên 7.2°C',
       severity: 'Nguy cơ vi khuẩn bùng phát làm chua sữa',
       desc: 'Giả lập máy nén Chiller số 1 bị quá dòng ngắt rơ-le lúc 02:00 sáng, nhiệt độ bồn sữa tươi tăng vọt từ 3.4°C lên 7.2°C.',
       expectedAction: 'Cảm biến kép kích hoạt đóng mạch khởi động Chiller dự phòng số 2 → Tự động tăng tốc cánh khuấy sữa lên 30 vòng/phút → Bắn tin nhắn SMS khẩn cấp tới điện thoại Trưởng ca trực và Giám đốc kỹ thuật!',
@@ -52,7 +52,7 @@ export default function EmergencyDrillModal({
     },
     {
       id: 'drill_calf_pneumonia',
-      title: '🌡️ Kịch Bản 3: Bê Sơ Sinh Sốt Cao 40.2°C (Chớm Viêm Phổi)',
+      title: 'Kịch Bản 3: Bê Sơ Sinh Sốt Cao 40.2°C (Chớm Viêm Phổi)',
       severity: 'Nguy cơ tử vong bê con sơ sinh',
       desc: 'Giả lập camera ảnh nhiệt hồng ngoại FLIR quét chuồng bê cá thể phát hiện bê #VN-CALF-091 có thân nhiệt vượt 40.2°C do gió lùa rạng sáng.',
       expectedAction: 'Hệ thống tự động bật đèn sưởi hồng ngoại 250W gắn trên nóc ô chuồng H-16 → Lập lệnh điều động khẩn cấp BS thú y tiêm thuốc hạ sốt và kháng thể trong 15 phút!',

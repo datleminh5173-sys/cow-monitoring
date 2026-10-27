@@ -24,6 +24,18 @@ interface SidebarProps {
   alertsCount: number;
 }
 
+interface NavItem {
+  id: ActiveModule;
+  num: string;
+  label: string;
+  sublabel: string;
+  icon: typeof Camera;
+  badge?: string;
+  color: string;
+  highlight?: boolean;
+  isCrit?: boolean;
+}
+
 export default function Sidebar({
   activeModule,
   onSelectModule,
@@ -32,7 +44,7 @@ export default function Sidebar({
   const [isCollapsed, setIsCollapsed] = useState(false);
 
   // Exactly aligned with the SumoLab Ground Truth Specification
-  const navItems = [
+  const navItems: NavItem[] = [
     {
       id: 'standard_cameras' as ActiveModule,
       num: '01',
@@ -73,18 +85,8 @@ export default function Sidebar({
       highlight: true
     },
     {
-      id: 'drafting_gate' as ActiveModule,
-      num: '05',
-      label: 'Cổng Tách Đàn & BV',
-      sublabel: 'Xung PLC S7-1200',
-      icon: GitBranch,
-      badge: alertsCount > 0 ? `${alertsCount} ca què` : 'PLC Ready',
-      isCrit: alertsCount > 0,
-      color: 'rose'
-    },
-    {
       id: 'closed_loop' as ActiveModule,
-      num: '06',
+      num: '05',
       label: 'Quy Trình 6 Bước O&M',
       sublabel: 'Thực Địa 20.717 Bò',
       icon: RotateCw,

@@ -6,7 +6,7 @@ interface FooterTelemetryProps {
 
 export default function FooterTelemetry({ toastMessage }: FooterTelemetryProps) {
   return (
-    <footer className="h-9 border-t border-white/[0.08] bg-[#0c0e14] px-6 flex items-center justify-between z-20 text-xs text-neutral-400 select-none">
+    <footer className="h-9 border-t border-[#1e2638] bg-[#0c0e14] px-6 flex items-center justify-between z-20 text-xs text-neutral-400 select-none">
       {/* Left */}
       <div className="flex items-center gap-3">
         <div className="flex items-center gap-2">

@@ -69,10 +69,10 @@ export default function DeviceManagerView({
 
   const handlePingAll = () => {
     setIsPingingAll(true);
-    onDispatchAction?.('📡 Đang gửi gói tin ICMP Ping kiểm tra toàn bộ 128 thiết bị trong mạng LAN 192.168.10.0/24...');
+    onDispatchAction?.('[PING TEST] Đang gửi gói tin ICMP Ping kiểm tra toàn bộ 128 thiết bị trong mạng LAN 192.168.10.0/24...');
     setTimeout(() => {
       setIsPingingAll(false);
-      onDispatchAction?.('✅ Toàn bộ thiết bị phản hồi tốt: Độ trễ trung bình 3.2ms. Không có thiết bị rớt mạng!');
+      onDispatchAction?.('[PING TEST] Toàn bộ thiết bị phản hồi tốt: Độ trễ trung bình 3.2ms. Không có thiết bị rớt mạng!');
     }, 2000);
   };
 

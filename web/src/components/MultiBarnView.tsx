@@ -333,8 +333,8 @@ export default function MultiBarnView({
       mistingActive: next ? true : false
     })));
     onDispatchAction?.(next 
-      ? '🔥 Đã kích hoạt Chế Độ Chống Stress Nhiệt Toàn Cụm: 100% quạt gió & phun sương tự động chạy!'
-      : '❄️ Đã chuyển Chế Độ Làm Mát Toàn Cụm về trạng thái Tự Động theo cảm biến.');
+      ? '[LÀM MÁT] Đã kích hoạt Chế Độ Chống Stress Nhiệt Toàn Cụm: 100% quạt gió & phun sương tự động chạy!'
+      : '[LÀM MÁT] Đã chuyển Chế Độ Làm Mát Toàn Cụm về trạng thái Tự Động theo cảm biến.');
   };
 
   const handleToggleGlobalLighting = () => {
@@ -345,16 +345,16 @@ export default function MultiBarnView({
       lightsActive: next
     })));
     onDispatchAction?.(next 
-      ? '💡 Đã bật Hệ Thống Chiếu Sáng Kích Sữa 16 Giờ (Photoperiod) cho tất cả chuồng vắt sữa.'
-      : '🌑 Đã tắt chiếu sáng kích sữa chu kỳ.');
+      ? '[CHIẾU SÁNG] Đã bật Hệ Thống Chiếu Sáng Kích Sữa 16 Giờ (Photoperiod) cho tất cả chuồng vắt sữa.'
+      : '[CHIẾU SÁNG] Đã tắt chiếu sáng kích sữa chu kỳ.');
   };
 
   const handleTriggerGlobalFlush = () => {
     setGlobalFlushMode(true);
-    onDispatchAction?.('🚿 Đang xả rửa máng nước tự động toàn bộ 12 chuồng qua van điện từ PLC...');
+    onDispatchAction?.('[XẢ RỬA] Đang xả rửa máng nước tự động toàn bộ 12 chuồng qua van điện từ PLC...');
     setTimeout(() => {
       setGlobalFlushMode(false);
-      onDispatchAction?.('✓ Hoàn tất chu kỳ xả rửa máng nước sạch cho 12 chuồng.');
+      onDispatchAction?.('[XẢ RỬA] Hoàn tất chu kỳ xả rửa máng nước sạch cho 12 chuồng.');
     }, 3500);
   };
 
@@ -704,11 +704,11 @@ export default function MultiBarnView({
 
                 <button
                   onClick={() => onNavigateToModule('feed_agv')}
-                  className="p-2.5 rounded-lg bg-black/40 hover:bg-black/60 border border-white/[0.06] hover:border-amber-500/40 text-left transition-all cursor-pointer group"
+                  className="p-2.5 rounded-lg bg-black/40 hover:bg-black/60 border border-white/[0.06] hover:border-neutral-500/40 text-left transition-all cursor-pointer group"
                 >
                   <div className="text-xs font-bold text-white flex items-center justify-between">
-                    <span>🤖 Robot AGV Máng Cỏ</span>
-                    <ArrowRight className="w-3.5 h-3.5 text-neutral-400 group-hover:text-amber-400 transition-colors" />
+                    <span>Robot AGV Máng Cỏ</span>
+                    <ArrowRight className="w-3.5 h-3.5 text-neutral-400 group-hover:text-white transition-colors" />
                   </div>
                   <div className="text-[10px] text-neutral-400 mt-0.5">
                     CAM 04 3D & tự động vun cỏ
@@ -717,11 +717,11 @@ export default function MultiBarnView({
 
                 <button
                   onClick={() => onNavigateToModule('drafting_gate')}
-                  className="p-2.5 rounded-lg bg-black/40 hover:bg-black/60 border border-white/[0.06] hover:border-rose-500/40 text-left transition-all cursor-pointer group"
+                  className="p-2.5 rounded-lg bg-black/40 hover:bg-black/60 border border-white/[0.06] hover:border-neutral-500/40 text-left transition-all cursor-pointer group"
                 >
                   <div className="text-xs font-bold text-white flex items-center justify-between">
-                    <span>🚪 Cổng Tách Đàn PLC</span>
-                    <ArrowRight className="w-3.5 h-3.5 text-neutral-400 group-hover:text-rose-400 transition-colors" />
+                    <span>Cổng Tách Đàn PLC</span>
+                    <ArrowRight className="w-3.5 h-3.5 text-neutral-400 group-hover:text-white transition-colors" />
                   </div>
                   <div className="text-[10px] text-neutral-400 mt-0.5">
                     Gạt bò khập khiễng sang T-02
@@ -730,11 +730,11 @@ export default function MultiBarnView({
 
                 <button
                   onClick={() => onNavigateToModule('closed_loop')}
-                  className="p-2.5 rounded-lg bg-black/40 hover:bg-black/60 border border-white/[0.06] hover:border-emerald-500/40 text-left transition-all cursor-pointer group"
+                  className="p-2.5 rounded-lg bg-black/40 hover:bg-black/60 border border-white/[0.06] hover:border-neutral-500/40 text-left transition-all cursor-pointer group"
                 >
                   <div className="text-xs font-bold text-white flex items-center justify-between">
-                    <span>🔄 Quy Trình 6 Bước O&M</span>
-                    <ArrowRight className="w-3.5 h-3.5 text-neutral-400 group-hover:text-emerald-400 transition-colors" />
+                    <span>Quy Trình 6 Bước O&M</span>
+                    <ArrowRight className="w-3.5 h-3.5 text-neutral-400 group-hover:text-white transition-colors" />
                   </div>
                   <div className="text-[10px] text-neutral-400 mt-0.5">
                     Đánh giá mô hình 20.717 cá thể

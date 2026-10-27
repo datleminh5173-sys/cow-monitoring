@@ -35,6 +35,20 @@ models/**/*.pkl
 /*.pkl
 !models/**/.gitkeep
 
+# Core production AI models (< 100MB)
+!models/detect/yolo26m-detect-v6.4-master.pt
+!models/detect/yolo26s-eartag-v1.pt
+!models/pose/yolo26m-pose-v8.8.3-master.pt
+!models/ocr/crnn_eartag_ocr_best.pt
+!models/mastitis/mastitis_yolo26m_best.pt
+!models/mastitis/mastitis_yolov8n_best.pt
+!models/stage4/behavior_best.pt
+!models/reid/ear_tag_detect/best.pt
+!models/pretrained/yolo26s-seg.pt
+!models/pretrained/yolo26n-depth.pt
+!models/simulation/cow_quadruped.xml
+!models/stage4/*.json
+
 # ---- Runs / Training Output ----
 runs/
 !runs/.gitkeep
@@ -197,5 +211,17 @@ data/annotation_machine_logs.jsonl
 !docs/*.png
 !docs/*.jpg
 
+
+
+
+
+/.vite/
+.vite/**
+/.vite
+
+
+/.taste-skill/
+.taste-skill/**
+/.taste-skill
 
 

@@ -182,7 +182,7 @@ export default function SmartCoolingView({ onDispatchAction }: SmartCoolingViewP
                     ? 'bg-cyan-500 text-black animate-pulse'
                     : 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/40'
                 }`}>
-                  {cyclePhase === 'spray' ? '🚿 PHA 1: PHUN SƯƠNG (Q0.1 = HIGH)' : '💨 PHA 2: QUẠT BIẾN TẦN 48Hz (Q0.1 = LOW)'}
+                  {cyclePhase === 'spray' ? 'PHA 1: PHUN SƯƠNG (Q0.1 = HIGH)' : 'PHA 2: QUẠT BIẾN TẦN 48Hz (Q0.1 = LOW)'}
                 </span>
                 <span className="text-neutral-300">
                   Thời gian còn: <strong className="text-white">{formatMinSec(phaseSecondsLeft)}</strong>

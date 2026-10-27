@@ -44,21 +44,21 @@ export default function BulkMilkTankView({
     setIsAgitating(next);
     setTankState(prev => ({ ...prev, agitatorStatus: next ? 'running' : 'idle' }));
     onDispatchAction?.(next 
-      ? '🌀 Đã bật cánh khuấy sữa tự động bồn 15.000L (Chu kỳ đảo 2 phút/15 phút)' 
-      : '⏸️ Đã tạm dừng cánh khuấy sữa.');
+      ? '[CÁNH KHUẤY] Đã bật cánh khuấy sữa tự động bồn 15.000L (Chu kỳ đảo 2 phút/15 phút)' 
+      : '[CÁNH KHUẤY] Đã tạm dừng cánh khuấy sữa.');
   };
 
   const handleTestLockout = () => {
     setIsTestingLockout(true);
-    onDispatchAction?.('⚡ Đang kích hoạt thử nghiệm khóa van PLC Dàn Vắt Rotary với bò có thẻ RFID kháng sinh...');
+    onDispatchAction?.('[PLC TEST] Đang kích hoạt thử nghiệm khóa van PLC Dàn Vắt Rotary với bò có thẻ RFID kháng sinh...');
     setTimeout(() => {
       setIsTestingLockout(false);
-      onDispatchAction?.('✅ KIỂM TRA THÀNH CÔNG: Tủ PLC S7-1200 phản hồi 4ms! Cốc hút chân không stall #04 đã ngắt lập tức và mở van xả vào Thùng Phế Phẩm (Dump Bucket)!');
+      onDispatchAction?.('[PLC TEST] KIỂM TRA THÀNH CÔNG: Tủ PLC S7-1200 phản hồi 4ms! Cốc hút chân không stall #04 đã ngắt lập tức và mở van xả vào Thùng Phế Phẩm (Dump Bucket)!');
     }, 1800);
   };
 
   const handleRunCIPClean = () => {
-    onDispatchAction?.('🧼 Đã gửi lệnh khởi động Chu trình Rửa Tự Động CIP 5 bước (Nước ấm → Kiềm nóng 85°C → Tráng nước → Axit → Sát trùng). Thời gian dự kiến: 45 phút.');
+    onDispatchAction?.('[CIP] Đã gửi lệnh khởi động Chu trình Rửa Tự Động CIP 5 bước (Nước ấm → Kiềm nóng 85°C → Tráng nước → Axit → Sát trùng). Thời gian dự kiến: 45 phút.');
   };
 
   return (

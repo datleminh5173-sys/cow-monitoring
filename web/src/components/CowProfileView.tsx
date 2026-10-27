@@ -354,14 +354,14 @@ export default function CowProfileView({
   const handleDispatchVet = () => {
     if (!selectedCow) return;
     onDispatchAction?.(
-      `🩺 [ĐIỀU ĐỘNG THÚ Y] Đã gửi thông báo ưu tiên cao tới ${selectedCow.assignedVet || 'Bác sĩ Thú y trực ca'} để khám cá thể #${selectedCow.id}!`
+      `[ĐIỀU ĐỘNG THÚ Y] Đã gửi thông báo ưu tiên cao tới ${selectedCow.assignedVet || 'Bác sĩ Thú y trực ca'} để khám cá thể #${selectedCow.id}!`
     );
   };
 
   const handleExportPassport = () => {
     if (!selectedCow) return;
     onDispatchAction?.(
-      `📄 [HỘ CHIẾU BÒ ĐIỆN TỬ] Đã tạo file lý lịch trích ngang PDF cho cá thể #${selectedCow.id} (Mã RFID: ${selectedCow.rfidTag}). Sẵn sàng in!`
+      `[HỘ CHIẾU BÒ ĐIỆN TỬ] Đã tạo file lý lịch trích ngang PDF cho cá thể #${selectedCow.id} (Mã RFID: ${selectedCow.rfidTag}). Sẵn sàng in!`
     );
   };
 
@@ -520,9 +520,9 @@ export default function CowProfileView({
                       selectedCow.status === 'treated' ? 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/40' :
                       'bg-cyan-500/20 text-cyan-300 border border-cyan-500/40'
                     }`}>
-                      {selectedCow.status === 'critical' ? '🔴 NGUY CẤP' :
-                       selectedCow.status === 'warning' ? '🟡 CẦN THEO DÕI' :
-                       selectedCow.status === 'treated' ? '🟢 ĐÃ ĐIỀU TRỊ' : '🔵 BÌNH THƯỜNG'}
+                      {selectedCow.status === 'critical' ? 'NGUY CẤP' :
+                       selectedCow.status === 'warning' ? 'CẦN THEO DÕI' :
+                       selectedCow.status === 'treated' ? 'ĐÃ ĐIỀU TRỊ' : 'BÌNH THƯỜNG'}
                     </span>
                   </div>
 
@@ -902,10 +902,10 @@ export default function CowProfileView({
                   <button
                     onClick={() => onNavigateToView?.('video_wall')}
                     className="py-2 px-2 rounded-lg bg-white/[0.05] hover:bg-white/[0.1] text-white border border-white/[0.08] text-xs font-mono flex items-center justify-center gap-1.5 transition-all cursor-pointer"
-                    title="Xem Camera Trực Tiếp"
+                    title="Xem Giám Sát Đa Kênh (Video Wall)"
                   >
                     <Eye className="w-3.5 h-3.5 text-cyan-400 shrink-0" />
-                    <span className="truncate">Tường Cam</span>
+                    <span className="truncate">Đa Kênh</span>
                   </button>
                 </div>
               </div>

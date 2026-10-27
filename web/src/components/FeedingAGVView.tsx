@@ -49,18 +49,18 @@ export default function FeedingAGVView({ onDispatchAction }: FeedingAGVViewProps
 
   const handleManualDispatch = () => {
     setAgvStatus('running');
-    onDispatchAction?.(`🚀 [ROBOT AGV #01] Đã phát lệnh xuất phát hành trình tuần tra vun cỏ Chuồng ${selectedBarn}!`);
+    onDispatchAction?.(`[ROBOT AGV #01] Đã phát lệnh xuất phát hành trình tuần tra vun cỏ Chuồng ${selectedBarn}!`);
   };
 
   const handlePause = () => {
     setAgvStatus('idle');
-    onDispatchAction?.('⏸️ [ROBOT AGV #01] Đã tạm dừng hoạt động.');
+    onDispatchAction?.('[ROBOT AGV #01] Đã tạm dừng hoạt động.');
   };
 
   const handleDock = () => {
     setAgvStatus('charging');
     setAgvPositionMeter(0);
-    onDispatchAction?.('🔌 [ROBOT AGV #01] Đang di chuyển về Dock sạc tự động tại đầu chuồng.');
+    onDispatchAction?.('[ROBOT AGV #01] Đang di chuyển về Dock sạc tự động tại đầu chuồng.');
   };
 
   return (

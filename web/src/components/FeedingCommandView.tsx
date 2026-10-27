@@ -34,10 +34,10 @@ export default function FeedingCommandView({ onDispatchAction }: FeedingCommandV
 
   const handlePushFeed = () => {
     setIsPushingFeed(true);
-    onDispatchAction?.(`🌾 Đã kích hoạt máy cào dồn cỏ tự động cho máng ăn chuồng ${selectedBarn}. Đang dồn cỏ sát lại tầm với bò...`);
+    onDispatchAction?.(`[CÀO DỒN CỎ] Đã kích hoạt máy cào dồn cỏ tự động cho máng ăn chuồng ${selectedBarn}. Đang dồn cỏ sát lại tầm với bò...`);
     setTimeout(() => {
       setIsPushingFeed(false);
-      onDispatchAction?.(`✅ Hoàn tất chu kỳ cào dồn cỏ chuồng ${selectedBarn}. Khoảng cách cỏ đến mép máng đã giảm về chuẩn 25cm.`);
+      onDispatchAction?.(`[CÀO DỒN CỎ] Hoàn tất chu kỳ cào dồn cỏ chuồng ${selectedBarn}. Khoảng cách cỏ đến mép máng đã giảm về chuẩn 25cm.`);
     }, 3000);
   };
 
@@ -54,7 +54,7 @@ export default function FeedingCommandView({ onDispatchAction }: FeedingCommandV
       return t;
     }));
     const truck = trucks.find(t => t.id === truckId);
-    onDispatchAction?.(`🚛 [ĐIỀU PHỐI TMR]: Đã phát lệnh xuất bến cho ${truck?.name} (Bác tài ${truck?.driverName}) nạp bổ sung ${deficitKg}kg công thức ${truck?.formulaCode} tới ô chuồng ${barnTarget}!`);
+    onDispatchAction?.(`[ĐIỀU PHỐI TMR]: Đã phát lệnh xuất bến cho ${truck?.name} (Bác tài ${truck?.driverName}) nạp bổ sung ${deficitKg}kg công thức ${truck?.formulaCode} tới ô chuồng ${barnTarget}!`);
   };
 
   return (

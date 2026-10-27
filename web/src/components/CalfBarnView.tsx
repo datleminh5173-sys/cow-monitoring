@@ -36,11 +36,11 @@ export default function CalfBarnView({ onDispatchAction }: CalfBarnViewProps) {
       }
       return c;
     }));
-    onDispatchAction?.(`🔥 Đã kích hoạt đèn sưởi hồng ngoại công suất 250W tại ô chuồng cá thể của bê #${selectedCalf.eartag}! Đã gửi lệnh điều động BS Thú y tiêm kháng thể hạ sốt.`);
+    onDispatchAction?.(`[ĐÈN SƯỞI] Đã kích hoạt đèn sưởi hồng ngoại công suất 250W tại ô chuồng cá thể của bê #${selectedCalf.eartag}! Đã gửi lệnh điều động BS Thú y tiêm kháng thể hạ sốt.`);
   };
 
   const handleRecordFeeding = (calfId: string) => {
-    onDispatchAction?.(`🍼 Đã ghi nhận cữ bú sữa đầu 2.5 Lít (Brix 24.5%) cho bê #${selectedCalf.eartag}. Hấp thu IgG đạt chuẩn tối ưu!`);
+    onDispatchAction?.(`[DINH DƯỠNG] Đã ghi nhận cữ bú sữa đầu 2.5 Lít (Brix 24.5%) cho bê #${selectedCalf.eartag}. Hấp thu IgG đạt chuẩn tối ưu!`);
   };
 
   return (

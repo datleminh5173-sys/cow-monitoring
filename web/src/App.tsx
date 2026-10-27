@@ -1,14 +1,9 @@
 import { useState, useCallback, useRef } from 'react';
 import Header from './components/Header';
 import SidebarDrawer, { MainNavView } from './components/SidebarDrawer';
+import OverviewView from './components/OverviewView';
 import BarnOverview from './components/BarnOverview';
 import VideoWallView from './components/VideoWallView';
-import DraftingGateView from './components/DraftingGateView';
-import VetCommandView from './components/VetCommandView';
-import CalfBarnView from './components/CalfBarnView';
-import CowProfileView from './components/CowProfileView';
-import FeedingAGVView from './components/FeedingAGVView';
-import SmartCoolingView from './components/SmartCoolingView';
 import CameraSetupView from './components/CameraSetupView';
 import DeviceManagerView from './components/DeviceManagerView';
 import AddDeviceModal from './components/AddDeviceModal';
@@ -19,17 +14,22 @@ import { Device, CowAlert } from './types';
 import { CheckCircle2 } from 'lucide-react';
 
 export default function App() {
-  // Intro Screen on initial startup (skipped if ?nointro is present or user checked "Không hiển thị lại Intro")
+  // Intro Screen off by default to enter Dashboard immediately
   const [isIntroActive, setIsIntroActive] = useState<boolean>(() => {
     if (typeof window !== 'undefined') {
-      if (new URLSearchParams(window.location.search).has('nointro')) return false;
-      return localStorage.getItem('skip_cow_intro') !== 'true';
+      if (new URLSearchParams(window.location.search).has('intro')) return true;
+      return false;
+    }
+    return false;
+  });
+
+  // Left Sidebar Menu state (open by default on desktop >= 1024px, closed on tablet/mobile)
+  const [isMenuOpen, setIsMenuOpen] = useState<boolean>(() => {
+    if (typeof window !== 'undefined') {
+      return window.innerWidth >= 1024;
     }
     return true;
   });
-
-  // Left Sidebar Menu state (toggled by top-left 3-bar hamburger button, open by default on desktop)
-  const [isMenuOpen, setIsMenuOpen] = useState<boolean>(true);
 
   // Active Main Navigation: default is 'overview' (Tổng Quát)
   const [activeView, setActiveView] = useState<MainNavView>('overview');
@@ -89,6 +89,7 @@ export default function App() {
         onToggleMenu={() => setIsMenuOpen((prev) => !prev)}
         isMenuOpen={isMenuOpen}
         onOpenIntro={() => setIsIntroActive(true)}
+        onNavigateToView={(view) => setActiveView(view)}
       />
 
       {/* 🖥️ 3. Vùng Làm Việc Chính kèm Thanh Menu Bên Trái */}
@@ -108,7 +109,25 @@ export default function App() {
           <div className="flex-1 flex overflow-hidden relative min-w-0">
             {/* GROUP 1: VẬN HÀNH TRẠI */}
             {activeView === 'overview' && (
-              <BarnOverview />
+              <OverviewView
+                alerts={alerts}
+                devices={devices}
+                onNavigateToTab={(tab) => {
+                  if (tab === 'milking' || tab === 'milking_barn') setActiveView('milking_barn');
+                  else if (tab === 'housing' || tab === 'housing_barn' || tab === 'cows' || tab === 'feeding' || tab === 'barn_overview') setActiveView('housing_barn');
+                  else if (tab === 'videowall' || tab === 'video_wall') setActiveView('video_wall');
+                  else setActiveView(tab);
+                }}
+                onDispatchAction={showToast}
+              />
+            )}
+
+            {activeView === 'housing_barn' && (
+              <BarnOverview initialType="housing" lockType={true} />
+            )}
+
+            {activeView === 'milking_barn' && (
+              <BarnOverview initialType="milking" lockType={true} />
             )}
 
             {activeView === 'video_wall' && (
@@ -118,52 +137,7 @@ export default function App() {
               />
             )}
 
-            {activeView === 'drafting_gate' && (
-              <DraftingGateView 
-                alerts={alerts} 
-                onDispatchAction={showToast} 
-              />
-            )}
-
-            {/* GROUP 2: SỨC KHỎE & AI CHUYÊN SÂU */}
-            {activeView === 'vet_command' && (
-              <VetCommandView 
-                alerts={alerts} 
-                onUpdateAlert={handleUpdateAlert}
-                onDispatchAction={showToast} 
-              />
-            )}
-
-            {activeView === 'calf_barn' && (
-              <CalfBarnView 
-                onDispatchAction={showToast} 
-              />
-            )}
-
-            {activeView === 'cow_profile' && (
-              <CowProfileView 
-                alerts={alerts}
-                onDispatchAction={showToast}
-                onNavigateToView={(view) => setActiveView(view)}
-                selectedCowId={selectedCowId}
-                onSelectCowId={setSelectedCowId}
-              />
-            )}
-
-            {/* GROUP 3: TỰ ĐỘNG HÓA & MÔI TRƯỜNG */}
-            {activeView === 'feeding_agv' && (
-              <FeedingAGVView 
-                onDispatchAction={showToast} 
-              />
-            )}
-
-            {activeView === 'smart_cooling' && (
-              <SmartCoolingView 
-                onDispatchAction={showToast} 
-              />
-            )}
-
-            {/* GROUP 4: HỆ THỐNG */}
+            {/* GROUP 2: HỆ THỐNG */}
             {(activeView === 'camera_setup' || activeView === 'cam_setup') && (
               <CameraSetupView 
                 onBackToOverview={() => setActiveView('overview')} 
@@ -180,10 +154,6 @@ export default function App() {
               />
             )}
           </div>
-
-          {/* 📡 4. Bottom Real-time PLC Telemetry Ticker */}
-          <PlcTicker />
-
         </main>
       </div>
 

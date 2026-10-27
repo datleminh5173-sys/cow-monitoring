@@ -57,6 +57,7 @@ export default function IntroScreen({ onComplete }: IntroScreenProps) {
     return localStorage.getItem('skip_cow_intro') === 'true';
   });
   const [logosCountdown, setLogosCountdown] = useState<number>(3);
+  const [renderMode, setRenderMode] = useState<'photo' | 'vector'>('photo');
   
   // Dimensions & Camera
   const [windowSize, setWindowSize] = useState({ width: window.innerWidth, height: window.innerHeight });
@@ -422,6 +423,7 @@ export default function IntroScreen({ onComplete }: IntroScreenProps) {
                   alertTitle={alertTitle}
                   alertSubtitle={alertSubtitle}
                   alertMetric={alertMetric}
+                  renderMode={renderMode}
                 />
               </div>
             );
@@ -513,14 +515,44 @@ export default function IntroScreen({ onComplete }: IntroScreenProps) {
         </div>
       )}
 
-      {/* ⚙️ BOTTOM CONTROLS: "Không hiện intro khi lặp lại" & "BỎ QUA INTRO" */}
+      {/* ⚙️ BOTTOM CONTROLS: "Bò Thật / CAD Vector", "Không hiện intro", "BỎ QUA INTRO" */}
       <div
-        className={`absolute bottom-6 left-1/2 -translate-x-1/2 z-50 flex items-center gap-4 px-4 py-2 rounded-full bg-[#121214]/90 border border-white/10 shadow-2xl backdrop-blur-md transition-opacity duration-300 ${
+        className={`absolute bottom-6 left-1/2 -translate-x-1/2 z-50 flex items-center gap-3.5 px-4 py-2 rounded-full bg-[#121214]/90 border border-white/10 shadow-2xl backdrop-blur-md transition-opacity duration-300 ${
           stage === 'LOGOS_FLY' || stage === 'COMPLETE'
             ? 'opacity-0 pointer-events-none'
             : 'opacity-100'
         }`}
       >
+        {/* Toggle Mode: Real Cow Photo vs CAD Vector */}
+        <div className="flex items-center rounded-full bg-black/60 p-0.5 border border-white/10 text-[10.5px] font-mono">
+          <button
+            type="button"
+            onClick={() => setRenderMode('photo')}
+            className={`flex items-center gap-1.5 px-3 py-1 rounded-full transition-all cursor-pointer ${
+              renderMode === 'photo'
+                ? 'bg-amber-500/25 text-amber-300 font-bold border border-amber-500/40 shadow-[0_0_12px_rgba(245,158,11,0.25)]'
+                : 'text-neutral-400 hover:text-white border border-transparent'
+            }`}
+            title="Hiển thị bò thật chụp thực tế (Photorealistic) đã bóc tách viền"
+          >
+            <span>🐄 Bò Thật</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => setRenderMode('vector')}
+            className={`flex items-center gap-1.5 px-3 py-1 rounded-full transition-all cursor-pointer ${
+              renderMode === 'vector'
+                ? 'bg-sky-500/25 text-sky-300 font-bold border border-sky-500/40 shadow-[0_0_12px_rgba(56,189,248,0.25)]'
+                : 'text-neutral-400 hover:text-white border border-transparent'
+            }`}
+            title="Hiển thị bản vẽ vector CAD 2D"
+          >
+            <span>📐 Bản Vẽ CAD</span>
+          </button>
+        </div>
+
+        {/* Vertical divider */}
+        <div className="h-3.5 w-[1px] bg-white/20" />
 
         {/* Checkbox: Do not show again */}
         <label className="flex items-center gap-2 cursor-pointer text-[11px] text-neutral-400 hover:text-white transition-colors">
@@ -534,7 +566,7 @@ export default function IntroScreen({ onComplete }: IntroScreenProps) {
         </label>
 
         {/* Vertical divider */}
-        <div className="h-3 w-[1px] bg-white/20" />
+        <div className="h-3.5 w-[1px] bg-white/20" />
 
         {/* Instant Skip Button */}
         <button

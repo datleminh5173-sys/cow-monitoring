@@ -39,12 +39,12 @@ export default function DraftingGateView({
   // Trigger Demo: Kích hoạt PLC tách đàn bò què
   const handleTriggerSortingDemo = () => {
     setGateActuated(true);
-    onDispatchAction?.(`⚡ [PLC S7-1200 | 192.168.1.10] XUNG ĐIỆN %Q0.4 = PULSE HIGH -> Xi-lanh khí nén đóng CỔNG TÁCH ĐÀN trong 0.8s! Đã gạt cá thể bò #VN-8842 (Sprecher Score: 3.8) vào Ô Bệnh Xá ${targetGateBarn}!`);
+    onDispatchAction?.(`[PLC S7-1200 | 192.168.1.10] XUNG ĐIỆN %Q0.4 = PULSE HIGH -> Xi-lanh khí nén đóng CỔNG TÁCH ĐÀN trong 0.8s! Đã gạt cá thể bò #VN-8842 (Sprecher Score: 3.8) vào Ô Bệnh Xá ${targetGateBarn}!`);
   };
 
   const handleResetGate = () => {
     setGateActuated(false);
-    onDispatchAction?.('🔄 Cổng tách đàn tự động PLC đã hồi vị trí ban đầu (Lối về chuồng sản xuất B-01).');
+    onDispatchAction?.('[CỔNG PLC] Cổng tách đàn tự động PLC đã hồi vị trí ban đầu (Lối về chuồng sản xuất B-01).');
   };
 
   const handleStepFrame = (frames: number) => {

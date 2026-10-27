@@ -2,30 +2,21 @@ import React, { useEffect } from 'react';
 import { 
   LayoutGrid, 
   Grid2X2, 
-  GitBranch, 
-  Stethoscope, 
-  Flame, 
-  Tag, 
-  Bot, 
-  Snowflake, 
   Video, 
   Network, 
   ChevronRight,
-  X
+  X,
+  Warehouse,
+  Disc,
+  Activity
 } from 'lucide-react';
 
 export type MainNavView = 
   // VẬN HÀNH TRẠI
   | 'overview'
+  | 'housing_barn'
+  | 'milking_barn'
   | 'video_wall'
-  | 'drafting_gate'
-  // SỨC KHỎE & AI CHUYÊN SÂU
-  | 'vet_command'
-  | 'calf_barn'
-  | 'cow_profile'
-  // TỰ ĐỘNG HÓA & MÔI TRƯỜNG
-  | 'feeding_agv'
-  | 'smart_cooling'
   // HỆ THỐNG
   | 'camera_setup'
   | 'device_manager'
@@ -77,109 +68,59 @@ export default function SidebarDrawer({
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, [isOpen, onClose]);
 
-  // Exact 4 Groups aligned with User Specification:
+  // Clean Navigation Groups (Đã gỡ 5 mục chưa triển khai theo yêu cầu)
   const navGroups: NavGroupConfig[] = [
     {
       id: 'operations',
-      groupTitle: 'VẬN HÀNH TRẠI',
-      groupTag: 'IOC CORE',
+      groupTitle: 'Vận Hành Trại',
+      groupTag: 'Điều Hành',
       items: [
         {
           id: 'overview',
-          symbol: '⊞',
-          title: 'Tổng Quát',
-          subtitle: 'Sơ đồ & Giám sát tổng',
+          symbol: '01',
+          title: 'Tổng Quan',
+          subtitle: 'Chỉ số sức khỏe & Chuồng trại',
           icon: LayoutGrid,
-          badge: 'Live CAD',
+          badge: 'KPIs',
+          badgeType: 'cyan'
+        },
+        {
+          id: 'housing_barn',
+          symbol: '02',
+          title: 'Chuồng Nuôi (166m)',
+          subtitle: 'Sơ đồ CAD 166m × 33.3m',
+          icon: Warehouse,
+          badge: '16 Cam',
+          badgeType: 'neutral'
+        },
+        {
+          id: 'milking_barn',
+          symbol: '03',
+          title: 'Chuồng Vắt Sữa',
+          subtitle: 'Mâm xoay 72 chỗ & Bồn lạnh',
+          icon: Disc,
+          badge: 'Rotary 72',
           badgeType: 'neutral'
         },
         {
           id: 'video_wall',
-          symbol: '▤',
-          title: 'Tường Cam',
-          subtitle: 'Video Wall đa kênh',
+          symbol: '04',
+          title: 'Giám Sát Đa Kênh',
+          subtitle: 'Ma trận Video Wall',
           icon: Grid2X2,
-          badge: '6 Luồng',
-          badgeType: 'cyan'
-        },
-        {
-          id: 'drafting_gate',
-          symbol: '⇶',
-          title: 'Cổng Phân Loại',
-          subtitle: 'Drafting Gate PLC',
-          icon: GitBranch,
-          badge: 'PLC S7',
-          badgeType: 'warning'
-        }
-      ]
-    },
-    {
-      id: 'health_ai',
-      groupTitle: 'SỨC KHỎE & AI CHUYÊN SÂU',
-      groupTag: 'CLINICAL AI',
-      items: [
-        {
-          id: 'vet_command',
-          symbol: '⚕',
-          title: 'Bệnh Xá Thú Y',
-          subtitle: 'Phát hiện què & viêm vú',
-          icon: Stethoscope,
-          badge: alertsCount > 0 ? `${alertsCount} ca què` : 'Ổn định',
-          badgeType: alertsCount > 0 ? 'danger' : 'success'
-        },
-        {
-          id: 'calf_barn',
-          symbol: '♨',
-          title: 'Chuồng Bê & Thân Nhiệt',
-          subtitle: 'Calf Thermal',
-          icon: Flame,
-          badge: 'Hồng ngoại',
-          badgeType: 'warning'
-        },
-        {
-          id: 'cow_profile',
-          symbol: '🏷',
-          title: 'Tra Cứu Thẻ Tai',
-          subtitle: 'Hồ sơ bò',
-          icon: Tag,
-          badge: 'RFID OCR',
-          badgeType: 'neutral'
-        }
-      ]
-    },
-    {
-      id: 'automation_env',
-      groupTitle: 'TỰ ĐỘNG HÓA & MÔI TRƯỜNG',
-      groupTag: 'ROBOTICS',
-      items: [
-        {
-          id: 'feeding_agv',
-          symbol: '⚙',
-          title: 'Máng Ăn & Robot AGV',
-          subtitle: 'Đo mức thức ăn',
-          icon: Bot,
-          badge: '-70% NC',
-          badgeType: 'cyan'
-        },
-        {
-          id: 'smart_cooling',
-          symbol: '❄',
-          title: 'Làm Mát Vi Khí Hậu',
-          subtitle: 'Quạt & THI',
-          icon: Snowflake,
-          badge: 'THI 71.4',
-          badgeType: 'success'
+          badge: alertsCount > 0 ? `${alertsCount} Cảnh báo` : '6 Luồng',
+          badgeType: alertsCount > 0 ? 'danger' : 'cyan'
         }
       ]
     },
     {
       id: 'system_mgmt',
-      groupTitle: 'HỆ THỐNG',
-      groupTag: 'INFRA',
+      groupTitle: 'Hệ Thống',
+      groupTag: 'Hạ Tầng',
       items: [
         {
           id: 'camera_setup',
-          symbol: '📹',
+          symbol: '05',
           title: 'Cài Đặt Camera',
           subtitle: 'Setup RTSP',
           icon: Video,
@@ -189,7 +130,7 @@ export default function SidebarDrawer({
         },
         {
           id: 'device_manager',
-          symbol: '🖧',
+          symbol: '06',
           title: 'Sơ Đồ Thiết Bị',
           subtitle: 'Hardware & Network',
           icon: Network,
@@ -237,13 +178,13 @@ export default function SidebarDrawer({
           {/* 1. TOP HEADER: Navigation Title & Live Pulse */}
           <div className="p-3.5 border-b border-white/[0.08] bg-[#0c0e14] flex items-center justify-between shrink-0">
             <div className="flex items-center gap-2.5">
-              <span className="w-2 h-2 rounded-full bg-amber-400 animate-pulse" />
+              <span className="w-2 h-2 rounded-full bg-emerald-400" />
               <div>
-                <span className="text-xs font-mono font-bold text-white uppercase tracking-wider block">
-                  TRUNG TÂM ĐIỀU HÀNH IOC
+                <span className="text-xs font-semibold text-white block">
+                  Trung tâm điều hành
                 </span>
-                <span className="text-[10px] text-neutral-400 font-mono leading-none block mt-0.5">
-                  TH True Milk · Sumo Robotics
+                <span className="text-xs text-neutral-400 leading-none block mt-0.5">
+                  Camera AI giám sát đàn bò
                 </span>
               </div>
             </div>
@@ -252,7 +193,7 @@ export default function SidebarDrawer({
             {onClose && (
               <button
                 onClick={onClose}
-                className="lg:hidden p-1.5 rounded-lg text-neutral-400 hover:text-white bg-white/[0.04] hover:bg-white/[0.08] transition-all cursor-pointer"
+                className="lg:hidden p-1.5 rounded text-neutral-400 hover:text-white bg-white/[0.04] hover:bg-white/[0.08] transition-all cursor-pointer"
                 title="Đóng menu"
               >
                 <X className="w-4 h-4" />
@@ -268,11 +209,11 @@ export default function SidebarDrawer({
                 {/* Group Section Header */}
                 <div className="px-2 pt-1 pb-1 flex items-center justify-between">
                   <div className="flex items-center gap-1.5">
-                    <span className="text-[10.5px] font-mono font-bold text-neutral-400 uppercase tracking-wider">
+                    <span className="text-xs font-medium text-neutral-400">
                       {group.groupTitle}
                     </span>
                   </div>
-                  <span className="text-[9px] font-mono text-neutral-500 uppercase tracking-widest px-1.5 py-0.5 rounded bg-white/[0.03] border border-white/[0.04]">
+                  <span className="text-[11px] font-medium text-neutral-400 px-1.5 py-0.5 rounded bg-white/[0.04] border border-white/[0.06]">
                     {group.groupTag}
                   </span>
                 </div>
@@ -287,35 +228,35 @@ export default function SidebarDrawer({
                       <button
                         key={item.id}
                         onClick={() => handleItemClick(item.id)}
-                        className={`w-full p-2.5 rounded-xl text-left flex items-center justify-between transition-all cursor-pointer relative group border ${
+                        className={`w-full p-2.5 rounded text-left flex items-center justify-between transition-all cursor-pointer relative group border ${
                           active
-                            ? 'bg-gradient-to-r from-amber-500/15 via-amber-500/10 to-transparent text-white border-amber-500/40 shadow-[0_2px_12px_rgba(245,158,11,0.12)] translate-x-0.5'
-                            : 'bg-white/[0.015] hover:bg-white/[0.05] text-neutral-300 hover:text-white border-transparent hover:border-white/[0.08]'
+                            ? 'bg-white/[0.08] text-white border-white/20 translate-x-0.5'
+                            : 'bg-white/[0.015] hover:bg-white/[0.05] text-neutral-400 hover:text-white border-transparent hover:border-white/[0.08]'
                         }`}
                       >
                         {/* Active Left Indicator Bar */}
                         {active && (
-                          <div className="absolute left-0 top-2 bottom-2 w-1 bg-amber-400 rounded-r" />
+                          <div className="absolute left-0 top-2 bottom-2 w-1 bg-white rounded-r" />
                         )}
 
                         {/* Icon & Label */}
                         <div className="flex items-center gap-2.5 min-w-0 pr-2">
                           <div 
-                            className={`w-8 h-8 rounded-lg flex items-center justify-center shrink-0 transition-colors ${
+                            className={`w-7 h-7 rounded flex items-center justify-center shrink-0 transition-colors ${
                               active
-                                ? 'bg-amber-400 text-black shadow-sm font-bold'
-                                : 'bg-[#141721] text-neutral-300 border border-white/[0.06] group-hover:text-white group-hover:border-white/[0.12]'
+                                ? 'bg-white text-black shadow-sm font-bold'
+                                : 'bg-transparent text-neutral-400 border border-white/[0.06] group-hover:text-white group-hover:border-white/[0.12]'
                             }`}
                           >
-                            <IconComponent className="w-4 h-4 stroke-[2]" />
+                            <IconComponent className="w-3.5 h-3.5 stroke-[2]" />
                           </div>
 
                           <div className="min-w-0 flex-1">
-                            <div className="text-[12.5px] font-bold text-white tracking-wide truncate flex items-center gap-1.5">
-                              <span className="text-[11px] font-mono opacity-60">[{item.symbol}]</span>
+                            <div className="text-[12px] font-semibold text-white truncate flex items-center gap-1.5">
+                              <span className="text-[11px] font-mono text-neutral-400">[{item.symbol}]</span>
                               <span className="truncate">{item.title}</span>
                             </div>
-                            <div className="text-[10px] text-neutral-400 font-mono truncate mt-0.5 leading-tight">
+                            <div className="text-[11px] text-neutral-400 truncate mt-0.5 leading-tight">
                               {item.subtitle}
                             </div>
                           </div>
@@ -325,15 +266,9 @@ export default function SidebarDrawer({
                         <div className="flex items-center gap-1.5 shrink-0">
                           {item.badge && (
                             <span 
-                              className={`px-1.5 py-0.5 rounded text-[9.5px] font-mono leading-none font-semibold ${
-                                item.badgeType === 'danger'
-                                  ? 'bg-rose-500/20 text-rose-300 border border-rose-500/40 animate-pulse'
-                                  : item.badgeType === 'warning'
-                                  ? 'bg-amber-500/20 text-amber-300 border border-amber-500/40'
-                                  : item.badgeType === 'success'
-                                  ? 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/30'
-                                  : item.badgeType === 'cyan'
-                                  ? 'bg-cyan-500/20 text-cyan-300 border border-cyan-500/30'
+                              className={`px-1.5 py-0.5 rounded text-[11px] font-mono leading-none font-semibold ${
+                                active
+                                  ? 'bg-white/20 text-white border border-white/30'
                                   : 'bg-white/[0.05] text-neutral-400 border border-white/[0.06]'
                               }`}
                             >
@@ -342,7 +277,7 @@ export default function SidebarDrawer({
                           )}
                           <ChevronRight 
                             className={`w-3.5 h-3.5 transition-transform ${
-                              active ? 'text-amber-400 translate-x-0.5' : 'text-neutral-600 group-hover:text-neutral-400'
+                              active ? 'text-white translate-x-0.5' : 'text-neutral-600 group-hover:text-neutral-400'
                             }`} 
                           />
                         </div>
@@ -358,20 +293,20 @@ export default function SidebarDrawer({
 
           {/* 3. BOTTOM FOOTER: Hardware PoE & Network Health */}
           <div className="p-3 border-t border-white/[0.08] bg-[#0c0e14] shrink-0 space-y-2">
-            <div className="p-2 rounded-lg bg-[#07090e] border border-white/[0.05] text-[10px] font-mono space-y-1">
+            <div className="p-2 rounded bg-[#07090e] border border-white/[0.05] text-xs font-mono space-y-1">
               <div className="flex items-center justify-between text-neutral-400">
                 <span>Hạ Tầng Nguồn:</span>
-                <strong className="text-cyan-300">100% Cat6 PoE</strong>
+                <strong className="text-white">Cat6 PoE</strong>
               </div>
               <div className="flex items-center justify-between text-neutral-400">
-                <span>An Toàn Sinh Học:</span>
-                <span className="text-emerald-400 font-bold">Không Điện 220V</span>
+                <span>Hệ Thống Camera AI:</span>
+                <span className="text-white font-bold">100% Hoạt Động</span>
               </div>
             </div>
 
-            <div className="px-1 flex items-center justify-between text-[9.5px] font-mono text-neutral-500">
-              <span>HỆ THỐNG IOC ONLINE</span>
-              <span>v2.4.0 · 2026</span>
+            <div className="px-1 flex items-center justify-between text-xs text-neutral-400">
+              <span>Giám Sát Bò Sữa AI</span>
+              <span>2026</span>
             </div>
           </div>
 

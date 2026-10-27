@@ -97,7 +97,7 @@ export default function ClosedLoopProcessView({ onDispatchAction }: ClosedLoopPr
 
   const handleTriggerRetrain = () => {
     setRetrainSimulated(true);
-    onDispatchAction?.('🔄 Đang kích hoạt tiến trình Retrain mô hình AI với 1.250 mẫu dữ liệu thực tế mới nhất... Hoàn tất: mAP tăng +1.4%!');
+    onDispatchAction?.('[AI RETRAIN] Đang kích hoạt tiến trình Retrain mô hình AI với 1.250 mẫu dữ liệu thực tế mới nhất... Hoàn tất: mAP tăng +1.4%!');
     setTimeout(() => setRetrainSimulated(false), 4000);
   };
 

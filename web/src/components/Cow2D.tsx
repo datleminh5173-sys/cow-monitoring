@@ -1,3 +1,5 @@
+export const REAL_COW_OUTLINE = "M 196.8 15.0 L 190.9 13.0 L 180.0 14.1 L 168.6 5.8 L 153.6 9.8 L 143.0 2.6 L 140.7 11.2 L 111.6 9.8 L 69.0 14.4 L 14.4 14.4 L 5.9 27.6 L 6.5 58.4 L 2.9 78.6 L 3.8 97.9 L 7.3 103.0 L 12.0 128.1 L 18.2 131.3 L 24.1 129.0 L 22.6 125.2 L 25.8 120.9 L 25.3 110.5 L 32.3 95.3 L 41.7 98.4 L 44.1 93.3 L 47.0 93.0 L 48.8 95.9 L 49.6 91.0 L 52.6 89.5 L 73.1 92.7 L 101.6 83.5 L 104.3 84.6 L 109.5 111.1 L 109.3 120.9 L 106.6 123.5 L 108.4 126.7 L 116.6 126.1 L 117.8 122.6 L 116.0 115.4 L 119.8 104.8 L 120.7 87.8 L 126.6 91.2 L 130.7 123.5 L 135.4 123.2 L 137.4 120.3 L 136.3 110.2 L 139.2 88.7 L 151.5 73.7 L 161.2 53.3 L 171.5 52.7 L 178.6 48.9 L 177.1 38.9 L 180.0 25.9 L 189.7 27.6 Z";
+
 import React from 'react';
 
 export interface Cow2DProps {
@@ -17,6 +19,7 @@ export interface Cow2DProps {
   alertTitle?: string;
   alertSubtitle?: string;
   alertMetric?: string;
+  renderMode?: 'photo' | 'vector';
 }
 
 // ----------------------------------------------------------------------------
@@ -260,6 +263,7 @@ export const Cow2D: React.FC<Cow2DProps> = ({
   alertTitle,
   alertSubtitle,
   alertMetric,
+  renderMode = 'photo',
 }) => {
   // Gait phases: FL (0), RL (PI/2), FR (PI), RR (3PI/2)
   const baseAmp = isWalking ? 13.5 : 0;
@@ -403,6 +407,215 @@ export const Cow2D: React.FC<Cow2DProps> = ({
     Z
   `;
 
+  
+  // Diagnostic Overlay Helpers (Usable in both Photo and Vector CAD modes)
+  const renderFeverLungs = () => {
+    if (!showFeverLungs) return null;
+    return (
+      <g className="transition-all duration-300">
+        {/* Thoracic rib cage anatomical guidelines */}
+        <g stroke="#ff5500" strokeWidth="0.7" strokeOpacity="0.35" strokeDasharray="3 2" fill="none">
+          <path d="M 124 32 C 126 41, 127 50, 122 60" />
+          <path d="M 117 33 C 119 42, 119 52, 114 62" />
+          <path d="M 110 33.5 C 111 43, 111 53, 106 64" />
+          <path d="M 103 34 C 103 44, 102 54, 98 65" />
+          <path d="M 96 34.5 C 96 44, 94 54, 90 65" />
+        </g>
+
+        {/* Lungs anatomical silhouette in ribcage */}
+        <g transform={`translate(108, 48) scale(${lungPulse}) translate(-108, -48)`}>
+          {/* Diffuse thoracic fever radiation */}
+          <ellipse cx="108" cy="48" rx="26" ry="18" fill={`url(#lungThermal-${id})`} opacity="0.35" />
+
+          {/* Trachea descending through thoracic inlet into carina */}
+          <path
+            d="M 151 44 C 139 49, 127 51, 116 51"
+            fill="none"
+            stroke="#ffff00"
+            strokeWidth="3.4"
+            strokeLinecap="round"
+          />
+          <path
+            d="M 151 44 C 139 49, 127 51, 116 51"
+            fill="none"
+            stroke="#ffffff"
+            strokeWidth="1.6"
+            strokeLinecap="round"
+          />
+          {/* Tracheal cartilage rings */}
+          <line x1="145" y1="45" x2="144" y2="48" stroke="#ff3300" strokeWidth="0.8" />
+          <line x1="138" y1="47.5" x2="137" y2="50.5" stroke="#ff3300" strokeWidth="0.8" />
+          <line x1="131" y1="49.5" x2="130" y2="52.5" stroke="#ff3300" strokeWidth="0.8" />
+          <line x1="124" y1="50.5" x2="123" y2="53.5" stroke="#ff3300" strokeWidth="0.8" />
+
+          {/* TRUE DUAL BOVINE LUNGS: Left lung (far silhouette with depth) */}
+          <path
+            d="
+              M 124 35
+              C 118 34.8, 105 34.8, 90 35
+              C 86 36, 84 41, 86 47
+              C 88 54, 94 60, 102 62
+              C 109 62.5, 114 60, 118 55
+              C 122 52, 125 47, 126 42
+              Z
+            "
+            fill="#ff4400"
+            fillOpacity="0.35"
+            stroke="#ff7700"
+            strokeWidth="1.0"
+          />
+
+          {/* Right Lung: Solid Anatomical Organ Contour */}
+          <path
+            d={lungsAnatomicalContour}
+            fill={`url(#lungThermal-${id})`}
+            stroke="#ffea00"
+            strokeWidth="1.6"
+            strokeLinejoin="round"
+          />
+
+          {/* Interlobar Fissure Lines */}
+          <path d="M 120 36 C 119 42, 117 48, 114 54" fill="none" stroke="#ffe600" strokeWidth="1.2" strokeOpacity="0.85" />
+          <path d="M 114 54 C 110 57, 106 60, 104 63" fill="none" stroke="#ffe600" strokeWidth="1.2" strokeOpacity="0.85" />
+
+          {/* Bronchial Tree */}
+          <path d="M 122 49 C 124 46, 126 43, 127 40" fill="none" stroke="#ffffff" strokeWidth="1.5" strokeLinecap="round" />
+          <path d="M 116 51 C 108 48, 98 45, 90 42" fill="none" stroke="#ffffff" strokeWidth="1.5" strokeLinecap="round" />
+          <path d="M 116 51 C 114 53, 110 55, 107 57" fill="none" stroke="#ffffff" strokeWidth="1.2" strokeLinecap="round" />
+
+          {/* Hierarchical Bronchial Branches */}
+          <path
+            d="
+              M 124 43 L 127 39
+              M 125 45 L 128 47
+              M 120 48 L 122 52
+              M 112 51 L 114 56
+              M 109 53 L 107 58
+              M 110 46 L 108 40
+              M 105 45 L 102 38
+              M 104 47 L 100 52
+              M 98 45 L 95 39
+              M 97 46 L 94 52
+              M 93 43 L 88 41
+              M 92 44 L 88 48
+            "
+            fill="none"
+            stroke="#ffffdd"
+            strokeWidth="0.9"
+            strokeLinecap="round"
+          />
+
+          {/* Illuminated terminal alveoli clusters */}
+          <g fill="#ffff00" stroke="#ff0000" strokeWidth="0.5">
+            <circle cx="127" cy="39" r="1.3" />
+            <circle cx="128" cy="47" r="1.2" />
+            <circle cx="122" cy="52" r="1.1" />
+            <circle cx="114" cy="56" r="1.2" />
+            <circle cx="107" cy="58" r="1.3" />
+            <circle cx="108" cy="40" r="1.2" />
+            <circle cx="102" cy="38" r="1.3" />
+            <circle cx="100" cy="52" r="1.2" />
+            <circle cx="95" cy="39" r="1.3" />
+            <circle cx="94" cy="52" r="1.3" />
+            <circle cx="88" cy="41" r="1.2" />
+            <circle cx="88" cy="48" r="1.2" />
+          </g>
+        </g>
+
+        {/* Head & Muzzle Fever Heat Glow */}
+        <ellipse cx="178" cy="47" rx="14" ry="11" fill={`url(#headFever-${id})`} />
+        <circle
+          cx="180"
+          cy="48"
+          r={4.2 + Math.sin(walkPhase * 6) * 1.0}
+          fill="#ff2200"
+          fillOpacity={0.88 + Math.sin(walkPhase * 6) * 0.12}
+        />
+
+        {/* Thermal Wave Rings around head */}
+        <circle
+          cx="178"
+          cy="47"
+          r={10 + feverWave}
+          fill="none"
+          stroke="#ff3b30"
+          strokeWidth="1.0"
+          strokeOpacity={Math.max(0, 0.8 - feverWave / 36)}
+        />
+
+        {/* Thermal Sweep Scan Line */}
+        <line
+          x1={84 + ((walkPhase * 16) % 96)}
+          y1="22"
+          x2={84 + ((walkPhase * 16) % 96)}
+          y2="74"
+          stroke="#ff3b30"
+          strokeWidth="1.2"
+          strokeDasharray="2 2"
+          strokeOpacity="0.75"
+        />
+      </g>
+    );
+  };
+
+  const renderMastitisUdder = () => {
+    if (!showMastitisUdder) return null;
+    return (
+      <g className="transition-all duration-300">
+        {/* Glowing mastitis thermal aura centered on udder rear quarter */}
+        <ellipse cx="53" cy="81" rx="16" ry="12" fill={`url(#mastitisGrad-${id})`} opacity="0.45" />
+
+        {/* Swollen rear quarter hotspot (Enlarged inflamed quarter) */}
+        <path
+          d={mastitisSwollenQuarterContour}
+          fill={`url(#mastitisGrad-${id})`}
+          stroke="#ffea00"
+          strokeWidth="1.8"
+          strokeLinejoin="round"
+        />
+
+        {/* Inflamed glandular parenchyma lobules */}
+        <g fill="#ffffff" stroke="#ff0055" strokeWidth="0.6">
+          <circle cx="52" cy="77" r="1.3" />
+          <circle cx="48" cy="78" r="1.3" />
+          <circle cx="51" cy="82" r="1.4" />
+          <circle cx="46" cy="82" r="1.1" />
+          <circle cx="51.5" cy="86" r="1.2" />
+          <circle cx="49" cy="89" r="1.0" />
+        </g>
+
+        {/* Concentric inflammation shockwaves */}
+        <circle
+          cx="52"
+          cy="82"
+          r={6 + udderPulse}
+          fill="none"
+          stroke="#ef4444"
+          strokeWidth="1.4"
+          strokeOpacity={1 - udderPulse / 24}
+        />
+        <circle
+          cx="52"
+          cy="82"
+          r={12 + udderPulse}
+          fill="none"
+          stroke="#f43f5e"
+          strokeWidth="1.0"
+          strokeOpacity={Math.max(0, 0.85 - udderPulse / 24)}
+        />
+        <circle
+          cx="52"
+          cy="82"
+          r={18 + udderPulse}
+          fill="none"
+          stroke="#fb7185"
+          strokeWidth="0.8"
+          strokeOpacity={Math.max(0, 0.6 - udderPulse / 24)}
+        />
+      </g>
+    );
+  };
+
   return (
     <div
       className={`relative w-full h-full select-none pointer-events-none transition-all duration-300 ${className}`}
@@ -507,7 +720,70 @@ export const Cow2D: React.FC<Cow2DProps> = ({
           </linearGradient>
         </defs>
 
-        {/* ================= FAR LIMBS (Rendered behind body) ================= */}
+        {/* ================= 🐄 PHOTOREALISTIC MODE (Authentic Real Cow with Diagnostic HUD) ================= */}
+        {renderMode === 'photo' ? (
+          <g transform={`translate(0, ${bodyBobY})`}>
+            {/* 1. Ground Contact Shadow with Gaussian Blur */}
+            <ellipse
+              cx="98"
+              cy="128"
+              rx="68"
+              ry="6"
+              fill="#000000"
+              fillOpacity="0.75"
+              style={{ filter: 'blur(3.5px)' }}
+            />
+
+            {/* 2. Authentic High-Resolution Holstein Dairy Cow Cutout */}
+            <image
+              href="/media/real_cow_cutout.png"
+              x="0"
+              y="0"
+              width="200"
+              height="135"
+              preserveAspectRatio="xMidYMid meet"
+              className={isAlertState ? 'brightness-105 contrast-105' : ''}
+            />
+
+            {/* 3. Red Warning Aura & Translucent Wash in Flagged/Alert State */}
+            {isAlertState && (
+              <path
+                d={REAL_COW_OUTLINE}
+                fill="#ef4444"
+                fillOpacity="0.25"
+                stroke="#ef4444"
+                strokeWidth="2.2"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                className="animate-pulse"
+              />
+            )}
+
+            {/* 4. Laser Contour Trace (Spawns cow during Stage 2 stroke-drawing animation) */}
+            {isDrawing && (
+              <path
+                d={REAL_COW_OUTLINE}
+                pathLength={650}
+                fill="none"
+                stroke="#38bdf8"
+                strokeWidth="2.6"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                className="animate-cow-draw"
+                style={{
+                  filter: 'drop-shadow(0 0 6px #38bdf8)',
+                }}
+              />
+            )}
+
+            {/* 5. Real Cow Diagnostic Overlays: Cow 2 Lungs & Cow 3 Udder Heatmaps */}
+            {renderFeverLungs()}
+            {renderMastitisUdder()}
+          </g>
+        ) : (
+          /* ================= 📐 VECTOR CAD MODE ================= */
+          <>
+            {/* ================= FAR LIMBS (Rendered behind body) ================= */}
         <g>
           {/* Far Front Leg (FL) */}
           <path
@@ -922,208 +1198,9 @@ export const Cow2D: React.FC<Cow2DProps> = ({
             strokeOpacity="0.3"
           />
 
-          {/* ================= COW 2: THERMAL LUNGS OVERLAY ================= */}
-          {showFeverLungs && (
-            <g className="transition-all duration-300">
-              {/* Thoracic rib cage anatomical guidelines */}
-              <g stroke="#ff5500" strokeWidth="0.7" strokeOpacity="0.35" strokeDasharray="3 2" fill="none">
-                <path d="M 124 32 C 126 41, 127 50, 122 60" />
-                <path d="M 117 33 C 119 42, 119 52, 114 62" />
-                <path d="M 110 33.5 C 111 43, 111 53, 106 64" />
-                <path d="M 103 34 C 103 44, 102 54, 98 65" />
-                <path d="M 96 34.5 C 96 44, 94 54, 90 65" />
-              </g>
+          {renderFeverLungs()}
 
-              {/* Lungs anatomical silhouette in ribcage */}
-              <g transform={`translate(108, 48) scale(${lungPulse}) translate(-108, -48)`}>
-                {/* Diffuse thoracic fever radiation */}
-                <ellipse cx="108" cy="48" rx="26" ry="18" fill={`url(#lungThermal-${id})`} opacity="0.35" />
-
-                {/* Trachea descending through thoracic inlet into carina */}
-                <path
-                  d="M 151 44 C 139 49, 127 51, 116 51"
-                  fill="none"
-                  stroke="#ffff00"
-                  strokeWidth="3.4"
-                  strokeLinecap="round"
-                />
-                <path
-                  d="M 151 44 C 139 49, 127 51, 116 51"
-                  fill="none"
-                  stroke="#ffffff"
-                  strokeWidth="1.6"
-                  strokeLinecap="round"
-                />
-                {/* Tracheal cartilage rings */}
-                <line x1="145" y1="45" x2="144" y2="48" stroke="#ff3300" strokeWidth="0.8" />
-                <line x1="138" y1="47.5" x2="137" y2="50.5" stroke="#ff3300" strokeWidth="0.8" />
-                <line x1="131" y1="49.5" x2="130" y2="52.5" stroke="#ff3300" strokeWidth="0.8" />
-                <line x1="124" y1="50.5" x2="123" y2="53.5" stroke="#ff3300" strokeWidth="0.8" />
-
-                {/* TRUE DUAL BOVINE LUNGS: Left lung (far silhouette with depth) */}
-                <path
-                  d="
-                    M 124 35
-                    C 118 34.8, 105 34.8, 90 35
-                    C 86 36, 84 41, 86 47
-                    C 88 54, 94 60, 102 62
-                    C 109 62.5, 114 60, 118 55
-                    C 122 52, 125 47, 126 42
-                    Z
-                  "
-                  fill="#ff4400"
-                  fillOpacity="0.35"
-                  stroke="#ff7700"
-                  strokeWidth="1.0"
-                />
-
-                {/* Right Lung: Solid Anatomical Organ Contour */}
-                <path
-                  d={lungsAnatomicalContour}
-                  fill={`url(#lungThermal-${id})`}
-                  stroke="#ffea00"
-                  strokeWidth="1.6"
-                  strokeLinejoin="round"
-                />
-
-                {/* Interlobar Fissure Lines */}
-                <path d="M 120 36 C 119 42, 117 48, 114 54" fill="none" stroke="#ffe600" strokeWidth="1.2" strokeOpacity="0.85" />
-                <path d="M 114 54 C 110 57, 106 60, 104 63" fill="none" stroke="#ffe600" strokeWidth="1.2" strokeOpacity="0.85" />
-
-                {/* Bronchial Tree */}
-                <path d="M 122 49 C 124 46, 126 43, 127 40" fill="none" stroke="#ffffff" strokeWidth="1.5" strokeLinecap="round" />
-                <path d="M 116 51 C 108 48, 98 45, 90 42" fill="none" stroke="#ffffff" strokeWidth="1.5" strokeLinecap="round" />
-                <path d="M 116 51 C 114 53, 110 55, 107 57" fill="none" stroke="#ffffff" strokeWidth="1.2" strokeLinecap="round" />
-
-                {/* Hierarchical Bronchial Branches */}
-                <path
-                  d="
-                    M 124 43 L 127 39
-                    M 125 45 L 128 47
-                    M 120 48 L 122 52
-                    M 112 51 L 114 56
-                    M 109 53 L 107 58
-                    M 110 46 L 108 40
-                    M 105 45 L 102 38
-                    M 104 47 L 100 52
-                    M 98 45 L 95 39
-                    M 97 46 L 94 52
-                    M 93 43 L 88 41
-                    M 92 44 L 88 48
-                  "
-                  fill="none"
-                  stroke="#ffffdd"
-                  strokeWidth="0.9"
-                  strokeLinecap="round"
-                />
-
-                {/* Illuminated terminal alveoli clusters */}
-                <g fill="#ffff00" stroke="#ff0000" strokeWidth="0.5">
-                  <circle cx="127" cy="39" r="1.3" />
-                  <circle cx="128" cy="47" r="1.2" />
-                  <circle cx="122" cy="52" r="1.1" />
-                  <circle cx="114" cy="56" r="1.2" />
-                  <circle cx="107" cy="58" r="1.3" />
-                  <circle cx="108" cy="40" r="1.2" />
-                  <circle cx="102" cy="38" r="1.3" />
-                  <circle cx="100" cy="52" r="1.2" />
-                  <circle cx="95" cy="39" r="1.3" />
-                  <circle cx="94" cy="52" r="1.3" />
-                  <circle cx="88" cy="41" r="1.2" />
-                  <circle cx="88" cy="48" r="1.2" />
-                </g>
-              </g>
-
-              {/* Head & Muzzle Fever Heat Glow */}
-              <ellipse cx="178" cy="47" rx="14" ry="11" fill={`url(#headFever-${id})`} />
-              <circle
-                cx="180"
-                cy="48"
-                r={4.2 + Math.sin(walkPhase * 6) * 1.0}
-                fill="#ff2200"
-                fillOpacity={0.88 + Math.sin(walkPhase * 6) * 0.12}
-              />
-
-              {/* Thermal Wave Rings around head */}
-              <circle
-                cx="178"
-                cy="47"
-                r={10 + feverWave}
-                fill="none"
-                stroke="#ff3b30"
-                strokeWidth="1.0"
-                strokeOpacity={Math.max(0, 0.8 - feverWave / 36)}
-              />
-
-              {/* Thermal Sweep Scan Line */}
-              <line
-                x1={84 + ((walkPhase * 16) % 96)}
-                y1="22"
-                x2={84 + ((walkPhase * 16) % 96)}
-                y2="74"
-                stroke="#ff3b30"
-                strokeWidth="1.2"
-                strokeDasharray="2 2"
-                strokeOpacity="0.75"
-              />
-            </g>
-          )}
-
-          {/* ================= COW 3: CLINICAL MASTITIS UDDER INFLAMMATION ================= */}
-          {showMastitisUdder && (
-            <g className="transition-all duration-300">
-              {/* Glowing mastitis thermal aura centered on udder rear quarter */}
-              <ellipse cx="53" cy="81" rx="16" ry="12" fill={`url(#mastitisGrad-${id})`} opacity="0.45" />
-
-              {/* Swollen rear quarter hotspot (Enlarged inflamed quarter) */}
-              <path
-                d={mastitisSwollenQuarterContour}
-                fill={`url(#mastitisGrad-${id})`}
-                stroke="#ffea00"
-                strokeWidth="1.8"
-                strokeLinejoin="round"
-              />
-
-              {/* Inflamed glandular parenchyma lobules */}
-              <g fill="#ffffff" stroke="#ff0055" strokeWidth="0.6">
-                <circle cx="52" cy="77" r="1.3" />
-                <circle cx="48" cy="78" r="1.3" />
-                <circle cx="51" cy="82" r="1.4" />
-                <circle cx="46" cy="82" r="1.1" />
-                <circle cx="51.5" cy="86" r="1.2" />
-                <circle cx="49" cy="89" r="1.0" />
-              </g>
-
-              {/* Concentric inflammation shockwaves */}
-              <circle
-                cx="52"
-                cy="82"
-                r={6 + udderPulse}
-                fill="none"
-                stroke="#ef4444"
-                strokeWidth="1.4"
-                strokeOpacity={1 - udderPulse / 24}
-              />
-              <circle
-                cx="52"
-                cy="82"
-                r={12 + udderPulse}
-                fill="none"
-                stroke="#f43f5e"
-                strokeWidth="1.0"
-                strokeOpacity={Math.max(0, 0.85 - udderPulse / 24)}
-              />
-              <circle
-                cx="52"
-                cy="82"
-                r={18 + udderPulse}
-                fill="none"
-                stroke="#fb7185"
-                strokeWidth="0.8"
-                strokeOpacity={Math.max(0, 0.6 - udderPulse / 24)}
-              />
-            </g>
-          )}
+          {renderMastitisUdder()}
         </g>
 
         {/* ================= NEAR LIMBS (Rendered in front of body) ================= */}
@@ -1200,6 +1277,8 @@ export const Cow2D: React.FC<Cow2DProps> = ({
             strokeOpacity="0.7"
           />
         </g>
+          </>
+        )}
 
         {/* ================= COW 1: POSE SKELETON & LAMENESS TARGET ================= */}
         {showSkeleton && (

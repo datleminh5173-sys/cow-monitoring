@@ -158,7 +158,7 @@ export default function VetCommandView({
                 setIsTabletMode(!isTabletMode);
                 onDispatchAction?.(isTabletMode 
                   ? 'Đã chuyển về Giao diện Chuẩn.' 
-                  : '📱 Đã bật Chế Độ Máy Tính Bảng Thực Địa: Nút bấm lớn 1 chạm cho găng tay y tế.');
+                  : '[TABLET] Đã bật Chế Độ Máy Tính Bảng Thực Địa: Nút bấm lớn 1 chạm cho găng tay y tế.');
               }}
               className={`px-2.5 py-1 rounded-lg border text-[11px] font-medium flex items-center gap-1.5 transition-all cursor-pointer ${
                 isTabletMode 
