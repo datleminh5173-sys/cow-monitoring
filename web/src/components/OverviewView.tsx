@@ -12,7 +12,11 @@ import {
   FileText,
   Clock,
   LayoutGrid,
-  List
+  List,
+  BarChart3,
+  TrendingUp,
+  ChevronDown,
+  ChevronUp
 } from 'lucide-react';
 import { CowAlert, Device } from '../types';
 
@@ -41,6 +45,29 @@ const BARN_CATALOG: BarnMeta[] = [
   { id: 'B201', name: 'Chuồng Nuôi 05 (Bò Mới Đẻ)', category: 'housing', shortCode: 'Chuồng 05', cowCount: 212, cameraCount: 24, status: 'normal' },
   { id: 'ROTARY', name: 'Trung Tâm Vắt Sữa Mâm Xoay 72 Chỗ', category: 'milking', shortCode: 'Mâm xoay 72', cowCount: 450, cameraCount: 6, status: 'normal' },
   { id: 'T-02', name: 'Khu Cách Ly Thú Y & Gọt Móng T-02', category: 'special', shortCode: 'Cách ly T-02', cowCount: 18, cameraCount: 2, status: 'alert' },
+];
+
+interface HourlyDetectionTrend {
+  time: string;
+  lameness: number;
+  estrus: number;
+  behavior: number;
+  total: number;
+}
+
+const HOURLY_DETECTION_TRENDS: HourlyDetectionTrend[] = [
+  { time: '00:00', lameness: 0, estrus: 2, behavior: 0, total: 2 },
+  { time: '02:00', lameness: 0, estrus: 4, behavior: 0, total: 4 },
+  { time: '04:00', lameness: 1, estrus: 3, behavior: 1, total: 5 },
+  { time: '06:00', lameness: 3, estrus: 1, behavior: 2, total: 6 },
+  { time: '08:00', lameness: 2, estrus: 1, behavior: 2, total: 5 },
+  { time: '10:00', lameness: 1, estrus: 0, behavior: 1, total: 2 },
+  { time: '12:00', lameness: 0, estrus: 0, behavior: 3, total: 3 },
+  { time: '14:00', lameness: 3, estrus: 1, behavior: 1, total: 5 },
+  { time: '16:00', lameness: 1, estrus: 1, behavior: 1, total: 3 },
+  { time: '18:00', lameness: 1, estrus: 2, behavior: 0, total: 3 },
+  { time: '20:00', lameness: 0, estrus: 3, behavior: 0, total: 3 },
+  { time: '22:00', lameness: 0, estrus: 2, behavior: 0, total: 2 },
 ];
 
 interface HealthAlertItem {
@@ -236,7 +263,8 @@ export default function OverviewView({ alerts: _alerts, devices: _devices, onNav
   const [searchQuery, setSearchQuery] = useState<string>('');
   const [selectedCamId, setSelectedCamId] = useState<string>('CAM 05');
   const [queueViewMode, setQueueViewMode] = useState<'cards' | 'table'>('cards');
-  const [activeConsoleTab, setActiveConsoleTab] = useState<'dossier' | 'event_bus'>('dossier');
+  const [showAnalyticsCharts, setShowAnalyticsCharts] = useState<boolean>(true);
+  const [activeConsoleTab, setActiveConsoleTab] = useState<'dossier' | 'event_bus' | 'charts'>('dossier');
 
   const [eventLogs, setEventLogs] = useState<Array<{ id: string; time: string; camId: string; model: string; cowId: string; text: string; level: 'info' | 'warn' | 'crit' }>>([
     { id: 'EV-101', time: '08:42:15', camId: 'CAM 05', model: 'YOLOv8-Pose', cowId: '#VN-8842', text: 'Phát hiện sống lưng cong gù 152° (Sprecher 3.8/5.0). Chi sau phải (RR) chịu tải bất đối xứng.', level: 'crit' },
@@ -452,6 +480,26 @@ export default function OverviewView({ alerts: _alerts, devices: _devices, onNav
               {pendingCount} ca cần xử lý
             </span>
           </div>
+
+          {/* Micro-bar Distribution across Barns */}
+          <div className="py-1">
+            <div className="flex items-end gap-1 h-5 w-full">
+              {BARN_CATALOG.map((b) => (
+                <div key={b.id} className="flex-1 flex flex-col justify-end h-full" title={`${b.shortCode}: ${b.cowCount} con`}>
+                  <div 
+                    className="w-full rounded-t bg-neutral-600 hover:bg-white transition-all"
+                    style={{ height: `${Math.round((b.cowCount / 450) * 100)}%` }}
+                  />
+                </div>
+              ))}
+            </div>
+            <div className="flex justify-between text-[11px] font-mono text-neutral-400 pt-0.5">
+              <span>C01 (420)</span>
+              <span>C05 (212)</span>
+              <span>Mâm xoay (450)</span>
+            </div>
+          </div>
+
           <div className="flex items-center justify-between text-xs text-neutral-400 font-mono pt-1 border-t border-[#242424]">
             <span>24 Camera AI</span>
             <span>7 Phân vùng chuồng</span>
@@ -480,6 +528,30 @@ export default function OverviewView({ alerts: _alerts, devices: _devices, onNav
             </div>
             <span className="text-xs text-neutral-300 font-medium">Cũi ép KVK Box</span>
           </div>
+
+          {/* 7-Day Lameness Trend Sparkline */}
+          <div className="py-1">
+            <div className="h-5 w-full flex items-center">
+              <svg viewBox="0 0 160 20" className="w-full h-full overflow-visible">
+                <line x1="0" y1="10" x2="160" y2="10" stroke="rgba(255,255,255,0.06)" strokeDasharray="2 2" />
+                <path
+                  d="M 5 6 L 30 9 L 55 4 L 80 13 L 105 7 L 130 11 L 155 12"
+                  fill="none"
+                  stroke="#f43f5e"
+                  strokeWidth="2"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                />
+                <circle cx="155" cy="12" r="3" fill="#f43f5e" />
+              </svg>
+            </div>
+            <div className="flex justify-between text-[11px] font-mono text-neutral-400 pt-0.5">
+              <span>T2: 4 ca</span>
+              <span>7 ngày qua</span>
+              <span className="text-rose-400 font-semibold">Hôm nay: 2 ca</span>
+            </div>
+          </div>
+
           <div className="flex items-center justify-between text-xs text-neutral-400 font-mono pt-1 border-t border-[#242424]">
             <span>Theo dõi sàn bê tông</span>
             <span>Ưu tiên gọt móng</span>
@@ -508,6 +580,30 @@ export default function OverviewView({ alerts: _alerts, devices: _devices, onNav
             </div>
             <span className="text-xs text-amber-300 font-medium">1 sốt · 1 giảm ăn</span>
           </div>
+
+          {/* 24h Temperature / Rumination Curve */}
+          <div className="py-1">
+            <div className="h-5 w-full flex items-center">
+              <svg viewBox="0 0 160 20" className="w-full h-full overflow-visible">
+                <line x1="0" y1="10" x2="160" y2="10" stroke="rgba(255,255,255,0.06)" strokeDasharray="2 2" />
+                <path
+                  d="M 5 14 Q 40 6, 80 10 T 120 16 T 155 12"
+                  fill="none"
+                  stroke="#fbbf24"
+                  strokeWidth="2"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                />
+                <circle cx="155" cy="12" r="3" fill="#fbbf24" />
+              </svg>
+            </div>
+            <div className="flex justify-between text-[11px] font-mono text-neutral-400 pt-0.5">
+              <span>00h: 38.5°C</span>
+              <span>Nhai lại: 455p</span>
+              <span className="text-amber-400 font-semibold">1 sốt 39.9°C</span>
+            </div>
+          </div>
+
           <div className="flex items-center justify-between text-xs text-neutral-400 font-mono pt-1 border-t border-[#242424]">
             <span>Camera thân nhiệt</span>
             <span>Cảnh báo sớm máng cỏ</span>
@@ -538,6 +634,26 @@ export default function OverviewView({ alerts: _alerts, devices: _devices, onNav
             </div>
             <span className="text-xs text-amber-300 font-medium">+180% Vận động</span>
           </div>
+
+          {/* 24h Estrus Activity Hourly Spikes */}
+          <div className="py-1">
+            <div className="flex items-end gap-0.5 h-5 w-full">
+              {[1, 2, 4, 3, 2, 1, 0, 1, 0, 1, 2, 3].map((v, idx) => (
+                <div key={idx} className="flex-1 flex flex-col justify-end h-full">
+                  <div
+                    className={`w-full rounded-t ${v >= 3 ? 'bg-amber-300' : 'bg-neutral-600'}`}
+                    style={{ height: `${(v / 4) * 100}%` }}
+                  />
+                </div>
+              ))}
+            </div>
+            <div className="flex justify-between text-[11px] font-mono text-neutral-400 pt-0.5">
+              <span>Đỉnh: 02h-04h</span>
+              <span>24h</span>
+              <span className="text-amber-300 font-semibold">8 lần nhảy/2h</span>
+            </div>
+          </div>
+
           <div className="flex items-center justify-between text-xs text-neutral-400 font-mono pt-1 border-t border-[#242424]">
             <span>Chổi cọ massage</span>
             <span>Thông báo phối giống</span>
@@ -599,18 +715,222 @@ export default function OverviewView({ alerts: _alerts, devices: _devices, onNav
           })}
         </div>
 
-        {/* Right: Quick Action: Open 2D Barn Layout */}
-        <button
-          onClick={handleJumpToHousingBarn}
-          className="px-3 py-1 rounded-md bg-[#1c1c1c] hover:bg-[#262626] border border-[#303030] text-white text-xs font-medium transition flex items-center gap-1.5 cursor-pointer shadow-sm ml-auto"
-          title="Chuyển đến sơ đồ camera chuồng nuôi"
-        >
-          <Video className="w-3.5 h-3.5 text-white" />
-          <span>Sơ Đồ Chuồng Nuôi (166m)</span>
-          <ArrowUpRight className="w-3.5 h-3.5 text-neutral-400" />
-        </button>
+        {/* Right Actions: Analytics Toggle & Open 2D Barn Layout */}
+        <div className="flex items-center gap-2 ml-auto">
+          <button
+            onClick={() => setShowAnalyticsCharts(prev => !prev)}
+            className={`px-3 py-1 rounded-md transition flex items-center gap-1.5 cursor-pointer text-xs font-mono border ${
+              showAnalyticsCharts
+                ? 'bg-white text-black border-white font-bold shadow-sm'
+                : 'bg-[#1c1c1c] text-neutral-300 hover:text-white border-[#303030]'
+            }`}
+          >
+            <BarChart3 className="w-3.5 h-3.5" />
+            <span>Biểu Đồ Số Lượng & Xu Hướng</span>
+            {showAnalyticsCharts ? <ChevronUp className="w-3.5 h-3.5" /> : <ChevronDown className="w-3.5 h-3.5" />}
+          </button>
+
+          <button
+            onClick={handleJumpToHousingBarn}
+            className="px-3 py-1 rounded-md bg-[#1c1c1c] hover:bg-[#262626] border border-[#303030] text-white text-xs font-medium transition flex items-center gap-1.5 cursor-pointer shadow-sm"
+            title="Chuyển đến sơ đồ camera chuồng nuôi"
+          >
+            <Video className="w-3.5 h-3.5 text-white" />
+            <span className="hidden sm:inline">Sơ Đồ Chuồng Nuôi (166m)</span>
+            <ArrowUpRight className="w-3.5 h-3.5 text-neutral-400" />
+          </button>
+        </div>
 
       </section>
+
+      {/* ========================================================================= */}
+      {/* 5.B.2. BENTO ANALYTICS CHARTS: QUANTITY DISTRIBUTION & 24H AI TRENDS      */}
+      {/* ========================================================================= */}
+      {showAnalyticsCharts && (
+        <section className="grid grid-cols-1 lg:grid-cols-12 gap-2.5 rounded-xl bg-[#141414] border border-[#242424] p-3 shrink-0">
+          
+          {/* Bento Card 1 (4 cols): BIỂU ĐỒ SỐ LƯỢNG BÒ THEO PHÂN KHU CHUỒNG */}
+          <div className="lg:col-span-4 flex flex-col gap-2 p-2.5 rounded-lg bg-[#0f1013] border border-[#22242a]">
+            <div className="flex items-center justify-between text-xs pb-1.5 border-b border-[#202227]">
+              <div className="flex items-center gap-1.5 font-semibold text-white">
+                <BarChart3 className="w-3.5 h-3.5 text-white" />
+                <span>Số Lượng Đàn Theo Chuồng</span>
+              </div>
+              <span className="font-mono text-[11px] text-neutral-400">1,840 / 2,050 chỗ (89.8%)</span>
+            </div>
+
+            {/* Horizontal Bar Chart for all 7 Barns */}
+            <div className="space-y-1.5 flex-1 justify-center flex flex-col">
+              {BARN_CATALOG.map(barn => {
+                const percent = Math.round((barn.cowCount / 450) * 100);
+                const hasAlert = (barnAlertCounts[barn.id] || 0) > 0;
+                const isSelected = selectedBarnId === barn.id;
+                return (
+                  <div 
+                    key={barn.id}
+                    onClick={() => handleSelectBarn(barn.id)}
+                    className={`flex items-center gap-2 text-[11px] font-mono cursor-pointer p-1 rounded transition ${
+                      isSelected ? 'bg-[#1e2026] text-white' : 'hover:bg-[#16171c] text-neutral-300'
+                    }`}
+                    title={`Nhấn để lọc theo ${barn.name}`}
+                  >
+                    <span className="w-24 truncate font-medium text-neutral-200">{barn.shortCode}</span>
+                    <div className="flex-1 bg-[#1a1b20] h-3.5 rounded overflow-hidden flex items-center relative">
+                      <div 
+                        className={`h-full transition-all duration-500 rounded ${
+                          isSelected ? 'bg-white' : hasAlert ? 'bg-neutral-300' : 'bg-neutral-500'
+                        }`}
+                        style={{ width: `${percent}%` }}
+                      />
+                      {hasAlert && (
+                        <span className="absolute right-1 text-[11px] font-bold text-rose-400 tabular-nums">
+                          {barnAlertCounts[barn.id]} ca
+                        </span>
+                      )}
+                    </div>
+                    <span className="w-12 text-right font-bold text-white tabular-nums">{barn.cowCount}</span>
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+
+          {/* Bento Card 2 (5 cols): BIỂU ĐỒ DIỆN TÍCH XU HƯỚNG CẢNH BÁO 24 GIỜ */}
+          <div className="lg:col-span-5 flex flex-col gap-2 p-2.5 rounded-lg bg-[#0f1013] border border-[#22242a]">
+            <div className="flex items-center justify-between text-xs pb-1.5 border-b border-[#202227]">
+              <div className="flex items-center gap-1.5 font-semibold text-white">
+                <TrendingUp className="w-3.5 h-3.5 text-white" />
+                <span>Diễn Biến Cảnh Báo AI Theo Giờ (24h)</span>
+              </div>
+              <div className="flex items-center gap-2 text-[11px] font-mono">
+                <span className="flex items-center gap-1 text-rose-400">
+                  <span className="w-1.5 h-1.5 rounded-full bg-rose-500" />
+                  Đau móng
+                </span>
+                <span className="flex items-center gap-1 text-amber-300">
+                  <span className="w-1.5 h-1.5 rounded-full bg-amber-400" />
+                  Động dục
+                </span>
+                <span className="flex items-center gap-1 text-amber-400">
+                  <span className="w-1.5 h-1.5 rounded-full bg-amber-400" />
+                  Bỏ ăn / Sốt
+                </span>
+              </div>
+            </div>
+
+            {/* SVG 24h Multi-series Area Chart */}
+            <div className="flex-1 flex flex-col justify-between pt-1">
+              <svg viewBox="0 0 360 85" className="w-full h-24 overflow-visible">
+                <defs>
+                  <linearGradient id="roseArea" x1="0" y1="0" x2="0" y2="1">
+                    <stop offset="0%" stopColor="#f43f5e" stopOpacity="0.3" />
+                    <stop offset="100%" stopColor="#f43f5e" stopOpacity="0.0" />
+                  </linearGradient>
+                  <linearGradient id="amberArea" x1="0" y1="0" x2="0" y2="1">
+                    <stop offset="0%" stopColor="#fbbf24" stopOpacity="0.25" />
+                    <stop offset="100%" stopColor="#fbbf24" stopOpacity="0.0" />
+                  </linearGradient>
+                </defs>
+
+                {/* Grid lines */}
+                <line x1="0" y1="15" x2="360" y2="15" stroke="rgba(255,255,255,0.05)" strokeDasharray="3 3" />
+                <line x1="0" y1="45" x2="360" y2="45" stroke="rgba(255,255,255,0.05)" strokeDasharray="3 3" />
+                <line x1="0" y1="75" x2="360" y2="75" stroke="rgba(255,255,255,0.08)" />
+
+                {/* Current Hour vertical indicator line (08:00 -> x=130) */}
+                <line x1="130" y1="5" x2="130" y2="75" stroke="#ffffff" strokeWidth="1" strokeDasharray="2 2" opacity="0.4" />
+                <text x="133" y="14" fill="#ffffff" fontSize="11" fontFamily="monospace" opacity="0.8">08:42 Hiện tại</text>
+
+                {/* Estrus Curve & Area (Peaks at night 02:00 -> x=32, val=4, y=25) */}
+                <path
+                  d="M 0 65 L 32 25 L 65 35 L 98 65 L 130 65 L 163 75 L 195 75 L 228 65 L 260 65 L 293 45 L 325 35 L 360 65 L 360 75 L 0 75 Z"
+                  fill="url(#amberArea)"
+                />
+                <path
+                  d="M 0 65 L 32 25 L 65 35 L 98 65 L 130 65 L 163 75 L 195 75 L 228 65 L 260 65 L 293 45 L 325 35 L 360 65"
+                  fill="none"
+                  stroke="#fbbf24"
+                  strokeWidth="1.8"
+                />
+
+                {/* Lameness Curve & Area (Peaks at 06:00 -> x=98, val=3, y=38 & 14:00 -> x=228, val=3, y=38) */}
+                <path
+                  d="M 0 75 L 32 75 L 65 65 L 98 38 L 130 50 L 163 65 L 195 75 L 228 38 L 260 65 L 293 65 L 325 75 L 360 75 L 360 75 L 0 75 Z"
+                  fill="url(#roseArea)"
+                />
+                <path
+                  d="M 0 75 L 32 75 L 65 65 L 98 38 L 130 50 L 163 65 L 195 75 L 228 38 L 260 65 L 293 65 L 325 75 L 360 75"
+                  fill="none"
+                  stroke="#f43f5e"
+                  strokeWidth="2"
+                />
+
+                {/* Key Points */}
+                <circle cx="32" cy="25" r="3" fill="#fbbf24" />
+                <circle cx="98" cy="38" r="3" fill="#f43f5e" />
+                <circle cx="130" cy="50" r="3.5" fill="#f43f5e" stroke="#ffffff" strokeWidth="1" />
+              </svg>
+
+              {/* X Axis Time Labels */}
+              <div className="flex justify-between text-[11px] font-mono text-neutral-400 pt-1 border-t border-[#1f2127]">
+                <span>00:00</span>
+                <span>04:00</span>
+                <span className="text-white font-bold">08:00</span>
+                <span>12:00</span>
+                <span>16:00</span>
+                <span>20:00</span>
+                <span>24:00</span>
+              </div>
+            </div>
+          </div>
+
+          {/* Bento Card 3 (3 cols): CHỈ SỐ SỨC KHỎE & VẬN ĐỘNG ĐÀN */}
+          <div className="lg:col-span-3 flex flex-col gap-2 p-2.5 rounded-lg bg-[#0f1013] border border-[#22242a]">
+            <div className="flex items-center justify-between text-xs pb-1.5 border-b border-[#202227]">
+              <span className="font-semibold text-white">Chỉ Số Tổng Hợp</span>
+              <span className="font-mono text-[11px] text-emerald-400 font-bold">99.2% Chuẩn</span>
+            </div>
+
+            <div className="flex-1 flex flex-col justify-around gap-1.5 py-0.5 text-[11px] font-mono">
+              <div>
+                <div className="flex justify-between text-neutral-300 mb-0.5">
+                  <span>Tỷ lệ bò khỏe mạnh</span>
+                  <span className="text-emerald-400 font-bold tabular-nums">1,835 / 1,840 con</span>
+                </div>
+                <div className="w-full bg-[#1e2026] h-1.5 rounded-full overflow-hidden">
+                  <div className="bg-emerald-400 h-full rounded-full" style={{ width: '99.2%' }} />
+                </div>
+              </div>
+
+              <div>
+                <div className="flex justify-between text-neutral-300 mb-0.5">
+                  <span>Thời gian nhai lại TB</span>
+                  <span className="text-white font-bold tabular-nums">455 phút/ngày</span>
+                </div>
+                <div className="w-full bg-[#1e2026] h-1.5 rounded-full overflow-hidden">
+                  <div className="bg-white h-full rounded-full" style={{ width: '94.8%' }} />
+                </div>
+              </div>
+
+              <div>
+                <div className="flex justify-between text-neutral-300 mb-0.5">
+                  <span>Vận động bước chân TB</span>
+                  <span className="text-white font-bold tabular-nums">8.4 km/ngày</span>
+                </div>
+                <div className="w-full bg-[#1e2026] h-1.5 rounded-full overflow-hidden">
+                  <div className="bg-white h-full rounded-full" style={{ width: '93.3%' }} />
+                </div>
+              </div>
+
+              <div className="pt-1 border-t border-[#1f2127] flex items-center justify-between text-neutral-400">
+                <span>Thời gian can thiệp TB:</span>
+                <span className="text-emerald-400 font-bold tabular-nums">&lt; 28 phút</span>
+              </div>
+            </div>
+          </div>
+
+        </section>
+      )}
 
       {/* ========================================================================= */}
       {/* 5.C & 5.D. MAIN WORKSPACE: CLINICAL QUEUE (40%) + RTSP & DOSSIER (60%)    */}
@@ -1035,6 +1355,18 @@ export default function OverviewView({ alerts: _alerts, devices: _devices, onNav
                   <span>Nhật Ký Sự Kiện AI (Live)</span>
                   <span className="w-1.5 h-1.5 rounded-full bg-neutral-400 animate-pulse ml-0.5" />
                 </button>
+
+                <button
+                  onClick={() => setActiveConsoleTab('charts')}
+                  className={`px-3 py-1 rounded-md text-xs font-semibold transition flex items-center gap-1.5 cursor-pointer border ${
+                    activeConsoleTab === 'charts'
+                      ? 'bg-white text-black border-white font-bold'
+                      : 'bg-[#1c1c1c] text-neutral-400 border-[#2b2b2b] hover:text-white hover:bg-[#252525]'
+                  }`}
+                >
+                  <BarChart3 className="w-3.5 h-3.5" />
+                  <span>Biểu Đồ Xu Hướng 24h</span>
+                </button>
               </div>
 
               <div className="text-xs text-neutral-400 font-mono hidden sm:inline">
@@ -1202,6 +1534,72 @@ export default function OverviewView({ alerts: _alerts, devices: _devices, onNav
                     </span>
                   </div>
                 ))}
+              </div>
+            )}
+
+            {/* TAB 3: HOURLY ANALYTICS & VOLUME CHARTS */}
+            {activeConsoleTab === 'charts' && (
+              <div className="flex-1 overflow-y-auto space-y-2.5 pr-0.5 scrollbar-thin text-xs font-mono">
+                {/* 24-Hour Detailed Bar Breakdown */}
+                <div className="p-2.5 rounded-lg bg-[#101115] border border-[#22242b] space-y-2">
+                  <div className="flex items-center justify-between text-xs">
+                    <span className="font-semibold text-white">Thống Kê Số Lượng Phát Hiện AI Theo Từng Khung Giờ (24h)</span>
+                    <span className="text-neutral-400">Tổng cộng: 39 lượt phân tích</span>
+                  </div>
+
+                  {/* 12 Time Bars */}
+                  <div className="grid grid-cols-12 gap-1.5 h-20 items-end pt-2">
+                    {HOURLY_DETECTION_TRENDS.map((h) => {
+                      const maxVal = 6;
+                      const lH = (h.lameness / maxVal) * 100;
+                      const eH = (h.estrus / maxVal) * 100;
+                      const bH = (h.behavior / maxVal) * 100;
+                      return (
+                        <div key={h.time} className="flex flex-col items-center gap-1 h-full justify-end group relative">
+                          <div className="w-full flex flex-col justify-end gap-0.5 h-14 bg-[#181920] rounded-t p-0.5">
+                            {h.lameness > 0 && (
+                              <div className="w-full bg-rose-500 rounded-t" style={{ height: `${lH}%` }} title={`Đau móng: ${h.lameness}`} />
+                            )}
+                            {h.estrus > 0 && (
+                              <div className="w-full bg-amber-400 rounded-t" style={{ height: `${eH}%` }} title={`Động dục: ${h.estrus}`} />
+                            )}
+                            {h.behavior > 0 && (
+                              <div className="w-full bg-amber-300 rounded-t" style={{ height: `${bH}%` }} title={`Sốt/Giảm ăn: ${h.behavior}`} />
+                            )}
+                          </div>
+                          <span className="text-[11px] text-neutral-400 tabular-nums">{h.time.slice(0, 2)}h</span>
+                        </div>
+                      );
+                    })}
+                  </div>
+
+                  <div className="flex items-center justify-between text-[11px] pt-1.5 border-t border-[#1e2027] text-neutral-400">
+                    <span className="flex items-center gap-1">
+                      <span className="w-2 h-2 rounded bg-rose-500" />
+                      <span>Đau móng: 11 ca</span>
+                    </span>
+                    <span className="flex items-center gap-1">
+                      <span className="w-2 h-2 rounded bg-amber-400" />
+                      <span>Động dục: 18 lượt</span>
+                    </span>
+                    <span className="flex items-center gap-1">
+                      <span className="w-2 h-2 rounded bg-amber-300" />
+                      <span>Sốt & Máng: 10 cảnh báo</span>
+                    </span>
+                  </div>
+                </div>
+
+                {/* Herd Capacity Grid */}
+                <div className="grid grid-cols-2 gap-2 text-[11px]">
+                  <div className="p-2 rounded bg-[#101115] border border-[#22242b] flex items-center justify-between">
+                    <span className="text-neutral-400">Tỷ lệ chính xác nhận diện YOLOv8:</span>
+                    <span className="text-emerald-400 font-bold tabular-nums">99.4%</span>
+                  </div>
+                  <div className="p-2 rounded bg-[#101115] border border-[#22242b] flex items-center justify-between">
+                    <span className="text-neutral-400">Độ trễ xử lý RTSP Edge AI:</span>
+                    <span className="text-white font-bold tabular-nums">24ms</span>
+                  </div>
+                </div>
               </div>
             )}
 
