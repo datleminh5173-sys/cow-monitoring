@@ -10,7 +10,9 @@ import {
   RotateCcw, 
   Radio,
   FileText,
-  Clock
+  Clock,
+  LayoutGrid,
+  List
 } from 'lucide-react';
 import { CowAlert, Device } from '../types';
 
@@ -233,6 +235,7 @@ export default function OverviewView({ alerts: _alerts, devices: _devices, onNav
   const [selectedAlertId, setSelectedAlertId] = useState<string>('ALT-8842');
   const [searchQuery, setSearchQuery] = useState<string>('');
   const [selectedCamId, setSelectedCamId] = useState<string>('CAM 05');
+  const [queueViewMode, setQueueViewMode] = useState<'cards' | 'table'>('cards');
   const [activeConsoleTab, setActiveConsoleTab] = useState<'dossier' | 'event_bus'>('dossier');
 
   const [eventLogs, setEventLogs] = useState<Array<{ id: string; time: string; camId: string; model: string; cowId: string; text: string; level: 'info' | 'warn' | 'crit' }>>([
@@ -620,32 +623,63 @@ export default function OverviewView({ alerts: _alerts, devices: _devices, onNav
         <section className="lg:col-span-5 flex flex-col rounded-xl bg-[#141414] border border-[#242424] p-3 gap-2 overflow-hidden">
           
           {/* Header & Sub-category Filter Tabs */}
-          <div className="flex flex-wrap items-center justify-between pb-1.5 border-b border-[#242424] gap-1.5">
+          <div className="flex flex-wrap items-center justify-between pb-2 border-b border-[#242424] gap-2">
             <div className="flex items-center gap-1.5">
               <Activity className="w-3.5 h-3.5 text-white" />
-              <span className="font-semibold text-white text-xs">Hàng Đợi Ca Bệnh ({filteredAlerts.length})</span>
+              <span className="font-semibold text-white text-xs">Hàng Đợi Ca Bệnh</span>
+              <span className="px-1.5 py-0.2 rounded-full bg-[#202020] text-neutral-300 text-[11px] font-mono">
+                {filteredAlerts.length}
+              </span>
             </div>
 
-            {/* Category Filter Pills (Monochrome) */}
-            <div className="flex items-center gap-1 text-xs font-medium">
-              {[
-                { id: 'all', label: 'Tất cả' },
-                { id: 'lameness', label: 'Đau móng' },
-                { id: 'behavior', label: 'Ăn & Sốt' },
-                { id: 'estrus', label: 'Động dục' }
-              ].map(cat => (
+            <div className="flex items-center gap-1.5">
+              {/* Category Filter Pills (Monochrome) */}
+              <div className="flex items-center gap-1 text-xs font-medium">
+                {[
+                  { id: 'all', label: 'Tất cả' },
+                  { id: 'lameness', label: 'Đau móng' },
+                  { id: 'behavior', label: 'Ăn & Sốt' },
+                  { id: 'estrus', label: 'Động dục' }
+                ].map(cat => (
+                  <button
+                    key={cat.id}
+                    onClick={() => handleSelectCategory(cat.id as any)}
+                    className={`px-2 py-0.5 rounded-md transition cursor-pointer text-[11px] border ${
+                      selectedCategory === cat.id
+                        ? 'bg-white text-black border-white font-semibold shadow-sm'
+                        : 'bg-[#1a1a1a] text-neutral-400 border-transparent hover:text-white hover:bg-[#222222]'
+                    }`}
+                  >
+                    {cat.label}
+                  </button>
+                ))}
+              </div>
+
+              {/* View Switcher: Cards vs Table */}
+              <div className="flex items-center p-0.5 bg-[#0e0e0e] border border-[#262626] rounded-md text-[11px]">
                 <button
-                  key={cat.id}
-                  onClick={() => handleSelectCategory(cat.id as any)}
-                  className={`px-2.5 py-0.5 rounded-md transition cursor-pointer text-xs border ${
-                    selectedCategory === cat.id
-                      ? 'bg-white text-black border-white font-semibold'
-                      : 'bg-[#1c1c1c] text-neutral-400 border-transparent hover:text-white hover:bg-[#252525]'
+                  onClick={() => setQueueViewMode('cards')}
+                  title="Chế độ Thẻ Bento"
+                  className={`p-1 rounded transition cursor-pointer ${
+                    queueViewMode === 'cards'
+                      ? 'bg-[#262626] text-white shadow-sm'
+                      : 'text-neutral-400 hover:text-white'
                   }`}
                 >
-                  {cat.label}
+                  <LayoutGrid className="w-3.5 h-3.5" />
                 </button>
-              ))}
+                <button
+                  onClick={() => setQueueViewMode('table')}
+                  title="Chế độ Bảng Triage"
+                  className={`p-1 rounded transition cursor-pointer ${
+                    queueViewMode === 'table'
+                      ? 'bg-[#262626] text-white shadow-sm'
+                      : 'text-neutral-400 hover:text-white'
+                  }`}
+                >
+                  <List className="w-3.5 h-3.5" />
+                </button>
+              </div>
             </div>
           </div>
 
@@ -657,7 +691,7 @@ export default function OverviewView({ alerts: _alerts, devices: _devices, onNav
               placeholder="Tra cứu thẻ tai hoặc vị trí (VD: 8842, 7612)..."
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
-              className="w-full bg-[#0e0e0e] border border-[#2a2a2a] rounded-md pl-8 pr-7 py-1 text-xs text-white placeholder-neutral-500 focus:outline-none focus:border-neutral-400 transition"
+              className="w-full bg-[#0e0e0e] border border-[#2a2a2a] rounded-md pl-8 pr-7 py-1 text-xs text-white placeholder-neutral-500 focus:outline-none focus:border-neutral-400 transition font-mono"
             />
             {searchQuery && (
               <button onClick={() => setSearchQuery('')} className="absolute right-2 top-2 text-neutral-400 hover:text-white">
@@ -666,8 +700,8 @@ export default function OverviewView({ alerts: _alerts, devices: _devices, onNav
             )}
           </div>
 
-          {/* Alert Cards with Monochrome Accents */}
-          <div className="flex-1 overflow-y-auto space-y-2 pr-0.5 scrollbar-thin min-h-[220px]">
+          {/* Alert Queue Body */}
+          <div className="flex-1 overflow-y-auto pr-0.5 scrollbar-thin min-h-[220px]">
             {filteredAlerts.length === 0 ? (
               <div className="h-full flex flex-col items-center justify-center p-3 text-center rounded-lg bg-[#0e0e0e] border border-[#222222] gap-1">
                 <ShieldCheck className="w-5 h-5 text-white" />
@@ -680,76 +714,196 @@ export default function OverviewView({ alerts: _alerts, devices: _devices, onNav
                   Xem tất cả phân vùng &gt;
                 </button>
               </div>
+            ) : queueViewMode === 'cards' ? (
+              /* ============================================================== */
+              /* 1. MODERN BENTO TRIAGE FEED (NO CLICHÉ LEFT STRIPES)           */
+              /* ============================================================== */
+              <div className="space-y-2">
+                {filteredAlerts.map(item => {
+                  const isSelected = selectedAlertId === item.id;
+                  const isResolved = item.status === 'resolved';
+                  const isSevere = item.type === 'lameness' || (item.details.bodyTemp !== undefined && item.details.bodyTemp >= 39.5);
+
+                  const scoreColor = isSevere
+                    ? 'text-rose-400'
+                    : item.type === 'estrus'
+                      ? 'text-amber-300'
+                      : 'text-amber-400';
+
+                  return (
+                    <div
+                      key={item.id}
+                      onClick={() => handleSelectAlert(item)}
+                      className={`p-2.5 rounded-lg border text-left transition-all cursor-pointer flex flex-col gap-1.5 ${
+                        isSelected
+                          ? 'bg-[#1e2026] border-[#444854] text-white'
+                          : isResolved
+                            ? 'bg-[#101114] border-[#1d1f24] text-neutral-500 opacity-60'
+                            : 'bg-[#15161a] hover:bg-[#1a1c21] border-[#25272e] hover:border-[#383a42] text-neutral-200'
+                      }`}
+                    >
+                      {/* Top Header: Severity Pill + Cow ID + Barn + Time */}
+                      <div className="flex items-center justify-between gap-2">
+                        <div className="flex items-center gap-1.5 min-w-0">
+                          {/* Priority Pill */}
+                          {isResolved ? (
+                            <span className="px-1.5 py-0.5 rounded text-[11px] font-mono font-semibold bg-[#162319] text-emerald-400 border border-emerald-500/30">
+                              ĐÃ KHÁM
+                            </span>
+                          ) : isSevere ? (
+                            <span className="px-1.5 py-0.5 rounded text-[11px] font-mono font-semibold bg-[#2a1416] text-rose-400 border border-rose-500/30 flex items-center gap-1">
+                              <span className="w-1.5 h-1.5 rounded-full bg-rose-500 animate-pulse" />
+                              <span>CẤP ĐỘ 4</span>
+                            </span>
+                          ) : item.type === 'estrus' ? (
+                            <span className="px-1.5 py-0.5 rounded text-[11px] font-mono font-semibold bg-[#2b2413] text-amber-300 border border-amber-500/30 flex items-center gap-1">
+                              <span className="w-1.5 h-1.5 rounded-full bg-amber-400" />
+                              <span>ĐỘNG DỤC</span>
+                            </span>
+                          ) : (
+                            <span className="px-1.5 py-0.5 rounded text-[11px] font-mono font-semibold bg-[#262215] text-amber-400 border border-amber-500/30 flex items-center gap-1">
+                              <span className="w-1.5 h-1.5 rounded-full bg-amber-400" />
+                              <span>GIÁM SÁT</span>
+                            </span>
+                          )}
+
+                          {/* Cow ID */}
+                          <span className="font-bold font-mono text-white text-xs tabular-nums tracking-tight flex items-center gap-1">
+                            {isSelected && <span className="w-1.5 h-1.5 rounded-full bg-white" />}
+                            #{item.cowId}
+                          </span>
+
+                          {/* RFID */}
+                          <span className="text-neutral-400 font-mono text-[11px] tabular-nums hidden sm:inline">
+                            {item.rfidTag}
+                          </span>
+                        </div>
+
+                        {/* Right: Barn Location Chip & Time */}
+                        <div className="flex items-center gap-2 shrink-0 text-xs font-mono">
+                          <span className="px-1.5 py-0.5 rounded bg-[#1f2025] text-neutral-300 border border-[#2c2e35] text-[11px]">
+                            {item.barnName.split('(')[0].trim()}
+                          </span>
+                          <span className="text-neutral-400 text-[11px] tabular-nums flex items-center gap-1">
+                            <Clock className="w-3 h-3 text-neutral-500" />
+                            <span>{item.timestamp}</span>
+                          </span>
+                        </div>
+                      </div>
+
+                      {/* Middle: Clinical Finding */}
+                      <div className="text-xs text-neutral-200 font-medium leading-snug">
+                        {item.title}
+                      </div>
+
+                      {/* Bottom Footer: AI Telemetry Chips & Action Cue */}
+                      <div className="flex flex-wrap items-center justify-between gap-1.5 pt-1.5 border-t border-[#22242a] text-xs">
+                        <div className="flex items-center gap-1.5 flex-wrap">
+                          {/* Score Metric Chip */}
+                          <span className={`px-2 py-0.5 rounded text-[11px] font-mono font-semibold border ${
+                            isSevere
+                              ? 'bg-[#221315] text-rose-400 border-rose-500/30'
+                              : item.type === 'estrus'
+                                ? 'bg-[#241e12] text-amber-300 border-amber-500/30'
+                                : 'bg-[#221d12] text-amber-400 border-amber-500/30'
+                          }`}>
+                            {item.scoreLabel}
+                          </span>
+
+                          {/* Camera / AI Source Chip */}
+                          <span className="px-1.5 py-0.5 rounded bg-[#18191d] text-neutral-400 border border-[#272930] text-[11px] font-mono">
+                            {item.camId} · {item.type === 'lameness' ? 'YOLOv8-Pose' : item.type === 'estrus' ? 'Behavior AI' : 'Thermal-IR'}
+                          </span>
+                        </div>
+
+                        {/* Action Status Cue */}
+                        <div className="flex items-center gap-1 text-[11px] font-mono">
+                          {isResolved ? (
+                            <span className="text-emerald-400 font-medium flex items-center gap-1">
+                              <CheckCircle2 className="w-3 h-3" />
+                              <span>Đã xử lý</span>
+                            </span>
+                          ) : (
+                            <span className="text-neutral-400 hover:text-white flex items-center gap-0.5 transition cursor-pointer">
+                              <span>Khám lâm sàng</span>
+                              <ArrowUpRight className="w-3 h-3 text-neutral-400" />
+                            </span>
+                          )}
+                        </div>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
             ) : (
-              filteredAlerts.map(item => {
-                const isSelected = selectedAlertId === item.id;
-                const isResolved = item.status === 'resolved';
+              /* ============================================================== */
+              /* 2. DENSE INDUSTRIAL TRIAGE LEDGER (TABLE MODE)                 */
+              /* ============================================================== */
+              <div className="border border-[#26282e] rounded-lg overflow-hidden divide-y divide-[#202227] bg-[#121316]">
+                {/* Table Header */}
+                <div className="grid grid-cols-12 gap-2 px-2.5 py-1.5 bg-[#0e0f12] text-[11px] font-mono text-neutral-400 font-semibold uppercase">
+                  <div className="col-span-4">Mã Bò / Cấp Độ</div>
+                  <div className="col-span-5">Chẩn Đoán Lâm Sàng</div>
+                  <div className="col-span-3 text-right">Chỉ Số & Giờ</div>
+                </div>
 
-                const isSevere = item.type === 'lameness' || (item.details.bodyTemp !== undefined && item.details.bodyTemp >= 39.5);
-                const stripeBorder = isSevere
-                  ? 'border-l-[3px] border-l-rose-500'
-                  : item.type === 'estrus'
-                    ? 'border-l-[3px] border-l-amber-300'
-                    : 'border-l-[3px] border-l-amber-400';
+                {/* Table Rows */}
+                {filteredAlerts.map(item => {
+                  const isSelected = selectedAlertId === item.id;
+                  const isResolved = item.status === 'resolved';
+                  const isSevere = item.type === 'lameness' || (item.details.bodyTemp !== undefined && item.details.bodyTemp >= 39.5);
 
-                const scoreColor = isSevere
-                  ? 'text-rose-400'
-                  : item.type === 'estrus'
-                    ? 'text-amber-300'
-                    : 'text-amber-400';
+                  const scoreColor = isSevere
+                    ? 'text-rose-400'
+                    : item.type === 'estrus'
+                      ? 'text-amber-300'
+                      : 'text-amber-400';
 
-                return (
-                  <div
-                    key={item.id}
-                    onClick={() => handleSelectAlert(item)}
-                    className={`p-2.5 rounded-lg border text-left transition cursor-pointer flex flex-col gap-1.5 ${stripeBorder} ${
-                      isSelected
-                        ? 'bg-[#222222] border-[#444444] shadow-sm text-white'
-                        : (isResolved
-                            ? 'bg-[#101010] border-[#1f1f1f] text-neutral-500 opacity-60'
-                            : 'bg-[#181818] hover:bg-[#1f1f1f] border-[#292929] text-neutral-200')
-                    }`}
-                  >
-                    {/* Top Row: Cow ID, RFID, Barn, Time */}
-                    <div className="flex items-center justify-between text-xs">
-                      <div className="flex items-center gap-2">
-                        <span className="font-bold font-mono text-white text-sm tabular-nums">#{item.cowId}</span>
-                        <span className="text-neutral-400 font-mono text-xs tabular-nums">RFID: {item.rfidTag}</span>
-                      </div>
-                      <div className="flex items-center gap-1.5 text-xs font-mono text-neutral-400 tabular-nums">
-                        <Clock className="w-3.5 h-3.5 text-neutral-500" />
-                        <span>{item.timestamp}</span>
-                      </div>
-                    </div>
-
-                    {/* Middle Row: Pathology Title */}
-                    <div className="text-xs font-medium text-neutral-200 line-clamp-2 leading-snug">
-                      {item.title}
-                    </div>
-
-                    {/* Bottom Row: Score Label, Barn location, Resolution Pill */}
-                    <div className="flex items-center justify-between pt-1 border-t border-[#242424] text-xs">
-                      <span className="text-xs text-neutral-400 truncate max-w-[170px]">
-                        {item.barnName}
-                      </span>
-
-                      <div className="flex items-center gap-2">
-                        <span className={`font-mono font-semibold text-xs tabular-nums ${scoreColor}`}>
-                          {item.scoreLabel}
-                        </span>
-
-                        <span className={`px-2 py-0.5 rounded text-xs font-mono border ${
+                  return (
+                    <div
+                      key={item.id}
+                      onClick={() => handleSelectAlert(item)}
+                      className={`grid grid-cols-12 gap-2 px-2.5 py-2 text-xs items-center cursor-pointer transition ${
+                        isSelected
+                          ? 'bg-[#1e2026] text-white font-medium'
+                          : isResolved
+                            ? 'bg-[#101114] text-neutral-500 opacity-60'
+                            : 'hover:bg-[#18191e] text-neutral-300'
+                      }`}
+                    >
+                      {/* Col 1: Cow ID & Priority Dot */}
+                      <div className="col-span-4 flex items-center gap-1.5 min-w-0 font-mono">
+                        <span className={`w-1.5 h-1.5 rounded-full shrink-0 ${
                           isResolved
-                            ? 'bg-[#142318] text-emerald-400 border-emerald-500/30'
-                            : 'bg-[#241314] text-rose-400 border-rose-500/30 font-medium'
-                        }`}>
-                          {isResolved ? 'Đã khám' : 'Cần xử lý'}
+                            ? 'bg-emerald-400'
+                            : isSevere
+                              ? 'bg-rose-500 animate-pulse'
+                              : 'bg-amber-400'
+                        }`} />
+                        <span className="font-bold text-white tabular-nums truncate">#{item.cowId}</span>
+                        <span className="text-[11px] text-neutral-400 hidden sm:inline truncate">
+                          ({item.barnName.split('(')[0].trim()})
                         </span>
                       </div>
+
+                      {/* Col 2: Clinical Finding */}
+                      <div className="col-span-5 truncate text-neutral-200 text-xs">
+                        {item.title}
+                      </div>
+
+                      {/* Col 3: Score & Timestamp */}
+                      <div className="col-span-3 text-right font-mono text-xs tabular-nums">
+                        <div className={`font-semibold ${scoreColor}`}>
+                          {item.scoreLabel.split('/')[0].trim()}
+                        </div>
+                        <div className="text-[11px] text-neutral-400">
+                          {item.timestamp}
+                        </div>
+                      </div>
                     </div>
-                  </div>
-                );
-              })
+                  );
+                })}
+              </div>
             )}
           </div>
 
