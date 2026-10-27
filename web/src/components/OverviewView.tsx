@@ -4,9 +4,6 @@ import {
   Video, 
   Activity, 
   CheckCircle2, 
-  Eye, 
-  Grid, 
-  Thermometer, 
   X, 
   ArrowUpRight, 
   ShieldCheck, 
@@ -236,9 +233,6 @@ export default function OverviewView({ alerts: _alerts, devices: _devices, onNav
   const [selectedAlertId, setSelectedAlertId] = useState<string>('ALT-8842');
   const [searchQuery, setSearchQuery] = useState<string>('');
   const [selectedCamId, setSelectedCamId] = useState<string>('CAM 05');
-  const [showSkeleton, setShowSkeleton] = useState<boolean>(true);
-  const [showGrid, setShowGrid] = useState<boolean>(false);
-  const [showThermal, setShowThermal] = useState<boolean>(false);
   const [activeConsoleTab, setActiveConsoleTab] = useState<'dossier' | 'event_bus'>('dossier');
 
   const [eventLogs, setEventLogs] = useState<Array<{ id: string; time: string; camId: string; model: string; cowId: string; text: string; level: 'info' | 'warn' | 'crit' }>>([
@@ -813,89 +807,6 @@ export default function OverviewView({ alerts: _alerts, devices: _devices, onNav
                 <span className="font-mono text-emerald-400 tabular-nums">{currentCamera.fps}</span>
               </div>
 
-              {/* AI Skeleton Keypoint Overlays */}
-              {showSkeleton && (
-                <div className="absolute inset-0 pointer-events-none">
-                  {currentCamera.id === 'CAM 05' || currentAlert.type === 'lameness' ? (
-                    /* YOLOv8-Pose Gait Analysis */
-                    <div className="absolute top-[8%] left-4 right-4 sm:right-auto sm:left-[22%] sm:w-[275px] h-[175px] pointer-events-none">
-                      <div className="absolute -top-6 left-0 bg-black/90 border border-white/30 text-white text-xs font-medium px-2.5 py-0.5 rounded-md flex items-center gap-2 whitespace-nowrap shadow-md">
-                        <span className="font-semibold font-mono text-white">#{currentAlert.cowId}</span>
-                        <span className="text-neutral-400 font-mono tabular-nums">{currentAlert.details.ocrConfidence || '99.4%'}</span>
-                        <span className="text-rose-400 font-semibold pl-1.5 border-l border-neutral-700 font-mono tabular-nums">
-                          {currentAlert.scoreLabel}
-                        </span>
-                      </div>
-
-                      <svg className="w-full h-full overflow-visible" viewBox="0 0 320 210">
-                        <rect x="0" y="0" width="320" height="210" rx="12" stroke="#ffffff" strokeWidth="1.5" strokeDasharray="5 3" fill="rgba(255,255,255,0.05)" />
-                        <path d="M 45 75 Q 155 38 265 70" fill="none" stroke="#ffffff" strokeDasharray="4,3" strokeWidth="2.2" />
-                        <circle cx="45" cy="75" fill="#ffffff" r="4" />
-                        <circle cx="100" cy="58" fill="#ffffff" r="4" />
-                        <circle cx="155" cy="48" fill="#ffffff" r="5" />
-                        <circle cx="210" cy="58" fill="#ffffff" r="4" />
-                        <circle cx="265" cy="70" fill="#ffffff" r="4" />
-
-                        <line stroke="#aaaaaa" strokeWidth="2" x1="68" x2="62" y1="75" y2="165" />
-                        <circle cx="62" cy="165" fill="#ffffff" r="3.5" />
-                        <line stroke="#aaaaaa" strokeWidth="2" x1="90" x2="95" y1="75" y2="168" />
-                        <circle cx="95" cy="168" fill="#ffffff" r="3.5" />
-                        <line stroke="#aaaaaa" strokeWidth="2" x1="230" x2="225" y1="70" y2="170" />
-                        <circle cx="225" cy="170" fill="#ffffff" r="3.5" />
-
-                        {/* Affected Right Rear Limb - Red Indicator */}
-                        <line stroke="#ef4444" strokeWidth="2.5" x1="250" x2="258" y1="70" y2="168" />
-                        <circle cx="258" cy="168" fill="#ef4444" r="5.5" stroke="#ffffff" strokeWidth="1.5" />
-                      </svg>
-
-                      {/* Spine curvature annotation pill */}
-                      <div className="absolute bottom-1.5 left-1/2 -translate-x-1/2 bg-black/90 text-white text-xs px-2.5 py-0.5 rounded-md border border-[#383838] font-mono tabular-nums whitespace-nowrap shadow-sm">
-                        Lưng cong 152° (Chuẩn: 175°)
-                      </div>
-                    </div>
-                  ) : currentAlert.type === 'estrus' ? (
-                    /* Estrus Crossover Bounding Box */
-                    <div className="absolute top-[10%] left-6 right-6 sm:left-[20%] sm:w-[280px] h-[170px] pointer-events-none">
-                      <div className="absolute -top-6 left-0 bg-black/90 border border-amber-500/40 text-white text-xs font-medium px-2.5 py-0.5 rounded-md flex items-center gap-2 whitespace-nowrap shadow-md">
-                        <span className="font-semibold font-mono text-white">#{currentAlert.cowId}</span>
-                        <span className="text-amber-300 font-semibold pl-1.5 border-l border-neutral-700">
-                          Động dục chu kỳ 8 lần/2h
-                        </span>
-                      </div>
-                      <div className="w-full h-full border-2 border-dashed border-amber-300/60 rounded-xl bg-amber-400/5" />
-                      <div className="absolute bottom-1.5 right-1.5 bg-black/90 text-amber-300 text-xs px-2 py-0.5 rounded-md border border-amber-500/40 font-mono tabular-nums">
-                        Vận động: +180%
-                      </div>
-                    </div>
-                  ) : (
-                    /* Fever / Feeding Anomaly Bounding Box */
-                    <div className="absolute top-[10%] left-6 right-6 sm:left-[20%] sm:w-[280px] h-[170px] pointer-events-none">
-                      <div className="absolute -top-6 left-0 bg-black/90 border border-rose-500/40 text-white text-xs font-medium px-2.5 py-0.5 rounded-md flex items-center gap-2 whitespace-nowrap shadow-md">
-                        <span className="font-semibold font-mono text-white">#{currentAlert.cowId}</span>
-                        <span className="text-rose-400 font-semibold pl-1.5 border-l border-neutral-700">
-                          {currentAlert.details.bodyTemp ? `Thân nhiệt: ${currentAlert.details.bodyTemp}°C` : 'Bỏ ăn máng TMR'}
-                        </span>
-                      </div>
-                      <div className="w-full h-full border-2 border-dashed border-rose-500/40 rounded-xl bg-rose-500/5" />
-                    </div>
-                  )}
-                </div>
-              )}
-
-              {/* Optional Thermal Vision Overlay (Grayscale contrast) */}
-              {showThermal && (
-                <div className="absolute inset-0 bg-white/10 pointer-events-none mix-blend-screen flex items-end p-2.5">
-                  <div className="bg-black/90 px-2.5 py-1 rounded-md border border-[#383838] text-white text-xs font-mono">
-                    Thân nhiệt bề mặt: {currentAlert.details.bodyTemp || 38.6}°C
-                  </div>
-                </div>
-              )}
-
-              {/* Optional Photogrammetry Grid Overlay */}
-              {showGrid && (
-                <div className="absolute inset-0 bg-[linear-gradient(to_right,#ffffff0a_1px,transparent_1px),linear-gradient(to_bottom,#ffffff0a_1px,transparent_1px)] bg-[size:32px_32px] pointer-events-none" />
-              )}
-
               {/* Bottom Right Zoom OSD */}
               <div className="absolute bottom-2.5 right-2.5 bg-black/85 backdrop-blur-sm px-2.5 py-1 rounded-md border border-[#383838] text-xs text-white flex items-center gap-1.5">
                 <span className="w-1.5 h-1.5 rounded-full bg-white" />
@@ -905,46 +816,17 @@ export default function OverviewView({ alerts: _alerts, devices: _devices, onNav
               </div>
             </div>
 
-            {/* Controls Bar & Camera Selectors (Monochrome Buttons) */}
+            {/* Controls Bar & Camera Selectors */}
             <div className="px-3 py-1.5 bg-[#101010] border-t border-[#242424] flex flex-wrap items-center justify-between gap-2 text-xs">
               
-              {/* Feature Toggles */}
-              <div className="flex items-center gap-1.5">
-                <button
-                  onClick={() => setShowSkeleton(prev => !prev)}
-                  className={`px-3 py-1 rounded-md border font-medium flex items-center gap-1.5 cursor-pointer transition ${
-                    showSkeleton
-                      ? 'bg-white text-black border-white shadow-sm font-semibold'
-                      : 'bg-[#1c1c1c] border-[#2b2b2b] text-neutral-300 hover:text-white hover:bg-[#252525]'
-                  }`}
-                >
-                  <Eye className="w-3.5 h-3.5" />
-                  <span>Khung xương AI</span>
-                </button>
-
-                <button
-                  onClick={() => setShowGrid(prev => !prev)}
-                  className={`px-3 py-1 rounded-md border font-medium flex items-center gap-1.5 cursor-pointer transition ${
-                    showGrid
-                      ? 'bg-white text-black border-white shadow-sm font-semibold'
-                      : 'bg-[#1c1c1c] border-[#2b2b2b] text-neutral-300 hover:text-white hover:bg-[#252525]'
-                  }`}
-                >
-                  <Grid className="w-3.5 h-3.5" />
-                  <span>Lưới trắc lượng</span>
-                </button>
-
-                <button
-                  onClick={() => setShowThermal(prev => !prev)}
-                  className={`px-3 py-1 rounded-md border font-medium flex items-center gap-1.5 cursor-pointer transition ${
-                    showThermal
-                      ? 'bg-white text-black border-white shadow-sm font-semibold'
-                      : 'bg-[#1c1c1c] border-[#2b2b2b] text-neutral-300 hover:text-white hover:bg-[#252525]'
-                  }`}
-                >
-                  <Thermometer className="w-3.5 h-3.5" />
-                  <span>Nhiệt hồng ngoại</span>
-                </button>
+              {/* Camera Stream Telemetry */}
+              <div className="flex items-center gap-2 text-neutral-400 font-mono text-[11px]">
+                <span className="w-2 h-2 rounded-full bg-emerald-400" />
+                <span className="text-white font-medium">{currentCamera.title}</span>
+                <span className="text-neutral-600">·</span>
+                <span className="text-neutral-400">{currentCamera.resolution}</span>
+                <span className="text-neutral-600">·</span>
+                <span className="text-neutral-400">{currentCamera.aiBadge}</span>
               </div>
 
               {/* Camera Angle Selector Pills (Monochrome) */}
