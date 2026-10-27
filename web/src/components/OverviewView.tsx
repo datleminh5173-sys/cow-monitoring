@@ -473,25 +473,25 @@ export default function OverviewView({
   };
 
   return (
-    <div className="flex-1 flex flex-col h-full bg-[#080A0F] text-slate-100 overflow-y-auto select-none font-sans p-3 md:p-4 gap-3.5 selection:bg-cyan-500/20 selection:text-cyan-300 relative">
+    <div className="flex-1 flex flex-col h-full bg-[#080A0F] text-slate-100 overflow-y-auto select-none font-sans p-2.5 lg:p-3 gap-2.5 selection:bg-cyan-500/20 selection:text-cyan-300 relative">
       
       {/* ========================================================================= */}
       {/* 1. TOP AMBIENT BAR (LIQUID GLASS + KINETIC TELEMETRY + CALM MINIMALISM)   */}
       {/* ========================================================================= */}
-      <header className="relative z-10 flex flex-wrap items-center justify-between gap-3 p-3.5 rounded-2xl bg-[#0B0E16]/85 backdrop-blur-xl border border-[#1E2638] shadow-[inset_0_1px_0_rgba(255,255,255,0.06)] shrink-0">
+      <header className="relative z-10 flex flex-wrap items-center justify-between gap-2.5 px-3 py-2 rounded-xl bg-[#0B0E16]/85 backdrop-blur-xl border border-[#1E2638] shadow-[inset_0_1px_0_rgba(255,255,255,0.06)] shrink-0">
         
         {/* Left: Clear H1 Title & Live Telemetry Ticker */}
-        <div className="flex items-center gap-3">
-          <div className="flex items-center gap-2 px-3 py-1.5 rounded-xl bg-cyan-950/40 border border-[#183B4E] text-cyan-300 text-[13px] font-semibold">
+        <div className="flex items-center gap-2.5">
+          <div className="flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-cyan-950/40 border border-[#183B4E] text-cyan-300 text-xs font-semibold">
             <span className="w-2 h-2 rounded-full bg-cyan-400 animate-pulse" />
             <span>BOVINE-VISION AI</span>
           </div>
 
-          <h1 className="text-base font-bold text-white tracking-tight flex items-center gap-2">
+          <h1 className="text-sm font-bold text-white tracking-tight flex items-center gap-2">
             <span>Tổng Quan Giám Sát Đàn Bò</span>
           </h1>
 
-          <div className="hidden xl:flex items-center gap-2 text-[13px] text-slate-400 font-mono tabular-nums">
+          <div className="hidden xl:flex items-center gap-2 text-xs text-slate-400 font-mono tabular-nums">
             <span className="text-slate-600">·</span>
             <span className="text-slate-300">[TRỰC TIẾP {currentCamera.id}]</span>
             <span className="text-slate-600">·</span>
@@ -502,10 +502,10 @@ export default function OverviewView({
         </div>
 
         {/* Center: Barn Segmented Filter Pills */}
-        <div className="flex items-center gap-1.5 overflow-x-auto text-[13px] font-medium py-0.5 scrollbar-none flex-nowrap">
+        <div className="flex items-center gap-1 overflow-x-auto text-xs font-medium py-0.5 scrollbar-none flex-nowrap">
           <button
             onClick={() => handleSelectBarn('ALL')}
-            className={`px-3 py-1.5 rounded-xl transition flex items-center gap-1.5 cursor-pointer whitespace-nowrap shrink-0 ${
+            className={`px-2.5 py-1 rounded-lg transition flex items-center gap-1 cursor-pointer whitespace-nowrap shrink-0 ${
               selectedBarnId === 'ALL'
                 ? 'bg-white/[0.12] text-white border border-[#2B354D] font-semibold'
                 : 'text-slate-400 hover:text-white hover:bg-white/[0.04]'
@@ -513,7 +513,7 @@ export default function OverviewView({
           >
             <span>Tất cả phân vùng</span>
             {pendingCount > 0 && (
-              <span className="px-1.5 py-0.5 rounded-full bg-rose-500/20 text-rose-300 border border-[#242F46] text-xs font-semibold font-mono tabular-nums">
+              <span className="px-1.5 py-0.2 rounded-full bg-rose-500/20 text-rose-300 border border-[#242F46] text-[11px] font-semibold font-mono tabular-nums">
                 {pendingCount}
               </span>
             )}
@@ -526,7 +526,7 @@ export default function OverviewView({
               <button
                 key={barn.id}
                 onClick={() => handleSelectBarn(barn.id)}
-                className={`px-3 py-1.5 rounded-xl transition flex items-center gap-1.5 cursor-pointer whitespace-nowrap shrink-0 ${
+                className={`px-2.5 py-1 rounded-lg transition flex items-center gap-1 cursor-pointer whitespace-nowrap shrink-0 ${
                   isSelected
                     ? 'bg-white/[0.12] text-white border border-[#2B354D] font-semibold'
                     : 'text-slate-400 hover:text-white hover:bg-white/[0.04]'
@@ -534,7 +534,7 @@ export default function OverviewView({
               >
                 <span>{barn.shortCode}</span>
                 {count > 0 && (
-                  <span className="px-1.5 py-0.5 rounded-full bg-rose-500/20 text-rose-300 border border-[#242F46] text-xs font-semibold font-mono tabular-nums">
+                  <span className="px-1.5 py-0.2 rounded-full bg-rose-500/20 text-rose-300 border border-[#242F46] text-[11px] font-semibold font-mono tabular-nums">
                     {count}
                   </span>
                 )}
@@ -546,10 +546,10 @@ export default function OverviewView({
         {/* Right: Camera Map Link */}
         <button
           onClick={handleJumpToHousingBarn}
-          className="px-3.5 py-1.5 rounded-xl bg-white/[0.04] hover:bg-white/[0.08] border border-[#1E2638] text-slate-200 text-[13px] font-medium transition flex items-center gap-2 cursor-pointer shadow-sm ml-auto"
+          className="px-3 py-1 rounded-lg bg-white/[0.04] hover:bg-white/[0.08] border border-[#1E2638] text-slate-200 text-xs font-medium transition flex items-center gap-1.5 cursor-pointer shadow-sm ml-auto"
           title="Chuyển đến sơ đồ camera chuồng nuôi"
         >
-          <Video className="w-4 h-4 text-cyan-400" />
+          <Video className="w-3.5 h-3.5 text-cyan-400" />
           <span>Sơ Đồ Camera Chuồng</span>
         </button>
 
@@ -558,7 +558,7 @@ export default function OverviewView({
       {/* ========================================================================= */}
       {/* 2. TOP BENTO ROW: HERO VIEWPORT (7 COLS) + RIGHT SPOTLIGHT (5 COLS)       */}
       {/* ========================================================================= */}
-      <div className="relative z-10 grid grid-cols-1 lg:grid-cols-12 gap-3.5 items-stretch">
+      <div className="relative z-10 grid grid-cols-1 lg:grid-cols-12 gap-2.5 items-stretch">
         
         {/* ======================================================================= */}
         {/* BENTO 1: HERO AI VIEWPORT (7 COLS / 58% WIDTH)                          */}
@@ -566,17 +566,17 @@ export default function OverviewView({
         <section className="lg:col-span-7 flex flex-col rounded-2xl bg-[#0B0E16]/85 backdrop-blur-xl border border-[#1E2638] shadow-[inset_0_1px_0_rgba(255,255,255,0.06)] overflow-hidden">
           
           {/* Hero Viewport Header */}
-          <div className="px-4 py-3 border-b border-[#1E2638] flex items-center justify-between gap-3 bg-white/[0.02] shrink-0">
-            <div className="flex items-center gap-2.5 min-w-0">
-              <span className="w-2.5 h-2.5 rounded-full bg-emerald-400 shadow-[0_0_8px_rgba(52,211,153,0.8)] animate-pulse" />
-              <span className="font-semibold text-white font-mono text-[13px]">{currentCamera.id}</span>
+          <div className="px-3.5 py-2 border-b border-[#1E2638] flex items-center justify-between gap-2.5 bg-white/[0.02] shrink-0">
+            <div className="flex items-center gap-2 min-w-0">
+              <span className="w-2 h-2 rounded-full bg-emerald-400 shadow-[0_0_8px_rgba(52,211,153,0.8)] animate-pulse" />
+              <span className="font-semibold text-white font-mono text-xs">{currentCamera.id}</span>
               <span className="text-slate-600">·</span>
-              <span className="text-slate-300 text-[13px] truncate max-w-[280px]">{currentCamera.title}</span>
+              <span className="text-slate-300 text-xs truncate max-w-[280px]">{currentCamera.title}</span>
             </div>
 
             {/* Live Camera Stream Status Telemetry */}
-            <div className="flex items-center gap-2.5 text-[13px] font-mono tabular-nums">
-              <span className="px-2.5 py-0.5 rounded-md bg-emerald-500/15 text-emerald-300 border border-[#242F46] font-semibold flex items-center gap-1.5">
+            <div className="flex items-center gap-2 text-xs font-mono tabular-nums">
+              <span className="px-2 py-0.5 rounded-md bg-emerald-500/15 text-emerald-300 border border-[#242F46] font-semibold flex items-center gap-1">
                 <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse" />
                 <span>RTSP LIVE</span>
               </span>
@@ -584,8 +584,8 @@ export default function OverviewView({
             </div>
           </div>
 
-          {/* Hero Viewport Canvas (Zero Void - flex-1 expands to fill row height) */}
-          <div className="relative w-full flex-1 min-h-[350px] bg-black overflow-hidden flex items-center justify-center select-none">
+          {/* Hero Viewport Canvas (Calibrated Height to eliminate vertical cutoff) */}
+          <div className="relative w-full h-[195px] lg:h-[205px] bg-black overflow-hidden flex items-center justify-center select-none">
             
             {/* 2D RTSP Video Stream */}
             <video
@@ -600,7 +600,7 @@ export default function OverviewView({
             />
 
             {/* Floating Specular Glass Stream Badge */}
-            <div className="absolute top-3.5 left-3.5 bg-[#0C101C]/85 backdrop-blur-md px-3.5 py-1.5 rounded-xl border border-[#242F46] text-[13px] text-slate-300 flex items-center gap-2 shadow-lg">
+            <div className="absolute top-2 left-2 bg-[#0C101C]/85 backdrop-blur-md px-2 py-0.5 rounded-lg border border-[#242F46] text-xs text-slate-300 flex items-center gap-1.5 shadow-lg">
               <span className="text-cyan-300 font-mono font-semibold">{currentCamera.aiBadge}</span>
               <span className="text-slate-500">·</span>
               <span className="font-mono text-slate-300 tabular-nums">{currentCamera.latency}</span>
@@ -613,11 +613,11 @@ export default function OverviewView({
               <div className="absolute inset-0 pointer-events-none">
                 {currentCamera.id === 'CAM 05' || currentAlert.type === 'lameness' ? (
                   /* YOLOv8-Pose Lameness Gait Analysis */
-                  <div className="absolute top-[20%] left-5 right-5 sm:right-auto sm:left-[22%] sm:w-[320px] h-[210px] pointer-events-none">
-                    <div className="absolute -top-8 left-0 bg-[#0C101C]/90 backdrop-blur-md border border-[#242F46] text-white text-[13px] font-medium px-3 py-1 rounded-xl flex items-center gap-2.5 whitespace-nowrap shadow-lg">
+                  <div className="absolute top-[6%] left-4 right-4 sm:right-auto sm:left-[22%] sm:w-[250px] h-[150px] pointer-events-none">
+                    <div className="absolute -top-5 left-0 bg-[#0C101C]/90 backdrop-blur-md border border-[#242F46] text-white text-[11px] font-medium px-2 py-0.5 rounded-md flex items-center gap-1.5 whitespace-nowrap shadow-lg">
                       <span className="font-semibold font-mono text-white">#{currentAlert.cowId}</span>
                       <span className="text-slate-400 font-mono tabular-nums">{currentAlert.details.ocrConfidence || '99.4%'}</span>
-                      <span className="text-rose-400 font-semibold pl-2 border-l border-[#242F46] font-mono tabular-nums">
+                      <span className="text-rose-400 font-semibold pl-1 border-l border-[#242F46] font-mono tabular-nums">
                         {currentAlert.scoreLabel}
                       </span>
                     </div>
@@ -643,16 +643,16 @@ export default function OverviewView({
                       <circle cx="270" cy="162" fill="#f43f5e" r="7" stroke="#ffffff" strokeWidth="2" />
                     </svg>
 
-                    <div className="absolute bottom-2.5 right-2.5 bg-[#080B12]/90 backdrop-blur-md text-rose-300 text-xs px-2.5 py-1 rounded-lg border border-[#242F46] font-mono tabular-nums">
+                    <div className="absolute bottom-1 right-1 bg-[#080B12]/90 backdrop-blur-md text-rose-300 text-[11px] px-1.5 py-0.5 rounded border border-[#242F46] font-mono tabular-nums">
                       {currentAlert.details.spineArch || 'Lưng cong 152° (Chuẩn: 175°)'}
                     </div>
                   </div>
                 ) : currentCamera.id === 'CAM X-01' || currentAlert.type === 'estrus' ? (
                   /* Estrus Mounting & Activity Detection */
-                  <div className="absolute top-[20%] left-5 right-5 sm:right-auto sm:left-[24%] sm:w-[320px] h-[210px] pointer-events-none">
-                    <div className="absolute -top-8 left-0 bg-[#0C101C]/90 backdrop-blur-md border border-[#242F46] text-white text-[13px] font-medium px-3 py-1 rounded-xl flex items-center gap-2.5 whitespace-nowrap shadow-lg">
+                  <div className="absolute top-[6%] left-4 right-4 sm:right-auto sm:left-[24%] sm:w-[250px] h-[150px] pointer-events-none">
+                    <div className="absolute -top-5 left-0 bg-[#0C101C]/90 backdrop-blur-md border border-[#242F46] text-white text-[11px] font-medium px-2 py-0.5 rounded-md flex items-center gap-1.5 whitespace-nowrap shadow-lg">
                       <span className="font-semibold font-mono text-white">#{currentAlert.cowId}</span>
-                      <span className="text-sky-300 font-semibold pl-2 border-l border-[#242F46] font-mono">
+                      <span className="text-sky-300 font-semibold pl-1 border-l border-[#242F46] font-mono">
                         {currentAlert.scoreLabel}
                       </span>
                     </div>
@@ -664,16 +664,16 @@ export default function OverviewView({
                       <circle cx="220" cy="80" fill="#38bdf8" r="6" stroke="#ffffff" strokeWidth="1.5" />
                     </svg>
 
-                    <div className="absolute bottom-2.5 right-2.5 bg-[#080B12]/90 backdrop-blur-md text-sky-300 text-xs px-2.5 py-1 rounded-lg border border-[#242F46] font-mono tabular-nums">
+                    <div className="absolute bottom-1 right-1 bg-[#080B12]/90 backdrop-blur-md text-sky-300 text-[11px] px-1.5 py-0.5 rounded border border-[#242F46] font-mono tabular-nums">
                       Nhảy đè 8 lần/2h · Vận động +180%
                     </div>
                   </div>
                 ) : currentCamera.id === 'CAM 07' ? (
                   /* OCR Ear Tag & Tracking */
-                  <div className="absolute top-[22%] left-5 right-5 sm:right-auto sm:left-[24%] sm:w-[310px] h-[200px] pointer-events-none">
-                    <div className="absolute -top-8 left-0 bg-[#0C101C]/90 backdrop-blur-md border border-[#242F46] text-white text-[13px] font-medium px-3 py-1 rounded-xl flex items-center gap-2.5 whitespace-nowrap shadow-lg">
+                  <div className="absolute top-[6%] left-4 right-4 sm:right-auto sm:left-[24%] sm:w-[250px] h-[150px] pointer-events-none">
+                    <div className="absolute -top-5 left-0 bg-[#0C101C]/90 backdrop-blur-md border border-[#242F46] text-white text-[11px] font-medium px-2 py-0.5 rounded-md flex items-center gap-1.5 whitespace-nowrap shadow-lg">
                       <span className="font-semibold font-mono text-white">#{currentAlert.cowId}</span>
-                      <span className="text-cyan-300 font-mono font-semibold pl-2 border-l border-[#242F46]">
+                      <span className="text-cyan-300 font-mono font-semibold pl-1 border-l border-[#242F46]">
                         RFID: {currentAlert.rfidTag}
                       </span>
                     </div>
@@ -683,16 +683,16 @@ export default function OverviewView({
                       <circle cx="85" cy="55" fill="#06b6d4" r="7" stroke="#ffffff" strokeWidth="2" />
                     </svg>
 
-                    <div className="absolute bottom-2.5 right-2.5 bg-[#080B12]/90 backdrop-blur-md text-cyan-300 text-xs px-2.5 py-1 rounded-lg border border-[#242F46] font-mono tabular-nums">
+                    <div className="absolute bottom-1 right-1 bg-[#080B12]/90 backdrop-blur-md text-cyan-300 text-[11px] px-1.5 py-0.5 rounded border border-[#242F46] font-mono tabular-nums">
                       Độ tin cậy OCR: 98.8% · Lối Bắc
                     </div>
                   </div>
                 ) : currentCamera.id === 'CAM 09' || currentAlert.type === 'behavior' ? (
                   /* Thermal Hotspot Tracking */
-                  <div className="absolute top-[20%] left-5 right-5 sm:right-auto sm:left-[22%] sm:w-[320px] h-[210px] pointer-events-none">
-                    <div className="absolute -top-8 left-0 bg-[#0C101C]/90 backdrop-blur-md border border-[#242F46] text-white text-[13px] font-medium px-3 py-1 rounded-xl flex items-center gap-2.5 whitespace-nowrap shadow-lg">
+                  <div className="absolute top-[6%] left-4 right-4 sm:right-auto sm:left-[22%] sm:w-[250px] h-[150px] pointer-events-none">
+                    <div className="absolute -top-5 left-0 bg-[#0C101C]/90 backdrop-blur-md border border-[#242F46] text-white text-[11px] font-medium px-2 py-0.5 rounded-md flex items-center gap-1.5 whitespace-nowrap shadow-lg">
                       <span className="font-semibold font-mono text-white">#{currentAlert.cowId}</span>
-                      <span className="text-amber-400 font-semibold pl-2 border-l border-[#242F46] font-mono">
+                      <span className="text-amber-400 font-semibold pl-1 border-l border-[#242F46] font-mono">
                         Thân nhiệt: {currentAlert.details.bodyTemp || 39.9}°C
                       </span>
                     </div>
@@ -703,16 +703,16 @@ export default function OverviewView({
                       <circle cx="160" cy="90" fill="#f59e0b" r="6" stroke="#ffffff" strokeWidth="2" />
                     </svg>
 
-                    <div className="absolute bottom-2.5 right-2.5 bg-[#080B12]/90 backdrop-blur-md text-amber-300 text-xs px-2.5 py-1 rounded-lg border border-[#242F46] font-mono tabular-nums">
+                    <div className="absolute bottom-1 right-1 bg-[#080B12]/90 backdrop-blur-md text-amber-300 text-[11px] px-1.5 py-0.5 rounded border border-[#242F46] font-mono tabular-nums">
                       Vùng trán & sống lưng tỏa nhiệt cao
                     </div>
                   </div>
                 ) : (
                   /* Generic Feed Bunk / Recovery Stall Zone */
-                  <div className="absolute top-[20%] left-5 right-5 sm:right-auto sm:left-[22%] sm:w-[320px] h-[210px] pointer-events-none">
-                    <div className="absolute -top-8 left-0 bg-[#0C101C]/90 backdrop-blur-md border border-[#242F46] text-white text-[13px] font-medium px-3 py-1 rounded-xl flex items-center gap-2.5 whitespace-nowrap shadow-lg">
+                  <div className="absolute top-[6%] left-4 right-4 sm:right-auto sm:left-[22%] sm:w-[250px] h-[150px] pointer-events-none">
+                    <div className="absolute -top-5 left-0 bg-[#0C101C]/90 backdrop-blur-md border border-[#242F46] text-white text-[11px] font-medium px-2 py-0.5 rounded-md flex items-center gap-1.5 whitespace-nowrap shadow-lg">
                       <span className="font-semibold font-mono text-white">#{currentAlert.cowId}</span>
-                      <span className="text-emerald-400 font-semibold pl-2 border-l border-[#242F46] font-mono">
+                      <span className="text-emerald-400 font-semibold pl-1 border-l border-[#242F46] font-mono">
                         {currentCamera.activeDetection}
                       </span>
                     </div>
@@ -722,7 +722,7 @@ export default function OverviewView({
                       <circle cx="160" cy="105" fill="#10b981" r="6" stroke="#ffffff" strokeWidth="2" />
                     </svg>
 
-                    <div className="absolute bottom-2.5 right-2.5 bg-[#080B12]/90 backdrop-blur-md text-emerald-300 text-xs px-2.5 py-1 rounded-lg border border-[#242F46] font-mono tabular-nums">
+                    <div className="absolute bottom-1 right-1 bg-[#080B12]/90 backdrop-blur-md text-emerald-300 text-[11px] px-1.5 py-0.5 rounded border border-[#242F46] font-mono tabular-nums">
                       Thị giác AI · Giám sát tự động 24/7
                     </div>
                   </div>
@@ -732,9 +732,9 @@ export default function OverviewView({
 
             {/* Optional Thermal Vision Overlay */}
             {showThermal && (
-              <div className="absolute inset-0 bg-gradient-to-tr from-amber-500/10 via-rose-500/15 to-transparent pointer-events-none mix-blend-screen flex items-end p-4">
-                <div className="bg-black/80 px-3 py-1.5 rounded-lg border border-[#242F46] text-amber-300 text-[13px] font-mono">
-                  Thân nhiệt bề mặt: {currentAlert.details.bodyTemp || 38.6}°C
+              <div className="absolute inset-0 bg-gradient-to-tr from-amber-500/10 via-rose-500/15 to-transparent pointer-events-none mix-blend-screen flex items-end p-2.5">
+                <div className="bg-black/80 px-2 py-0.5 rounded-lg border border-[#242F46] text-amber-300 text-xs font-mono">
+                  Thân nhiệt: {currentAlert.details.bodyTemp || 38.6}°C
                 </div>
               </div>
             )}
@@ -745,8 +745,8 @@ export default function OverviewView({
             )}
 
             {/* Stream Status (Bottom Right) */}
-            <div className="absolute bottom-3.5 right-3.5 bg-black/75 backdrop-blur-md px-3 py-1.5 rounded-xl border border-[#242F46] text-[13px] text-slate-300 flex items-center gap-2">
-              <span className="w-2 h-2 rounded-full bg-emerald-400" />
+            <div className="absolute bottom-2 right-2 bg-black/75 backdrop-blur-md px-2 py-0.5 rounded-lg border border-[#242F46] text-xs text-slate-300 flex items-center gap-1.5">
+              <span className="w-1.5 h-1.5 rounded-full bg-emerald-400" />
               <span>Zoom 1.0x</span>
               <span className="text-slate-500">·</span>
               <span>Cân chỉnh quang học</span>
@@ -754,53 +754,53 @@ export default function OverviewView({
           </div>
 
           {/* Liquid Glass Bottom Controls Bar */}
-          <div className="p-3 bg-[#0D121E]/90 border-t border-[#1E2638] flex flex-wrap items-center justify-between gap-2.5 text-[13px] shrink-0">
+          <div className="px-3 py-1.5 bg-[#0D121E]/90 border-t border-[#1E2638] flex flex-wrap items-center justify-between gap-2 text-xs shrink-0">
             {/* Feature Toggles */}
-            <div className="flex items-center gap-2">
+            <div className="flex items-center gap-1.5">
               <button
                 onClick={() => setShowSkeleton(prev => !prev)}
-                className={`px-3 py-1.5 rounded-xl border font-medium flex items-center gap-1.5 cursor-pointer transition ${
+                className={`px-2.5 py-1 rounded-lg border font-medium flex items-center gap-1.5 cursor-pointer transition ${
                   showSkeleton
                     ? 'bg-cyan-950/60 border-[#183B4E] text-cyan-300 shadow-sm'
                     : 'bg-white/[0.04] border-[#1E2638] text-slate-400 hover:text-white'
                 }`}
               >
-                <Eye className="w-4 h-4" />
+                <Eye className="w-3.5 h-3.5" />
                 <span>Khung xương AI</span>
               </button>
 
               <button
                 onClick={() => setShowGrid(prev => !prev)}
-                className={`px-3 py-1.5 rounded-xl border font-medium flex items-center gap-1.5 cursor-pointer transition ${
+                className={`px-2.5 py-1 rounded-lg border font-medium flex items-center gap-1.5 cursor-pointer transition ${
                   showGrid
                     ? 'bg-cyan-950/60 border-[#183B4E] text-cyan-300 shadow-sm'
                     : 'bg-white/[0.04] border-[#1E2638] text-slate-400 hover:text-white'
                 }`}
               >
-                <Grid className="w-4 h-4" />
+                <Grid className="w-3.5 h-3.5" />
                 <span>Lưới trắc lượng</span>
               </button>
 
               <button
                 onClick={() => setShowThermal(prev => !prev)}
-                className={`px-3 py-1.5 rounded-xl border font-medium flex items-center gap-1.5 cursor-pointer transition ${
+                className={`px-2.5 py-1 rounded-lg border font-medium flex items-center gap-1.5 cursor-pointer transition ${
                   showThermal
                     ? 'bg-amber-950/60 border-[#242F46] text-amber-300 shadow-sm'
                     : 'bg-white/[0.04] border-[#1E2638] text-slate-400 hover:text-white'
                 }`}
               >
-                <Thermometer className="w-4 h-4" />
+                <Thermometer className="w-3.5 h-3.5" />
                 <span>Nhiệt hồng ngoại</span>
               </button>
             </div>
 
             {/* Camera Angle Selector Pills (ALL 6 CAMERAS) */}
-            <div className="flex items-center gap-1 bg-black/40 p-1 rounded-xl border border-[#1E2638] text-[13px] font-mono overflow-x-auto max-w-full">
+            <div className="flex items-center gap-1 bg-black/40 p-0.5 rounded-lg border border-[#1E2638] text-xs font-mono overflow-x-auto max-w-full">
               {CAMERA_FEEDS.map((cam) => (
                 <button
                   key={cam.id}
                   onClick={() => handleSelectCamera(cam.id)}
-                  className={`px-2.5 py-1 rounded-lg transition cursor-pointer whitespace-nowrap ${
+                  className={`px-2 py-0.5 rounded-md transition cursor-pointer whitespace-nowrap ${
                     selectedCamId === cam.id
                       ? 'bg-white/[0.15] text-white font-semibold shadow-sm'
                       : 'text-slate-400 hover:text-white'
@@ -817,74 +817,80 @@ export default function OverviewView({
         {/* ======================================================================= */}
         {/* ASYMMETRIC RIGHT BENTO COLUMN (5 COLS / 42% WIDTH)                      */}
         {/* ======================================================================= */}
-        <div className="lg:col-span-5 flex flex-col gap-3.5">
+        <div className="lg:col-span-5 flex flex-col gap-2.5">
           
           {/* ===================================================================== */}
           {/* BENTO 2: HERD PULSE & TELEMETRY GAUGES (TOP RIGHT)                    */}
           {/* ===================================================================== */}
-          <section className="p-4 rounded-2xl bg-[#0B0E16]/85 backdrop-blur-xl border border-[#1E2638] shadow-[inset_0_1px_0_rgba(255,255,255,0.06)] flex flex-col justify-between gap-3">
+          <section className="p-3 rounded-xl bg-[#0B0E16]/85 backdrop-blur-xl border border-[#1E2638] shadow-[inset_0_1px_0_rgba(255,255,255,0.06)] flex flex-col justify-between gap-1.5 shrink-0">
             
             <div className="flex items-center justify-between">
-              <div>
-                <span className="text-[13px] text-slate-400 font-medium block">Tổng đàn quản lý</span>
-                <div className="text-3xl font-bold font-mono tracking-tight text-white mt-0.5 tabular-nums">
-                  1,840 <span className="text-sm font-normal text-slate-400 font-mono">cá thể</span>
+              <div className="flex items-baseline gap-2">
+                <span className="text-xs text-slate-400 font-medium">Tổng đàn:</span>
+                <div className="text-xl font-bold font-mono tracking-tight text-white tabular-nums flex items-baseline gap-1">
+                  1,840 <span className="text-[11px] font-normal text-slate-400 font-mono">cá thể</span>
                 </div>
               </div>
 
-              <div className="text-right">
-                <span className="px-3 py-1 rounded-full bg-emerald-950/60 border border-[#242F46] text-emerald-300 text-[13px] font-semibold tabular-nums">
-                  99.2% Chuẩn BioSafe
+              <div className="flex items-center gap-2">
+                <span className="px-2 py-0.5 rounded-full bg-emerald-950/60 border border-[#242F46] text-emerald-300 text-xs font-semibold tabular-nums">
+                  99.2% BioSafe
                 </span>
-                <span className="text-xs text-slate-400 font-mono block mt-1">24 Camera AI Giám Sát</span>
+                <span className="text-[11px] text-slate-400 font-mono hidden sm:inline">24 Cam AI</span>
               </div>
             </div>
 
             {/* Visual Health Gauge Bar */}
-            <div className="w-full bg-black/40 h-2.5 rounded-full overflow-hidden p-0.5 border border-[#1E2638] flex gap-1">
+            <div className="w-full bg-black/40 h-1.5 rounded-full overflow-hidden p-0.5 border border-[#1E2638] flex gap-1">
               <div className="bg-emerald-500 rounded-full h-full" style={{ width: '99.2%' }} title="Khỏe mạnh: 99.2%" />
               <div className="bg-rose-500 rounded-full h-full" style={{ width: '0.8%' }} title="Cần chăm sóc: 5 ca" />
             </div>
 
             {/* 3 Quick Indicator Categories */}
-            <div className="grid grid-cols-3 gap-2 pt-1 border-t border-[#1E2638] text-[13px]">
+            <div className="grid grid-cols-3 gap-1.5 pt-1 border-t border-[#1E2638] text-xs">
               <div 
                 onClick={() => handleSelectCategory('lameness')}
-                className={`p-2.5 rounded-xl border transition cursor-pointer ${
+                className={`p-1.5 px-2 rounded-lg border transition cursor-pointer flex items-center justify-between ${
                   selectedCategory === 'lameness'
                     ? 'bg-rose-950/40 border-rose-500/50'
                     : 'bg-white/[0.02] hover:bg-white/[0.06] border-[#1E2638]'
                 }`}
               >
-                <span className="text-slate-300 block text-[13px] font-medium">Đau móng</span>
-                <strong className="text-rose-400 font-mono text-lg block tabular-nums">{lamenessCount} ca</strong>
-                <span className="text-xs text-slate-400 font-mono">Sprecher ≥ 3.0</span>
+                <div>
+                  <span className="text-slate-300 block text-xs font-medium">Đau móng</span>
+                  <span className="text-[11px] text-slate-400 font-mono">Sprecher ≥ 3</span>
+                </div>
+                <strong className="text-rose-400 font-mono text-base tabular-nums">{lamenessCount} ca</strong>
               </div>
 
               <div 
                 onClick={() => handleSelectCategory('behavior')}
-                className={`p-2.5 rounded-xl border transition cursor-pointer ${
+                className={`p-1.5 px-2 rounded-lg border transition cursor-pointer flex items-center justify-between ${
                   selectedCategory === 'behavior'
                     ? 'bg-amber-950/40 border-amber-500/50'
                     : 'bg-white/[0.02] hover:bg-white/[0.06] border-[#1E2638]'
                 }`}
               >
-                <span className="text-slate-300 block text-[13px] font-medium">Ăn & sốt</span>
-                <strong className="text-amber-400 font-mono text-lg block tabular-nums">{behaviorCount} ca</strong>
-                <span className="text-xs text-slate-400 font-mono">1 sốt · 1 bỏ ăn</span>
+                <div>
+                  <span className="text-slate-300 block text-xs font-medium">Ăn & sốt</span>
+                  <span className="text-[11px] text-slate-400 font-mono">1 sốt · 1 bỏ</span>
+                </div>
+                <strong className="text-amber-400 font-mono text-base tabular-nums">{behaviorCount} ca</strong>
               </div>
 
               <div 
                 onClick={() => handleSelectCategory('estrus')}
-                className={`p-2.5 rounded-xl border transition cursor-pointer ${
+                className={`p-1.5 px-2 rounded-lg border transition cursor-pointer flex items-center justify-between ${
                   selectedCategory === 'estrus'
                     ? 'bg-sky-950/40 border-sky-500/50'
                     : 'bg-white/[0.02] hover:bg-white/[0.06] border-[#1E2638]'
                 }`}
               >
-                <span className="text-slate-300 block text-[13px] font-medium">Động dục</span>
-                <strong className="text-sky-300 font-mono text-lg block tabular-nums">{estrusCount} ca</strong>
-                <span className="text-xs text-slate-400 font-mono">Cửa sổ 4-8h</span>
+                <div>
+                  <span className="text-slate-300 block text-xs font-medium">Động dục</span>
+                  <span className="text-[11px] text-slate-400 font-mono">Cửa sổ 4-8h</span>
+                </div>
+                <strong className="text-sky-300 font-mono text-base tabular-nums">{estrusCount} ca</strong>
               </div>
             </div>
 
@@ -893,23 +899,23 @@ export default function OverviewView({
           {/* ===================================================================== */}
           {/* BENTO 3: CLINICAL DOSSIER & DIRECT ACTIONS                            */}
           {/* ===================================================================== */}
-          <section className="p-4 rounded-2xl bg-[#0B0E16]/85 backdrop-blur-xl border border-[#1E2638] shadow-[inset_0_1px_0_rgba(255,255,255,0.06)] flex flex-col gap-3.5">
+          <section className="p-3 rounded-xl bg-[#0B0E16]/85 backdrop-blur-xl border border-[#1E2638] shadow-[inset_0_1px_0_rgba(255,255,255,0.06)] flex flex-col justify-between gap-2 flex-1">
             
             {/* Header Spotlight */}
-            <div className="flex flex-wrap items-center justify-between pb-3 border-b border-[#1E2638] gap-2">
-              <div className="flex items-center gap-2.5">
-                <span className="text-xl font-bold font-mono tracking-tight text-white tabular-nums">
+            <div className="flex flex-wrap items-center justify-between pb-1.5 border-b border-[#1E2638] gap-1.5">
+              <div className="flex items-center gap-2">
+                <span className="text-base font-bold font-mono tracking-tight text-white tabular-nums">
                   #{currentAlert.cowId}
                 </span>
-                <span className="px-2.5 py-0.5 rounded-full bg-emerald-950/60 border border-[#242F46] text-emerald-300 text-xs font-medium">
+                <span className="px-2 py-0.5 rounded-full bg-emerald-950/60 border border-[#242F46] text-emerald-300 text-xs font-medium">
                   HF Thuần chủng
                 </span>
-                <span className="text-[13px] text-slate-400 font-mono tabular-nums">
+                <span className="text-xs text-slate-400 font-mono tabular-nums">
                   RFID: {currentAlert.rfidTag}
                 </span>
               </div>
 
-              <span className={`px-2.5 py-0.5 rounded-full text-xs font-semibold font-mono border ${
+              <span className={`px-2 py-0.5 rounded-full text-xs font-semibold font-mono border ${
                 currentAlert.status === 'resolved'
                   ? 'bg-emerald-950/60 text-emerald-300 border-[#242F46]'
                   : 'bg-rose-950/60 text-rose-300 border-[#242F46]'
@@ -918,92 +924,91 @@ export default function OverviewView({
               </span>
             </div>
 
-            {/* 4 Diagnostic Metric Cards in Bento Grid */}
-            <div className="grid grid-cols-2 gap-2.5">
+            {/* 4 Diagnostic Metric Cards in Sleek 4-Column Strip */}
+            <div className="grid grid-cols-4 gap-1.5">
               
               {/* Metric 1: Sprecher */}
-              <div className="p-3 rounded-xl bg-[#080B12]/80 border border-[#1E2638] flex flex-col justify-between">
-                <span className="text-[13px] text-slate-300 font-medium">Điểm Sprecher</span>
-                <div className="my-1 flex items-baseline gap-1">
-                  <span className="text-2xl font-bold font-mono text-rose-400 tabular-nums">
+              <div className="p-1.5 px-2 rounded-lg bg-[#080B12]/80 border border-[#1E2638] flex flex-col justify-between">
+                <span className="text-[11px] text-slate-400 font-medium">Sprecher</span>
+                <div className="my-0.5 flex items-baseline gap-0.5">
+                  <span className="text-base font-bold font-mono text-rose-400 tabular-nums">
                     {currentAlert.details.gaitScore || 3.8}
                   </span>
-                  <span className="text-xs text-slate-400 font-mono">/ 5.0</span>
+                  <span className="text-[11px] text-slate-400 font-mono">/5</span>
                 </div>
-                <span className="text-xs text-rose-300 font-medium">Cấp độ 4: Khập khiễng rõ</span>
+                <span className="text-[11px] text-rose-300 font-medium truncate">Cấp độ 4</span>
               </div>
 
               {/* Metric 2: Injured Limb */}
-              <div className="p-3 rounded-xl bg-[#080B12]/80 border border-[#1E2638] flex flex-col justify-between">
-                <span className="text-[13px] text-slate-300 font-medium">Chi tổn thương</span>
-                <div className="my-1">
-                  <span className="text-[14px] font-semibold text-rose-300 leading-tight block truncate">
-                    {currentAlert.details.affectedLimb?.split('·')[0] || 'Chân Sau Phải (RR)'}
+              <div className="p-1.5 px-2 rounded-lg bg-[#080B12]/80 border border-[#1E2638] flex flex-col justify-between">
+                <span className="text-[11px] text-slate-400 font-medium">Chi đau</span>
+                <div className="my-0.5">
+                  <span className="text-xs font-semibold text-rose-300 leading-tight block truncate">
+                    {currentAlert.details.affectedLimb?.split('·')[0] || 'Chân Sau Phải'}
                   </span>
                 </div>
-                <span className="text-xs text-rose-400 font-mono tabular-nums">Chịu lực: -58%</span>
+                <span className="text-[11px] text-rose-400 font-mono tabular-nums">Tải: -58%</span>
               </div>
 
               {/* Metric 3: Temp & Rumination */}
-              <div className="p-3 rounded-xl bg-[#080B12]/80 border border-[#1E2638] flex flex-col justify-between">
-                <span className="text-[13px] text-slate-300 font-medium">Thân nhiệt & Nhai lại</span>
-                <div className="my-1 flex items-baseline gap-1.5">
-                  <span className="text-xl font-bold font-mono text-white tabular-nums">
+              <div className="p-1.5 px-2 rounded-lg bg-[#080B12]/80 border border-[#1E2638] flex flex-col justify-between">
+                <span className="text-[11px] text-slate-400 font-medium">Thân nhiệt</span>
+                <div className="my-0.5 flex items-baseline gap-0.5">
+                  <span className="text-base font-bold font-mono text-white tabular-nums">
                     {currentAlert.details.bodyTemp ? `${currentAlert.details.bodyTemp}°C` : '38.6°C'}
                   </span>
-                  <span className="text-xs text-emerald-400">Bình thường</span>
                 </div>
-                <span className="text-xs text-slate-400 font-mono tabular-nums">Nhai lại: {currentAlert.details.ruminationMinutes || 410}p</span>
+                <span className="text-[11px] text-slate-400 font-mono tabular-nums truncate">Nhai: {currentAlert.details.ruminationMinutes || 410}p</span>
               </div>
 
               {/* Metric 4: OCR Confidence */}
-              <div className="p-3 rounded-xl bg-[#080B12]/80 border border-[#1E2638] flex flex-col justify-between">
-                <span className="text-[13px] text-slate-300 font-medium">Độ tin cậy OCR</span>
-                <div className="my-1">
-                  <span className="text-2xl font-bold font-mono text-cyan-300 tabular-nums">
+              <div className="p-1.5 px-2 rounded-lg bg-[#080B12]/80 border border-[#1E2638] flex flex-col justify-between">
+                <span className="text-[11px] text-slate-400 font-medium">OCR AI</span>
+                <div className="my-0.5">
+                  <span className="text-base font-bold font-mono text-cyan-300 tabular-nums">
                     {currentAlert.details.ocrConfidence || '99.4%'}
                   </span>
                 </div>
-                <span className="text-xs text-slate-400 font-mono tabular-nums">Tốc độ: {currentAlert.details.speedMps || '0.62 m/s'}</span>
+                <span className="text-[11px] text-slate-400 font-mono tabular-nums truncate">V: {currentAlert.details.speedMps || '0.62m/s'}</span>
               </div>
 
             </div>
 
             {/* Recommendation Box */}
-            <div className="p-3 rounded-xl bg-[#080B12]/80 border border-[#1E2638] text-[13px] text-slate-300 leading-relaxed space-y-1">
-              <div className="font-semibold text-emerald-400 flex items-center gap-1.5">
-                <ShieldCheck className="w-4 h-4 text-emerald-400" />
+            <div className="p-2 rounded-lg bg-[#080B12]/80 border border-[#1E2638] text-xs text-slate-300 leading-snug space-y-0.5">
+              <div className="font-semibold text-emerald-400 flex items-center gap-1.5 text-xs">
+                <ShieldCheck className="w-3.5 h-3.5 text-emerald-400" />
                 <span>Khuyến nghị phác đồ thú y:</span>
               </div>
-              <p className="line-clamp-2 text-slate-300">
+              <p className="line-clamp-2 text-slate-300 text-xs">
                 {currentAlert.details.suggestedAction}
               </p>
             </div>
 
             {/* Action Buttons */}
-            <div className="flex items-center justify-between pt-1 gap-2.5">
+            <div className="flex items-center justify-between pt-0.5 gap-2">
               <button
                 onClick={() => onDispatchAction?.(`Đã tạo phiếu điều chuyển cá thể #${currentAlert.cowId} đến cũi ép KVK Box!`)}
-                className="px-3.5 py-2 rounded-xl bg-white/[0.04] hover:bg-white/[0.08] border border-[#1E2638] text-slate-300 hover:text-white text-[13px] font-medium transition flex items-center gap-1.5 cursor-pointer"
+                className="px-3 py-1.5 rounded-lg bg-white/[0.04] hover:bg-white/[0.08] border border-[#1E2638] text-slate-300 hover:text-white text-xs font-medium transition flex items-center gap-1.5 cursor-pointer"
               >
                 <span>Chỉ định cũi KVK</span>
-                <ArrowUpRight className="w-4 h-4 text-slate-400" />
+                <ArrowUpRight className="w-3.5 h-3.5 text-slate-400" />
               </button>
 
               {currentAlert.status === 'pending' ? (
                 <button
                   onClick={() => handleResolveAlert(currentAlert.id, currentAlert.cowId)}
-                  className="px-4 py-2 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-black text-[13px] font-bold transition flex items-center gap-2 cursor-pointer shadow-md active:scale-95"
+                  className="px-3.5 py-1.5 rounded-lg bg-emerald-500 hover:bg-emerald-400 text-black text-xs font-bold transition flex items-center gap-1.5 cursor-pointer shadow-md active:scale-95"
                 >
-                  <CheckCircle2 className="w-4 h-4 text-black" />
+                  <CheckCircle2 className="w-3.5 h-3.5 text-black" />
                   <span>Xác nhận đã xử lý tại chuồng</span>
                 </button>
               ) : (
                 <button
                   onClick={() => handleReopenAlert(currentAlert.id, currentAlert.cowId)}
-                  className="px-4 py-2 rounded-xl bg-white/[0.06] hover:bg-white/[0.12] border border-[#1E2638] text-slate-300 text-[13px] font-medium flex items-center gap-2 cursor-pointer"
+                  className="px-3.5 py-1.5 rounded-lg bg-white/[0.06] hover:bg-white/[0.12] border border-[#1E2638] text-slate-300 text-xs font-medium flex items-center gap-1.5 cursor-pointer"
                 >
-                  <RotateCcw className="w-4 h-4 text-slate-400" />
+                  <RotateCcw className="w-3.5 h-3.5 text-slate-400" />
                   <span>Mở lại ca theo dõi</span>
                 </button>
               )}
@@ -1018,23 +1023,23 @@ export default function OverviewView({
       {/* ========================================================================= */}
       {/* 3. BOTTOM BENTO ROW: 3 INTERLOCKING TILES (AI CONSOLE | QUEUE | ESTRUS)   */}
       {/* ========================================================================= */}
-      <div className="relative z-10 grid grid-cols-1 lg:grid-cols-12 gap-3.5 items-stretch">
+      <div className="relative z-10 grid grid-cols-1 lg:grid-cols-12 gap-2.5 items-stretch">
         
         {/* ======================================================================= */}
         {/* BENTO 4: AI COMMAND CONSOLE (4 COLS / 33% WIDTH)                        */}
         {/* ======================================================================= */}
-        <section className="lg:col-span-4 p-4 rounded-2xl bg-[#0B0E16]/85 backdrop-blur-xl border border-[#1E2638] shadow-[inset_0_1px_0_rgba(255,255,255,0.06)] flex flex-col justify-between gap-3">
+        <section className="lg:col-span-4 p-3 rounded-xl bg-[#0B0E16]/85 backdrop-blur-xl border border-[#1E2638] shadow-[inset_0_1px_0_rgba(255,255,255,0.06)] flex flex-col justify-between gap-1.5">
           
-          <div className="flex items-center justify-between pb-2 border-b border-[#1E2638]">
+          <div className="flex items-center justify-between pb-1.5 border-b border-[#1E2638]">
             <div className="flex items-center gap-2">
-              <Sparkles className="w-4 h-4 text-cyan-400" />
-              <span className="font-semibold text-white text-sm">Trợ Lý AI Thú Y</span>
+              <Sparkles className="w-3.5 h-3.5 text-cyan-400" />
+              <span className="font-semibold text-white text-xs">Trợ Lý AI Thú Y</span>
             </div>
-            <span className="text-xs text-cyan-400 font-mono">Bovinos v4.2</span>
+            <span className="text-[11px] text-cyan-400 font-mono">Bovinos v4.2</span>
           </div>
 
           {/* Quick AI Command Buttons */}
-          <div className="flex flex-wrap gap-1.5">
+          <div className="flex flex-wrap gap-1">
             {[
               'Chỉ định cũi KVK Box',
               'Phân tích góc sống lưng',
@@ -1043,22 +1048,22 @@ export default function OverviewView({
               <button
                 key={idx}
                 onClick={() => handleSendCopilotPrompt(cmd)}
-                className="px-2.5 py-1 rounded-lg bg-white/[0.04] hover:bg-cyan-950/50 hover:text-cyan-300 border border-[#1E2638] hover:border-[#183B4E] text-[13px] text-slate-300 transition cursor-pointer"
+                className="px-2 py-0.5 rounded-md bg-white/[0.04] hover:bg-cyan-950/50 hover:text-cyan-300 border border-[#1E2638] hover:border-[#183B4E] text-xs text-slate-300 transition cursor-pointer"
               >
                 + {cmd}
               </button>
             ))}
           </div>
 
-          {/* Copilot Chat Feed */}
-          <div className="h-[135px] overflow-y-auto space-y-2 p-2.5 rounded-xl bg-black/40 border border-[#1E2638] text-[13px] font-sans scrollbar-thin">
+          {/* Copilot Chat Feed (Calibrated Height for Single Viewport Visibility) */}
+          <div className="h-[72px] overflow-y-auto space-y-1 p-2 rounded-lg bg-black/40 border border-[#1E2638] text-xs font-sans scrollbar-thin">
             {copilotMessages.map((msg, i) => (
-              <div key={i} className={`p-2.5 rounded-xl text-[13px] leading-relaxed ${
+              <div key={i} className={`p-1.5 rounded-lg text-xs leading-relaxed ${
                 msg.role === 'ai'
                   ? 'bg-cyan-950/40 text-cyan-100 border border-[#183B4E]'
-                  : 'bg-white/[0.08] text-white ml-4 text-right'
+                  : 'bg-white/[0.08] text-white ml-3 text-right'
               }`}>
-                <div className="text-xs text-slate-400 font-mono mb-1 tabular-nums">
+                <div className="text-[11px] text-slate-400 font-mono mb-0.5 tabular-nums">
                   {msg.role === 'ai' ? 'AI Thú Y' : 'Bác sĩ trực ban'} · {msg.time}
                 </div>
                 <div>{msg.text}</div>
@@ -1069,20 +1074,20 @@ export default function OverviewView({
           {/* Copilot Input Bar */}
           <form 
             onSubmit={(e) => { e.preventDefault(); handleSendCopilotPrompt(); }}
-            className="flex items-center gap-2"
+            className="flex items-center gap-1.5"
           >
             <input
               type="text"
               placeholder="Nhập lệnh điều phối hoặc hỏi AI..."
               value={copilotInput}
               onChange={(e) => setCopilotInput(e.target.value)}
-              className="flex-1 bg-black/50 border border-[#1E2638] rounded-xl px-3 py-1.5 text-[13px] text-white placeholder-slate-400 focus:outline-none focus:border-cyan-400 transition"
+              className="flex-1 bg-black/50 border border-[#1E2638] rounded-lg px-2.5 py-1 text-xs text-white placeholder-slate-400 focus:outline-none focus:border-cyan-400 transition"
             />
             <button
               type="submit"
-              className="px-3.5 py-1.5 rounded-xl bg-cyan-600 hover:bg-cyan-500 text-white text-[13px] font-semibold transition cursor-pointer flex items-center justify-center shrink-0 shadow-sm"
+              className="px-2.5 py-1 rounded-lg bg-cyan-600 hover:bg-cyan-500 text-white text-xs font-semibold transition cursor-pointer flex items-center justify-center shrink-0 shadow-sm"
             >
-              <Send className="w-4 h-4" />
+              <Send className="w-3.5 h-3.5" />
             </button>
           </form>
 
@@ -1091,16 +1096,16 @@ export default function OverviewView({
         {/* ======================================================================= */}
         {/* BENTO 5: INCIDENT QUEUE CAROUSEL / LIST (5 COLS / 42% WIDTH)            */}
         {/* ======================================================================= */}
-        <section className="lg:col-span-5 p-4 rounded-2xl bg-[#0B0E16]/85 backdrop-blur-xl border border-[#1E2638] shadow-[inset_0_1px_0_rgba(255,255,255,0.06)] flex flex-col justify-between gap-3">
+        <section className="lg:col-span-5 p-3 rounded-xl bg-[#0B0E16]/85 backdrop-blur-xl border border-[#1E2638] shadow-[inset_0_1px_0_rgba(255,255,255,0.06)] flex flex-col justify-between gap-1.5">
           
-          <div className="flex items-center justify-between pb-2 border-b border-[#1E2638]">
-            <div className="flex items-center gap-2">
-              <Activity className="w-4 h-4 text-rose-400" />
-              <span className="font-semibold text-white text-sm">Hàng Đợi Ca Cần Theo Dõi ({filteredAlerts.length})</span>
+          <div className="flex items-center justify-between pb-1.5 border-b border-[#1E2638]">
+            <div className="flex items-center gap-1.5">
+              <Activity className="w-3.5 h-3.5 text-rose-400" />
+              <span className="font-semibold text-white text-xs">Hàng Đợi Ca Cần Theo Dõi ({filteredAlerts.length})</span>
             </div>
 
             {/* Sub Categories */}
-            <div className="flex items-center gap-1 text-[13px] font-medium">
+            <div className="flex items-center gap-1 text-xs font-medium">
               {[
                 { id: 'all', label: 'Tất cả' },
                 { id: 'lameness', label: 'Đau móng' },
@@ -1110,7 +1115,7 @@ export default function OverviewView({
                 <button
                   key={cat.id}
                   onClick={() => handleSelectCategory(cat.id as any)}
-                  className={`px-2 py-0.5 rounded-lg transition cursor-pointer ${
+                  className={`px-1.5 py-0.5 rounded-md transition cursor-pointer ${
                     selectedCategory === cat.id
                       ? 'bg-white/[0.15] text-white font-semibold'
                       : 'text-slate-400 hover:text-white'
@@ -1124,31 +1129,31 @@ export default function OverviewView({
 
           {/* Quick Search */}
           <div className="relative w-full">
-            <Search className="w-4 h-4 absolute left-3 top-2.5 text-slate-400" />
+            <Search className="w-3.5 h-3.5 absolute left-2.5 top-2 text-slate-400" />
             <input
               type="text"
               placeholder="Tra cứu thẻ tai hoặc vị trí (VD: 8842, 7612)..."
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
-              className="w-full bg-black/40 border border-[#1E2638] rounded-xl pl-9 pr-8 py-1.5 text-[13px] text-white placeholder-slate-400 focus:outline-none focus:border-cyan-400 transition"
+              className="w-full bg-black/40 border border-[#1E2638] rounded-lg pl-8 pr-7 py-1 text-xs text-white placeholder-slate-400 focus:outline-none focus:border-cyan-400 transition"
             />
             {searchQuery && (
-              <button onClick={() => setSearchQuery('')} className="absolute right-2.5 top-2.5 text-slate-400 hover:text-white">
-                <X className="w-4 h-4" />
+              <button onClick={() => setSearchQuery('')} className="absolute right-2 top-2 text-slate-400 hover:text-white">
+                <X className="w-3.5 h-3.5" />
               </button>
             )}
           </div>
 
           {/* Cards List or Empty State */}
-          <div className="h-[135px] overflow-y-auto space-y-2 scrollbar-thin">
+          <div className="h-[80px] overflow-y-auto space-y-1 scrollbar-thin">
             {filteredAlerts.length === 0 ? (
-              <div className="h-full flex flex-col items-center justify-center p-3 text-center rounded-xl bg-black/30 border border-[#1E2638] gap-1">
-                <ShieldCheck className="w-5 h-5 text-emerald-400" />
-                <div className="text-[13px] font-semibold text-slate-200">Không có ca cảnh báo trong phân vùng này</div>
-                <div className="text-xs text-slate-400 font-mono">100% cá thể an toàn · BioSafe đạt chuẩn</div>
+              <div className="h-full flex flex-col items-center justify-center p-2 text-center rounded-lg bg-black/30 border border-[#1E2638] gap-0.5">
+                <ShieldCheck className="w-4 h-4 text-emerald-400" />
+                <div className="text-xs font-semibold text-slate-200">Không có ca cảnh báo trong phân vùng này</div>
+                <div className="text-[11px] text-slate-400 font-mono">100% cá thể an toàn · BioSafe đạt chuẩn</div>
                 <button
                   onClick={() => { setSelectedBarnId('ALL'); setSelectedCategory('all'); setSearchQuery(''); }}
-                  className="mt-1 text-xs text-cyan-400 hover:text-cyan-300 underline font-mono cursor-pointer"
+                  className="mt-0.5 text-[11px] text-cyan-400 hover:text-cyan-300 underline font-mono cursor-pointer"
                 >
                   Xem tất cả phân vùng &gt;
                 </button>
@@ -1162,7 +1167,7 @@ export default function OverviewView({
                   <div
                     key={item.id}
                     onClick={() => handleSelectAlert(item)}
-                    className={`p-2.5 rounded-xl border text-left transition cursor-pointer flex items-center justify-between gap-3 ${
+                    className={`p-1.5 px-2 rounded-lg border text-left transition cursor-pointer flex items-center justify-between gap-2.5 ${
                       isSelected
                         ? 'bg-white/[0.12] border-cyan-400/50 shadow-md text-white'
                         : (isResolved
@@ -1171,24 +1176,24 @@ export default function OverviewView({
                     }`}
                   >
                     <div className="min-w-0 flex-1">
-                      <div className="flex items-center gap-2">
-                        <span className="font-semibold font-mono text-white text-[13px] tabular-nums">#{item.cowId}</span>
-                        <span className="text-[13px] text-slate-400 font-mono tabular-nums">{item.rfidTag}</span>
+                      <div className="flex items-center gap-1.5">
+                        <span className="font-semibold font-mono text-white text-xs tabular-nums">#{item.cowId}</span>
+                        <span className="text-xs text-slate-400 font-mono tabular-nums">{item.rfidTag}</span>
                         <span className="text-slate-600">·</span>
-                        <span className="text-xs text-slate-400 truncate">{item.barnName}</span>
+                        <span className="text-[11px] text-slate-400 truncate">{item.barnName}</span>
                       </div>
-                      <div className="text-[13px] font-medium text-slate-200 truncate mt-0.5">
+                      <div className="text-xs font-medium text-slate-200 truncate mt-0.5">
                         {item.title}
                       </div>
                     </div>
 
                     <div className="text-right shrink-0">
-                      <div className={`text-[13px] font-mono font-semibold tabular-nums ${
+                      <div className={`text-xs font-mono font-semibold tabular-nums ${
                         item.type === 'lameness' ? 'text-rose-400' : (item.type === 'estrus' ? 'text-sky-300' : 'text-amber-400')
                       }`}>
                         {isResolved ? 'Đã khám' : item.scoreLabel}
                       </div>
-                      <div className="text-xs text-slate-400 font-mono mt-0.5 tabular-nums">{item.timestamp}</div>
+                      <div className="text-[11px] text-slate-400 font-mono mt-0.5 tabular-nums">{item.timestamp}</div>
                     </div>
                   </div>
                 );
@@ -1201,39 +1206,37 @@ export default function OverviewView({
         {/* ======================================================================= */}
         {/* BENTO 6: ESTRUS WINDOW & BREEDING DYNAMICS (3 COLS / 25% WIDTH)         */}
         {/* ======================================================================= */}
-        <section className="lg:col-span-3 p-4 rounded-2xl bg-[#0B0E16]/85 backdrop-blur-xl border border-[#1E2638] shadow-[inset_0_1px_0_rgba(255,255,255,0.06)] flex flex-col justify-between gap-3">
+        <section className="lg:col-span-3 p-3 rounded-xl bg-[#0B0E16]/85 backdrop-blur-xl border border-[#1E2638] shadow-[inset_0_1px_0_rgba(255,255,255,0.06)] flex flex-col justify-between gap-1.5">
           
-          <div className="flex items-center justify-between pb-2 border-b border-[#1E2638]">
-            <div className="flex items-center gap-2">
-              <Zap className="w-4 h-4 text-sky-400" />
-              <span className="font-semibold text-white text-sm">Cửa Sổ Động Dục</span>
+          <div className="flex items-center justify-between pb-1 border-b border-[#1E2638]">
+            <div className="flex items-center gap-1.5">
+              <Zap className="w-3.5 h-3.5 text-sky-400" />
+              <span className="font-semibold text-white text-xs">Cửa Sổ Động Dục</span>
             </div>
-            <span className="px-2 py-0.5 rounded-full bg-sky-950/60 border border-[#242F46] text-sky-300 text-xs font-mono tabular-nums">
+            <span className="px-2 py-0.5 rounded-full bg-sky-950/60 border border-[#242F46] text-sky-300 text-[11px] font-mono tabular-nums">
               Vàng 4-8h
             </span>
           </div>
 
           {/* Estrus Spotlight */}
-          <div className="p-2.5 rounded-xl bg-[#080B12]/80 border border-[#1E2638] space-y-1">
-            <div className="flex items-center justify-between text-[13px]">
-              <span className="text-slate-300">Cá thể #VN-1240</span>
-              <span className="text-sky-300 font-mono font-semibold">Crossover #02</span>
+          <div className="p-1.5 px-2 rounded-lg bg-[#080B12]/80 border border-[#1E2638] space-y-0.5">
+            <div className="flex items-center justify-between text-xs">
+              <span className="text-slate-300 font-semibold font-mono">#VN-1240</span>
+              <span className="text-sky-300 font-mono text-[11px]">Crossover #02</span>
             </div>
-            <div className="text-xl font-bold font-mono text-sky-300 tabular-nums">
-              +180% <span className="text-xs font-normal text-slate-400 font-mono">Vận động</span>
-            </div>
-            <div className="text-[13px] text-slate-300 leading-snug">
-              Nhảy đè chu kỳ 8 lần/2h tại Trạm Chổi cọ Mốc 40m.
+            <div className="flex items-baseline gap-2">
+              <span className="text-base font-bold font-mono text-sky-300 tabular-nums">+180% Vận động</span>
+              <span className="text-[11px] text-slate-400 font-mono">Nhảy đè 8 lần/2h</span>
             </div>
           </div>
 
           {/* 12h Activity Sparkline */}
-          <div className="p-2 rounded-xl bg-black/40 border border-[#1E2638] space-y-1">
-            <div className="flex items-center justify-between text-[13px] text-slate-300 font-mono tabular-nums">
+          <div className="p-1 px-1.5 rounded-lg bg-black/40 border border-[#1E2638] space-y-0.5">
+            <div className="flex items-center justify-between text-[11px] text-slate-300 font-mono tabular-nums">
               <span>Động học 12h</span>
               <span className="text-sky-300 font-semibold">Đỉnh: 06:00 - 08:00</span>
             </div>
-            <div className="flex items-end gap-1 h-6 pt-0.5">
+            <div className="flex items-end gap-1 h-4 pt-0.5">
               {[15, 20, 18, 25, 45, 85, 95, 75, 40, 30, 22, 18].map((val, idx) => (
                 <div key={idx} className="flex-1 flex flex-col items-center">
                   <div 
@@ -1247,23 +1250,21 @@ export default function OverviewView({
             </div>
           </div>
 
-          {/* Breeding Protocol Notes */}
-          <div className="p-2 rounded-xl bg-[#080B12]/80 border border-[#1E2638] text-[13px] text-slate-300 space-y-0.5 font-mono">
-            <div className="text-sky-300 font-semibold flex items-center justify-between tabular-nums">
-              <span>Phác đồ phối giống:</span>
-              <span>14:00 - 18:00</span>
+          {/* Breeding Protocol & Action Button */}
+          <div className="space-y-1">
+            <div className="p-1 px-2 rounded-lg bg-[#080B12]/80 border border-[#1E2638] text-[11px] text-slate-300 font-mono flex items-center justify-between">
+              <span className="text-sky-300 font-semibold">Phác đồ phối giống:</span>
+              <span className="text-slate-300 tabular-nums">14:00 - 18:00 (0.25ml)</span>
             </div>
-            <div className="text-slate-400 text-xs">Tinh phân giới tính HF · Liều 0.25ml</div>
-          </div>
 
-          {/* Action to dispatch Insemination Tech */}
-          <button
-            onClick={() => onDispatchAction?.('Đã gửi thông báo ưu tiên phối giống Bò #VN-1240 đến Kỹ thuật viên AI Tech!')}
-            className="w-full py-2 px-3 rounded-xl bg-sky-400 hover:bg-sky-300 text-black text-sm font-bold transition flex items-center justify-center gap-1.5 cursor-pointer shadow-md active:scale-95"
-          >
-            <Zap className="w-4 h-4 text-black" />
-            <span>Thông báo AI Tech phối giống</span>
-          </button>
+            <button
+              onClick={() => onDispatchAction?.('Đã gửi thông báo ưu tiên phối giống Bò #VN-1240 đến Kỹ thuật viên AI Tech!')}
+              className="w-full py-1.5 px-3 rounded-lg bg-sky-400 hover:bg-sky-300 text-black text-xs font-bold transition flex items-center justify-center gap-1.5 cursor-pointer shadow-md active:scale-95"
+            >
+              <Zap className="w-3.5 h-3.5 text-black" />
+              <span>Thông báo AI Tech phối giống</span>
+            </button>
+          </div>
 
         </section>
 
