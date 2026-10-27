@@ -406,7 +406,7 @@ export default function OverviewView({ alerts: _alerts, devices: _devices, onNav
     <div className="flex-1 flex flex-col h-full bg-[#0a0a0a] text-neutral-200 overflow-y-auto select-none font-sans px-4 py-3 lg:px-5 lg:py-3.5 gap-2.5 selection:bg-neutral-800 selection:text-white relative">
       
       {/* ========================================================================= */}
-      {/* EXECUTIVE HEADER: PURE MONOCHROME (BLACK - WHITE - GRAY)                  */}
+      {/* EXECUTIVE HEADER: MONOCHROME WITH SEMANTIC STATUS                         */}
       {/* ========================================================================= */}
       <div className="flex items-center justify-between pb-1 shrink-0">
         <div className="flex items-baseline gap-3">
@@ -420,15 +420,15 @@ export default function OverviewView({ alerts: _alerts, devices: _devices, onNav
         </div>
         <div className="flex items-center gap-3 text-xs font-mono text-neutral-300">
           <span className="flex items-center gap-1.5 px-2.5 py-0.5 rounded-md bg-[#161616] border border-[#2c2c2c] text-neutral-200">
-            <span className="w-2 h-2 rounded-full bg-white animate-pulse" />
-            TRỰC TIẾP 30 FPS
+            <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse" />
+            <span className="text-emerald-400 font-semibold">TRỰC TIẾP 30 FPS</span>
           </span>
           <span className="hidden sm:inline-block text-neutral-400">24 Kênh Camera</span>
         </div>
       </div>
 
       {/* ========================================================================= */}
-      {/* 5.A. EXECUTIVE KPI BAR (MONOCHROME BENTO CARDS)                           */}
+      {/* 5.A. EXECUTIVE KPI BAR (MONOCHROME WITH SEMANTIC DATA COLORING)            */}
       {/* ========================================================================= */}
       <section className="grid grid-cols-2 md:grid-cols-4 gap-2.5 shrink-0">
         
@@ -443,7 +443,7 @@ export default function OverviewView({ alerts: _alerts, devices: _devices, onNav
         >
           <div className="flex items-center justify-between text-xs text-neutral-400">
             <span className="font-semibold text-neutral-200">Tổng Đàn Quản Lý</span>
-            <span className="px-2 py-0.5 rounded-md bg-[#222222] border border-[#333333] text-white font-semibold font-mono text-xs tabular-nums">
+            <span className="px-2 py-0.5 rounded-md bg-[#142318] border border-emerald-500/30 text-emerald-400 font-semibold font-mono text-xs tabular-nums">
               99.2% Chuẩn
             </span>
           </div>
@@ -451,7 +451,7 @@ export default function OverviewView({ alerts: _alerts, devices: _devices, onNav
             <div className="text-2xl font-bold font-mono tracking-tight text-white tabular-nums">
               1,840 <span className="text-xs font-normal text-neutral-400 font-mono">cá thể</span>
             </div>
-            <span className="text-xs text-neutral-300 font-mono font-semibold tabular-nums">
+            <span className="text-xs text-rose-400 font-mono font-semibold tabular-nums">
               {pendingCount} ca cần xử lý
             </span>
           </div>
@@ -461,24 +461,24 @@ export default function OverviewView({ alerts: _alerts, devices: _devices, onNav
           </div>
         </div>
 
-        {/* Card 2: Gait Diagnosis (Sprecher) */}
+        {/* Card 2: Gait Diagnosis (Sprecher - High Danger / Red) */}
         <div 
           onClick={() => handleSelectCategory('lameness')}
           className={`p-2.5 rounded-xl bg-[#141414] border transition cursor-pointer flex flex-col justify-between ${
             selectedCategory === 'lameness' 
-              ? 'bg-[#1c1c1c] border-white/50 shadow-sm' 
+              ? 'bg-[#1c1c1c] border-rose-500/40 shadow-sm' 
               : 'border-[#242424] hover:border-[#383838]'
           }`}
         >
           <div className="flex items-center justify-between text-xs text-neutral-400">
             <span className="font-semibold text-neutral-200 flex items-center gap-1.5">
-              <span className="w-2 h-2 rounded-full bg-white" />
+              <span className="w-2 h-2 rounded-full bg-rose-500" />
               <span>Khảo Sát Dáng Đi</span>
             </span>
-            <span className="text-white font-mono font-semibold text-xs">Sprecher ≥ 3.0</span>
+            <span className="text-rose-400 font-mono font-semibold text-xs">Sprecher ≥ 3.0</span>
           </div>
           <div className="my-1 flex items-baseline justify-between">
-            <div className="text-2xl font-bold font-mono tracking-tight text-white tabular-nums">
+            <div className="text-2xl font-bold font-mono tracking-tight text-rose-400 tabular-nums">
               {lamenessCount} <span className="text-xs font-normal text-neutral-400 font-mono">ca đau móng</span>
             </div>
             <span className="text-xs text-neutral-300 font-medium">Cũi ép KVK Box</span>
@@ -489,27 +489,27 @@ export default function OverviewView({ alerts: _alerts, devices: _devices, onNav
           </div>
         </div>
 
-        {/* Card 3: TMR Feed Bunk & Temp */}
+        {/* Card 3: TMR Feed Bunk & Temp (Warning / Amber) */}
         <div 
           onClick={() => handleSelectCategory('behavior')}
           className={`p-2.5 rounded-xl bg-[#141414] border transition cursor-pointer flex flex-col justify-between ${
             selectedCategory === 'behavior' 
-              ? 'bg-[#1c1c1c] border-white/50 shadow-sm' 
+              ? 'bg-[#1c1c1c] border-amber-500/40 shadow-sm' 
               : 'border-[#242424] hover:border-[#383838]'
           }`}
         >
           <div className="flex items-center justify-between text-xs text-neutral-400">
             <span className="font-semibold text-neutral-200 flex items-center gap-1.5">
-              <span className="w-2 h-2 rounded-full bg-neutral-400" />
+              <span className="w-2 h-2 rounded-full bg-amber-400" />
               <span>Dinh Dưỡng & Thân Nhiệt</span>
             </span>
-            <span className="text-neutral-200 font-mono font-semibold text-xs">Giám sát máng</span>
+            <span className="text-amber-400 font-mono font-semibold text-xs">Giám sát máng</span>
           </div>
           <div className="my-1 flex items-baseline justify-between">
-            <div className="text-2xl font-bold font-mono tracking-tight text-white tabular-nums">
+            <div className="text-2xl font-bold font-mono tracking-tight text-amber-400 tabular-nums">
               {behaviorCount} <span className="text-xs font-normal text-neutral-400 font-mono">ca bất thường</span>
             </div>
-            <span className="text-xs text-neutral-300 font-medium">1 sốt · 1 giảm ăn</span>
+            <span className="text-xs text-amber-300 font-medium">1 sốt · 1 giảm ăn</span>
           </div>
           <div className="flex items-center justify-between text-xs text-neutral-400 font-mono pt-1 border-t border-[#242424]">
             <span>Camera thân nhiệt</span>
@@ -517,29 +517,29 @@ export default function OverviewView({ alerts: _alerts, devices: _devices, onNav
           </div>
         </div>
 
-        {/* Card 4: Estrus Crossover */}
+        {/* Card 4: Estrus Crossover (Breeding Window / Amber-Gold) */}
         <div 
           onClick={() => handleSelectCategory('estrus')}
           className={`p-2.5 rounded-xl bg-[#141414] border transition cursor-pointer flex flex-col justify-between ${
             selectedCategory === 'estrus' 
-              ? 'bg-[#1c1c1c] border-white/50 shadow-sm' 
+              ? 'bg-[#1c1c1c] border-amber-400/40 shadow-sm' 
               : 'border-[#242424] hover:border-[#383838]'
           }`}
         >
           <div className="flex items-center justify-between text-xs text-neutral-400">
             <span className="font-semibold text-neutral-200 flex items-center gap-1.5">
-              <span className="w-2 h-2 rounded-full bg-neutral-300" />
+              <span className="w-2 h-2 rounded-full bg-amber-300" />
               <span>Chu Kỳ Động Dục</span>
             </span>
-            <span className="px-1.5 py-0.2 rounded bg-[#222222] text-white font-mono text-xs border border-[#333333]">
+            <span className="px-1.5 py-0.2 rounded bg-[#261f10] text-amber-300 font-mono text-xs border border-amber-500/30">
               Khung giờ vàng
             </span>
           </div>
           <div className="my-1 flex items-baseline justify-between">
-            <div className="text-2xl font-bold font-mono tracking-tight text-white tabular-nums">
+            <div className="text-2xl font-bold font-mono tracking-tight text-amber-300 tabular-nums">
               {estrusCount} <span className="text-xs font-normal text-neutral-400 font-mono">ca nhảy đè</span>
             </div>
-            <span className="text-xs text-neutral-300 font-medium">+180% Vận động</span>
+            <span className="text-xs text-amber-300 font-medium">+180% Vận động</span>
           </div>
           <div className="flex items-center justify-between text-xs text-neutral-400 font-mono pt-1 border-t border-[#242424]">
             <span>Chổi cọ massage</span>
@@ -567,7 +567,7 @@ export default function OverviewView({ alerts: _alerts, devices: _devices, onNav
             <span>Tất cả phân vùng (1,840)</span>
             {pendingCount > 0 && (
               <span className={`px-1.5 py-0.2 rounded-full text-xs font-semibold font-mono tabular-nums ${
-                selectedBarnId === 'ALL' ? 'bg-black text-white' : 'bg-white text-black'
+                selectedBarnId === 'ALL' ? 'bg-[#261214] text-rose-400 border border-rose-500/40' : 'bg-[#261214] text-rose-400 border border-rose-500/40'
               }`}>
                 {pendingCount}
               </span>
@@ -589,9 +589,7 @@ export default function OverviewView({ alerts: _alerts, devices: _devices, onNav
               >
                 <span>{barn.shortCode}</span>
                 {count > 0 ? (
-                  <span className={`px-1.5 py-0.2 rounded-full text-xs font-semibold font-mono tabular-nums ${
-                    isSelected ? 'bg-black text-white' : 'bg-white text-black'
-                  }`}>
+                  <span className="px-1.5 py-0.2 rounded-full text-xs font-semibold font-mono tabular-nums bg-[#261214] text-rose-400 border border-rose-500/40">
                     {count}
                   </span>
                 ) : (
@@ -693,12 +691,18 @@ export default function OverviewView({ alerts: _alerts, devices: _devices, onNav
                 const isSelected = selectedAlertId === item.id;
                 const isResolved = item.status === 'resolved';
 
-                // Monochrome left stripe: pure white for lameness, light gray for behavior, medium gray for estrus
-                const stripeBorder = item.type === 'lameness'
-                  ? 'border-l-[3px] border-l-white'
+                const isSevere = item.type === 'lameness' || (item.details.bodyTemp !== undefined && item.details.bodyTemp >= 39.5);
+                const stripeBorder = isSevere
+                  ? 'border-l-[3px] border-l-rose-500'
                   : item.type === 'estrus'
-                    ? 'border-l-[3px] border-l-neutral-400'
-                    : 'border-l-[3px] border-l-neutral-500';
+                    ? 'border-l-[3px] border-l-amber-300'
+                    : 'border-l-[3px] border-l-amber-400';
+
+                const scoreColor = isSevere
+                  ? 'text-rose-400'
+                  : item.type === 'estrus'
+                    ? 'text-amber-300'
+                    : 'text-amber-400';
 
                 return (
                   <div
@@ -736,14 +740,14 @@ export default function OverviewView({ alerts: _alerts, devices: _devices, onNav
                       </span>
 
                       <div className="flex items-center gap-2">
-                        <span className="font-mono font-semibold text-xs tabular-nums text-white">
+                        <span className={`font-mono font-semibold text-xs tabular-nums ${scoreColor}`}>
                           {item.scoreLabel}
                         </span>
 
                         <span className={`px-2 py-0.5 rounded text-xs font-mono border ${
                           isResolved
-                            ? 'bg-[#1f1f1f] text-neutral-400 border-[#333333]'
-                            : 'bg-white text-black font-semibold border-white'
+                            ? 'bg-[#142318] text-emerald-400 border-emerald-500/30'
+                            : 'bg-[#241314] text-rose-400 border-rose-500/30 font-medium'
                         }`}>
                           {isResolved ? 'Đã khám' : 'Cần xử lý'}
                         </span>
@@ -770,7 +774,7 @@ export default function OverviewView({ alerts: _alerts, devices: _devices, onNav
             {/* Camera Header Bar */}
             <div className="px-3.5 py-2 border-b border-[#242424] flex items-center justify-between gap-2.5 bg-[#101010]">
               <div className="flex items-center gap-2 min-w-0">
-                <span className="w-2 h-2 rounded-full bg-white animate-pulse" />
+                <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse" />
                 <span className="font-semibold text-white font-mono text-xs">{currentCamera.id}</span>
                 <span className="text-neutral-600">·</span>
                 <span className="text-neutral-300 text-xs truncate max-w-[280px]">{currentCamera.title}</span>
@@ -778,8 +782,8 @@ export default function OverviewView({ alerts: _alerts, devices: _devices, onNav
 
               {/* RTSP Live Telemetry Pill */}
               <div className="flex items-center gap-2 text-xs font-mono tabular-nums">
-                <span className="px-2 py-0.5 rounded-md bg-[#222222] text-white border border-[#383838] font-semibold flex items-center gap-1">
-                  <span className="w-1.5 h-1.5 rounded-full bg-white animate-pulse" />
+                <span className="px-2 py-0.5 rounded-md bg-[#162118] text-emerald-400 border border-emerald-500/30 font-semibold flex items-center gap-1">
+                  <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse" />
                   <span>RTSP TRỰC TIẾP</span>
                 </span>
                 <span className="text-neutral-400 hidden sm:inline">{currentCamera.resolution}</span>
@@ -806,19 +810,19 @@ export default function OverviewView({ alerts: _alerts, devices: _devices, onNav
                 <span className="text-neutral-600">·</span>
                 <span className="font-mono text-neutral-300 tabular-nums">{currentCamera.latency}</span>
                 <span className="text-neutral-600">·</span>
-                <span className="font-mono text-white tabular-nums">{currentCamera.fps}</span>
+                <span className="font-mono text-emerald-400 tabular-nums">{currentCamera.fps}</span>
               </div>
 
-              {/* AI Skeleton Keypoint Overlays (Pure Monochrome: White & Neutral Grays) */}
+              {/* AI Skeleton Keypoint Overlays */}
               {showSkeleton && (
                 <div className="absolute inset-0 pointer-events-none">
                   {currentCamera.id === 'CAM 05' || currentAlert.type === 'lameness' ? (
-                    /* YOLOv8-Pose Gait Analysis in Monochrome */
+                    /* YOLOv8-Pose Gait Analysis */
                     <div className="absolute top-[8%] left-4 right-4 sm:right-auto sm:left-[22%] sm:w-[275px] h-[175px] pointer-events-none">
                       <div className="absolute -top-6 left-0 bg-black/90 border border-white/30 text-white text-xs font-medium px-2.5 py-0.5 rounded-md flex items-center gap-2 whitespace-nowrap shadow-md">
                         <span className="font-semibold font-mono text-white">#{currentAlert.cowId}</span>
                         <span className="text-neutral-400 font-mono tabular-nums">{currentAlert.details.ocrConfidence || '99.4%'}</span>
-                        <span className="text-white font-semibold pl-1.5 border-l border-neutral-700 font-mono tabular-nums">
+                        <span className="text-rose-400 font-semibold pl-1.5 border-l border-neutral-700 font-mono tabular-nums">
                           {currentAlert.scoreLabel}
                         </span>
                       </div>
@@ -839,9 +843,9 @@ export default function OverviewView({ alerts: _alerts, devices: _devices, onNav
                         <line stroke="#aaaaaa" strokeWidth="2" x1="230" x2="225" y1="70" y2="170" />
                         <circle cx="225" cy="170" fill="#ffffff" r="3.5" />
 
-                        {/* Affected Right Rear Limb */}
-                        <line stroke="#ffffff" strokeWidth="2.5" x1="250" x2="258" y1="70" y2="168" />
-                        <circle cx="258" cy="168" fill="#ffffff" r="5.5" stroke="#000000" strokeWidth="1.5" />
+                        {/* Affected Right Rear Limb - Red Indicator */}
+                        <line stroke="#ef4444" strokeWidth="2.5" x1="250" x2="258" y1="70" y2="168" />
+                        <circle cx="258" cy="168" fill="#ef4444" r="5.5" stroke="#ffffff" strokeWidth="1.5" />
                       </svg>
 
                       {/* Spine curvature annotation pill */}
@@ -852,27 +856,27 @@ export default function OverviewView({ alerts: _alerts, devices: _devices, onNav
                   ) : currentAlert.type === 'estrus' ? (
                     /* Estrus Crossover Bounding Box */
                     <div className="absolute top-[10%] left-6 right-6 sm:left-[20%] sm:w-[280px] h-[170px] pointer-events-none">
-                      <div className="absolute -top-6 left-0 bg-black/90 border border-[#383838] text-white text-xs font-medium px-2.5 py-0.5 rounded-md flex items-center gap-2 whitespace-nowrap shadow-md">
+                      <div className="absolute -top-6 left-0 bg-black/90 border border-amber-500/40 text-white text-xs font-medium px-2.5 py-0.5 rounded-md flex items-center gap-2 whitespace-nowrap shadow-md">
                         <span className="font-semibold font-mono text-white">#{currentAlert.cowId}</span>
-                        <span className="text-neutral-300 font-semibold pl-1.5 border-l border-neutral-700">
+                        <span className="text-amber-300 font-semibold pl-1.5 border-l border-neutral-700">
                           Động dục chu kỳ 8 lần/2h
                         </span>
                       </div>
-                      <div className="w-full h-full border-2 border-dashed border-white/60 rounded-xl bg-white/5" />
-                      <div className="absolute bottom-1.5 right-1.5 bg-black/90 text-white text-xs px-2 py-0.5 rounded-md border border-[#383838] font-mono tabular-nums">
+                      <div className="w-full h-full border-2 border-dashed border-amber-300/60 rounded-xl bg-amber-400/5" />
+                      <div className="absolute bottom-1.5 right-1.5 bg-black/90 text-amber-300 text-xs px-2 py-0.5 rounded-md border border-amber-500/40 font-mono tabular-nums">
                         Vận động: +180%
                       </div>
                     </div>
                   ) : (
                     /* Fever / Feeding Anomaly Bounding Box */
                     <div className="absolute top-[10%] left-6 right-6 sm:left-[20%] sm:w-[280px] h-[170px] pointer-events-none">
-                      <div className="absolute -top-6 left-0 bg-black/90 border border-[#383838] text-white text-xs font-medium px-2.5 py-0.5 rounded-md flex items-center gap-2 whitespace-nowrap shadow-md">
+                      <div className="absolute -top-6 left-0 bg-black/90 border border-rose-500/40 text-white text-xs font-medium px-2.5 py-0.5 rounded-md flex items-center gap-2 whitespace-nowrap shadow-md">
                         <span className="font-semibold font-mono text-white">#{currentAlert.cowId}</span>
-                        <span className="text-white font-semibold pl-1.5 border-l border-neutral-700">
+                        <span className="text-rose-400 font-semibold pl-1.5 border-l border-neutral-700">
                           {currentAlert.details.bodyTemp ? `Thân nhiệt: ${currentAlert.details.bodyTemp}°C` : 'Bỏ ăn máng TMR'}
                         </span>
                       </div>
-                      <div className="w-full h-full border-2 border-dashed border-white/40 rounded-xl bg-white/5" />
+                      <div className="w-full h-full border-2 border-dashed border-rose-500/40 rounded-xl bg-rose-500/5" />
                     </div>
                   )}
                 </div>
@@ -1026,29 +1030,29 @@ export default function OverviewView({ alerts: _alerts, devices: _devices, onNav
 
                   <span className={`px-2.5 py-0.5 rounded text-xs font-semibold font-mono border ${
                     currentAlert.status === 'resolved'
-                      ? 'bg-[#1f1f1f] text-neutral-400 border-[#333333]'
-                      : 'bg-white text-black border-white font-bold'
+                      ? 'bg-[#142318] text-emerald-400 border-emerald-500/30'
+                      : 'bg-[#241314] text-rose-400 border-rose-500/30 font-bold'
                   }`}>
                     {currentAlert.status === 'resolved' ? 'Đã xử lý tại chuồng' : 'Cần can thiệp y tế'}
                   </span>
                 </div>
 
-                {/* 4 Diagnostic Metric Tiles (Monochrome) */}
+                {/* 4 Diagnostic Metric Tiles (Monochrome with Selective Semantic Text) */}
                 <div className="grid grid-cols-4 gap-1.5">
                   
-                  {/* Tile 1: Gait Sprecher Score */}
+                  {/* Tile 1: Gait Sprecher Score (Critical / Red) */}
                   <div className="p-2.5 rounded-lg bg-[#181818] border border-[#242424] flex flex-col justify-between">
                     <span className="text-xs text-neutral-400 font-medium">Điểm Sprecher</span>
                     <div className="my-0.5 flex items-baseline gap-1">
-                      <span className="text-xl font-bold font-mono text-white tabular-nums">
+                      <span className="text-xl font-bold font-mono text-rose-400 tabular-nums">
                         {currentAlert.details.gaitScore || 3.8}
                       </span>
                       <span className="text-xs text-neutral-400 font-mono">/5.0</span>
                     </div>
-                    <span className="text-xs text-neutral-300 font-medium truncate">Cấp độ 4: Khập khiễng</span>
+                    <span className="text-xs text-rose-300 font-medium truncate">Cấp độ 4: Khập khiễng</span>
                   </div>
 
-                  {/* Tile 2: Affected Limb */}
+                  {/* Tile 2: Affected Limb (Critical / Red) */}
                   <div className="p-2.5 rounded-lg bg-[#181818] border border-[#242424] flex flex-col justify-between">
                     <span className="text-xs text-neutral-400 font-medium">Chi tổn thương</span>
                     <div className="my-0.5">
@@ -1056,17 +1060,17 @@ export default function OverviewView({ alerts: _alerts, devices: _devices, onNav
                         {currentAlert.details.affectedLimb?.split('·')[0] || 'Chân Sau Phải (RR)'}
                       </span>
                     </div>
-                    <span className="text-xs text-neutral-300 font-mono tabular-nums">Chịu lực: -58%</span>
+                    <span className="text-xs text-rose-400 font-mono font-bold tabular-nums">Chịu lực: -58%</span>
                   </div>
 
-                  {/* Tile 3: Thermal & Rumination */}
+                  {/* Tile 3: Thermal & Rumination (Safe / Normal / Green) */}
                   <div className="p-2.5 rounded-lg bg-[#181818] border border-[#242424] flex flex-col justify-between">
                     <span className="text-xs text-neutral-400 font-medium">Thân nhiệt & Nhai lại</span>
                     <div className="my-0.5 flex items-baseline gap-1">
                       <span className="text-base font-bold font-mono text-white tabular-nums">
                         {currentAlert.details.bodyTemp ? `${currentAlert.details.bodyTemp}°C` : '38.6°C'}
                       </span>
-                      <span className="text-xs text-neutral-400">Bình thường</span>
+                      <span className="text-xs text-emerald-400 font-medium">Bình thường</span>
                     </div>
                     <span className="text-xs text-neutral-400 font-mono tabular-nums truncate">
                       Nhai lại: {currentAlert.details.ruminationMinutes || 410}p
@@ -1077,7 +1081,7 @@ export default function OverviewView({ alerts: _alerts, devices: _devices, onNav
                   <div className="p-2.5 rounded-lg bg-[#181818] border border-[#242424] flex flex-col justify-between">
                     <span className="text-xs text-neutral-400 font-medium">Độ tin cậy OCR</span>
                     <div className="my-0.5">
-                      <span className="text-base font-bold font-mono text-white tabular-nums">
+                      <span className="text-base font-bold font-mono text-emerald-400 tabular-nums">
                         {currentAlert.details.ocrConfidence || '99.4%'}
                       </span>
                     </div>
@@ -1090,8 +1094,8 @@ export default function OverviewView({ alerts: _alerts, devices: _devices, onNav
 
                 {/* Veterinary Recommendation Box */}
                 <div className="p-2.5 rounded-lg bg-[#181818] border border-[#242424] text-xs text-neutral-200 leading-relaxed space-y-0.5">
-                  <div className="font-semibold text-white flex items-center gap-1.5 text-xs">
-                    <ShieldCheck className="w-3.5 h-3.5 text-white" />
+                  <div className="font-semibold text-emerald-400 flex items-center gap-1.5 text-xs">
+                    <ShieldCheck className="w-3.5 h-3.5 text-emerald-400" />
                     <span>Khuyến nghị phác đồ thú y:</span>
                   </div>
                   <p className="line-clamp-2 text-neutral-300 text-xs">
@@ -1131,7 +1135,7 @@ export default function OverviewView({ alerts: _alerts, devices: _devices, onNav
               </div>
             )}
 
-            {/* TAB 2: AI REAL-TIME EVENT BUS (Monochrome) */}
+            {/* TAB 2: AI REAL-TIME EVENT BUS (Monochrome with Semantic Levels) */}
             {activeConsoleTab === 'event_bus' && (
               <div className="flex-1 overflow-y-auto space-y-1.5 pr-0.5 scrollbar-thin text-xs font-mono">
                 {eventLogs.map((evt) => (
@@ -1153,10 +1157,10 @@ export default function OverviewView({ alerts: _alerts, devices: _devices, onNav
 
                     <span className={`px-2 py-0.2 rounded text-xs font-semibold uppercase shrink-0 border ${
                       evt.level === 'crit'
-                        ? 'bg-white text-black font-bold border-white'
+                        ? 'bg-[#241314] text-rose-400 border-rose-500/30 font-bold'
                         : evt.level === 'warn'
-                          ? 'bg-[#292929] text-white border-[#3d3d3d]'
-                          : 'bg-[#1e1e1e] text-neutral-300 border-[#2d2d2d]'
+                          ? 'bg-[#261f10] text-amber-400 border-amber-500/30 font-semibold'
+                          : 'bg-[#142318] text-emerald-400 border-emerald-500/30'
                     }`}>
                       {evt.level}
                     </span>
