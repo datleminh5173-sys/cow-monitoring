@@ -4,7 +4,7 @@ export type DeviceType =
   | 'camera_rgbd'
   | 'edge_ai_box'
   | 'iot_sensor'
-  | 'tmr_truck';
+  | 'camera_thermal';
 
 export type ProtocolType = 'RTSP' | 'ONVIF' | 'WebRTC' | 'MQTT' | 'HTTP';
 

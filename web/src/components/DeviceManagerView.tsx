@@ -16,7 +16,7 @@ import {
   ExternalLink,
   ShieldCheck,
   Zap,
-  Truck
+  Thermometer
 } from 'lucide-react';
 import { Device, DeviceType } from '../types';
 import DeviceTopologyDiagram from './DeviceTopologyDiagram';
@@ -64,8 +64,8 @@ export default function DeviceManagerView({
         return Cpu;
       case 'iot_sensor':
         return Radio;
-      case 'tmr_truck':
-        return Truck;
+      case 'camera_thermal':
+        return Thermometer;
       default:
         return Server;
     }

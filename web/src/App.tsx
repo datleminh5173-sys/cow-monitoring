@@ -10,7 +10,7 @@ import AdminPortalView from './components/AdminPortalView';
 import AdminLiveStudioView from './components/AdminLiveStudioView';
 import AddDeviceModal from './components/AddDeviceModal';
 import IntroScreen from './components/IntroScreen';
-import PlcTicker from './components/PlcTicker';
+
 import { initialDevices, initialAlerts } from './data/mockData';
 import { Device, CowAlert } from './types';
 import { CheckCircle2 } from 'lucide-react';

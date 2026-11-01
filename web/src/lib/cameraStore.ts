@@ -1319,7 +1319,7 @@ export const DEFAULT_CAMERAS: CameraDef[] = [
       label2: 'Vùng bao phủ thực tế',
       val2: '18.0m × 10.0m (Hành lang lối ra)',
       label3: 'Mô hình AI',
-      val3: 'YOLOv8-Pose Gait 30 FPS'
+      val3: 'Khảo Sát Dáng Đi 18 Khớp (30 FPS)'
     },
     pos2d: { x: 1115, y: 180, dirAngle: 0, fovArc: 85 }
   },

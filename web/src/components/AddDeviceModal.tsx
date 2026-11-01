@@ -6,7 +6,7 @@ import {
   Cpu, 
   Radio, 
   Layers, 
-  Truck, 
+  Thermometer, 
   CheckCircle2, 
   AlertCircle, 
   RefreshCw,
@@ -142,7 +142,7 @@ export default function AddDeviceModal({ isOpen, onClose, onAddDevice }: AddDevi
                 { type: 'camera_varifocal' as DeviceType, label: 'Camera PTZ / Zoom', icon: Search, desc: 'Lối đi cân đo & OCR' },
                 { type: 'edge_ai_box' as DeviceType, label: 'Máy Trạm Edge GPU', icon: Cpu, desc: 'Xử lý suy luận AI tại chỗ' },
                 { type: 'iot_sensor' as DeviceType, label: 'Trạm Cảm Biến Chuồng', icon: Radio, desc: 'Nhiệt ẩm THI, NH3' },
-                { type: 'tmr_truck' as DeviceType, label: 'Xe Bồn Cấp Liệu TMR', icon: Truck, desc: 'Cân load-cell rải cỏ' },
+                { type: 'camera_thermal' as DeviceType, label: 'Camera Thân Nhiệt IR', icon: Thermometer, desc: 'Tầm soát sốt & viêm vú' },
               ].map(item => {
                 const Icon = item.icon;
                 const isSelected = deviceType === item.type;
@@ -156,7 +156,7 @@ export default function AddDeviceModal({ isOpen, onClose, onAddDevice }: AddDevi
                         setProtocol('WebRTC');
                         setPort(8554);
                         setHardwareModel('Orbbec Gemini 335L Industrial Depth');
-                      } else if (item.type === 'iot_sensor' || item.type === 'tmr_truck') {
+                      } else if (item.type === 'iot_sensor') {
                         setProtocol('MQTT');
                         setPort(1883);
                       } else {

@@ -1760,7 +1760,7 @@ export default function OverviewView({ alerts: _alerts, devices: _devices, onNav
                 </div>
               </div>
 
-              {/* Metric 2: Tầm soát dáng đi YOLOv8-Pose */}
+              {/* Metric 2: Tầm soát dáng đi & tật móng */}
               <div className={`p-2 rounded border border-[#28292f] flex flex-col gap-1 ${isLight ? "bg-white text-slate-800 shadow-2xs" : "bg-[#666666]/15 text-neutral-200"}`}>
                 <div className="flex justify-between items-center">
                   <span className="text-neutral-300 font-medium font-sans">Tầm Soát Dáng Đi & Tật Móng</span>
@@ -2481,7 +2481,7 @@ export default function OverviewView({ alerts: _alerts, devices: _devices, onNav
                     <span>06:00 & 14:00 · Đỉnh Đau Móng Ca Vắt Sữa</span>
                   </div>
                   <p className="text-neutral-300 leading-relaxed text-[11px]">
-                    Hai khung giờ lùa đàn di chuyển tập trung trên sàn bê tông cứng ra mâm xoay Rotary 72 chỗ. Áp lực bước chân bộc lộ rõ nhất dáng đi khập khiễng và lưng cong gù &gt;150°, được YOLOv8-Pose phát hiện sớm trước khi loét móng nặng.
+                    Hai khung giờ lùa đàn di chuyển tập trung trên sàn bê tông cứng ra mâm xoay Rotary 72 chỗ. Áp lực bước chân bộc lộ rõ nhất dáng đi khập khiễng và lưng cong gù &gt;150°, được AI phân tích dáng đi phát hiện sớm trước khi loét móng nặng.
                   </p>
                 </div>
 
