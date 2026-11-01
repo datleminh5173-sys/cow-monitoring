@@ -178,6 +178,7 @@ export default function BarnOverview({ initialType = 'housing', lockType = false
   const [isAiVideoPlaying, setIsAiVideoPlaying] = useState<boolean>(true);
   const aiVideoRef = useRef<HTMLVideoElement | null>(null);
   const mainCamVideoRef = useRef<HTMLVideoElement | null>(null);
+  const camStripRef = useRef<HTMLDivElement | null>(null);
 
   // Action toast state for vet dispatch and sorting gate
   const [toastMsg, setToastMsg] = useState<string | null>(null);
@@ -365,6 +366,30 @@ export default function BarnOverview({ initialType = 'housing', lockType = false
       y: activeCow.boxCoords.y + activeCow.boxCoords.h / 2
     };
   };
+
+  // Chuyển thao tác lăn chuột dọc (Mouse Wheel) thành cuộn ngang cho thanh danh sách Camera
+  useEffect(() => {
+    const el = camStripRef.current;
+    if (!el) return;
+    const handleWheel = (e: WheelEvent) => {
+      if (e.deltaY !== 0) {
+        e.preventDefault();
+        el.scrollLeft += e.deltaY * 1.5;
+      }
+    };
+    el.addEventListener('wheel', handleWheel, { passive: false });
+    return () => el.removeEventListener('wheel', handleWheel);
+  }, []);
+
+  // Tự động cuộn mượt đưa Camera đang chọn vào giữa tầm nhìn
+  useEffect(() => {
+    if (camStripRef.current) {
+      const activeBtn = camStripRef.current.querySelector<HTMLElement>('[data-selected="true"]');
+      if (activeBtn) {
+        activeBtn.scrollIntoView({ behavior: 'smooth', block: 'nearest', inline: 'center' });
+      }
+    }
+  }, [selectedCam.id]);
 
   const focal = getFocalPosition();
 
@@ -2584,7 +2609,7 @@ export default function BarnOverview({ initialType = 'housing', lockType = false
             </div>
 
             {/* Dải chuyển nhanh 16 Camera (Loại bỏ hoàn toàn scrollbar ngang thô) */}
-            <div className={`p-2 ${isLight ? "bg-slate-50 border-t border-slate-200" : "bg-[#131418] border-t border-[#24252a]"} flex items-center gap-1.5 overflow-x-auto no-scrollbar shrink-0`}>
+            <div ref={camStripRef} className={`p-2 ${isLight ? "bg-slate-50 border-t border-slate-200" : "bg-[#131418] border-t border-[#24252a]"} flex items-center gap-1.5 overflow-x-auto no-scrollbar shrink-0`}>
               <span className="text-[10px] font-mono text-neutral-400 shrink-0 font-bold mr-0.5">
                 CAM:
               </span>
@@ -2597,6 +2622,7 @@ export default function BarnOverview({ initialType = 'housing', lockType = false
                 return (
                   <button
                     key={c.id}
+                    data-selected={isCurrent}
                     onClick={() => {
                       setSelectedCam(c);
                       const cows = getCowsForCamera(c.id, c.code);

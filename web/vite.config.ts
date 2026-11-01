@@ -127,7 +127,7 @@ export default defineConfig({
       manifest: {
         name: 'SUMO ROBOTIC · Intelligent Farm Command & Control Center (IOC)',
         short_name: 'Cow IOC',
-        description: 'Hệ thống SCADA điều hành và giám sát thị giác AI đàn bò sữa TH True Milk',
+        description: 'Hệ thống điều hành và giám sát thị giác AI đàn bò sữa TH True Milk',
         theme_color: '#080a0f',
         background_color: '#080a0f',
         display: 'standalone',
@@ -209,5 +209,17 @@ export default defineConfig({
     port: 5174,
     host: true,
     allowedHosts: true,
+  },
+  build: {
+    chunkSizeWarningLimit: 1000,
+    rollupOptions: {
+      output: {
+        manualChunks: {
+          'vendor-react': ['react', 'react-dom'],
+          'vendor-icons': ['lucide-react'],
+          'vendor-motion': ['framer-motion'],
+        },
+      },
+    },
   },
 });
