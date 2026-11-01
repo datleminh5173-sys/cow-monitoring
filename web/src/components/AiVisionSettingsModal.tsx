@@ -757,9 +757,9 @@ export default function AiVisionSettingsModal({
                   </label>
                   <div className="grid grid-cols-3 gap-1.5">
                     {[
-                      { id: 'pytorch', label: 'PyTorch' },
-                      { id: 'tensorrt', label: 'TensorRT' },
-                      { id: 'openvino', label: 'OpenVINO' },
+                      { id: 'standard', label: 'Tiêu Chuẩn' },
+                      { id: 'gpu_tensor', label: 'GPU Tensor' },
+                      { id: 'edge_npu', label: 'Edge NPU' },
                     ].map((eng) => (
                       <button
                         key={eng.id}
@@ -775,9 +775,9 @@ export default function AiVisionSettingsModal({
                     ))}
                   </div>
                   <span className="text-[10px] text-neutral-400 block mt-1.5 font-mono">
-                    {localCfg.engineType === 'pytorch' && 'PyTorch CUDA 12.4 với fp16 Native'}
-                    {localCfg.engineType === 'tensorrt' && 'NVIDIA TensorRT FP16 / INT8 Engine'}
-                    {localCfg.engineType === 'openvino' && 'Intel OpenVINO NPU / iGPU Accelerator'}
+                    {localCfg.engineType === 'standard' && 'Bộ gia tốc thị giác chuyên dụng FP16 Native'}
+                    {localCfg.engineType === 'gpu_tensor' && 'Tăng tốc phần cứng GPU Tensor Core FP16 / INT8'}
+                    {localCfg.engineType === 'edge_npu' && 'Bộ tăng tốc xử lý biên Edge NPU / iGPU Accelerator'}
                   </span>
                 </div>
               </div>

@@ -37,7 +37,7 @@ export interface AiVisionConfig {
   imgsz: 640 | 800 | 896 | 1024 | 1080 | 1280;
   cropImgsz?: 384 | 480 | 600 | 640 | 720 | 800 | 1024;
   cropZoomPose?: boolean;
-  engineType: 'pytorch' | 'tensorrt' | 'openvino';
+  engineType: 'standard' | 'gpu_tensor' | 'edge_npu';
   turboMode: boolean;
 }
 
@@ -64,7 +64,7 @@ export const DEFAULT_AI_VISION_CONFIG: AiVisionConfig = {
   imgsz: 1080,       // 1080p Toàn Cảnh
   cropImgsz: 600,    // 600px Zoom In
   cropZoomPose: true,// Phóng to bám cá thể
-  engineType: 'pytorch',
+  engineType: 'standard',
   turboMode: true
 };
 

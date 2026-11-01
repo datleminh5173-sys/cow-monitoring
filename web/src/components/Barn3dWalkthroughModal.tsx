@@ -39,10 +39,10 @@ export default function Barn3dWalkthroughModal({ isOpen, onClose }: Barn3dWalkth
     media3: {
       title: 'Video 2: Bò Thò Đầu Qua Rào Headlock Ăn Cỏ Máng TMR',
       src: '/media/media3.mp4',
-      badge: 'AI POSE ESTIMATION · TRỤC MÁNG ĂN TMR',
-      desc: 'Mô hình AI bám khung xương nhận diện tư thế ăn (Pose Estimation: eat). Rào Headlock ngăn cách tuyệt đối đàn bò với lòng đường máng ăn TMR 5.1m - nơi xe bồn trộn rải cỏ và robot AGV OptiDuo vận hành liên tục.',
+      badge: 'AI THEO DÕI TƯ THẾ · TRỤC MÁNG ĂN TMR',
+      desc: 'Mô hình AI bám 18 điểm khung xương nhận diện tư thế ăn. Rào Headlock phân làn khoa học giúp đàn bò tiếp cận máng ăn an toàn dọc chiều dài chuồng.',
       keypoints: [
-        'Trục máng cỏ TMR rộng 5.1m là đường chạy độc lập của xe rải thức ăn',
+        'Trục máng ăn TMR rộng 5.1m là hành lang tiếp cận cỏ tươi đồng đều cho đàn bò',
         'Bò chỉ thò đầu qua rào để ăn, tuyệt đối không nhảy qua lòng đường TMR',
         'AI theo dõi thời gian và tần suất ăn của từng cá thể qua thẻ tai',
         'Cần gạt cơ học khóa giữ hàng loạt bò khi tiêm phòng định kỳ'

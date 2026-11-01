@@ -117,51 +117,6 @@ export interface CowAlert {
   videoSnippetUrl?: string;
 }
 
-export interface BulkMilkTank {
-  id: string;
-  name: string;
-  capacityLiters: number;
-  volumeLiters: number;
-  temperatureC: number;
-  targetTempRange: string;
-  agitatorStatus: 'running' | 'idle';
-  chillerStatus: 'normal' | 'boost' | 'alarm';
-  antibioticLockoutArmed: boolean;
-  dumpBucketLiters: number;
-  lastCleanedCIP: string;
-  fatPercent: number;
-  proteinPercent: number;
-  somaticCellCount: number; // Tế bào soma tế vi
-}
-
-export interface CalfInfo {
-  id: string;
-  eartag: string;
-  motherId: string;
-  ageDays: number;
-  weightKg: number;
-  dailyGainKg: number;
-  colostrumBrix: number;
-  dailyMilkIntakeLiters: number;
-  bodyTempC: number;
-  healthStatus: 'healthy' | 'fever_pneumonia' | 'scours';
-  housingHutch: string;
-  thermalImageUrl?: string;
-  lastFedTime: string;
-}
-
-export interface TMRTruck {
-  id: string;
-  name: string;
-  driverName: string;
-  capacityTons: number;
-  currentLoadKg: number;
-  assignedBarn: string;
-  formulaCode: string;
-  status: 'idle' | 'mixing' | 'dispensing' | 'completed';
-  lastDispatched: string;
-}
-
 export interface ClusterInfo {
   id: string;
   name: string;

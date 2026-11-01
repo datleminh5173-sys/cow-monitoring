@@ -42,7 +42,7 @@ interface AIModelConfig {
   version: string;
   sizeMb: number;
   accuracy: string;
-  framework: 'PyTorch .pt' | 'TensorRT .engine' | 'OpenVINO .onnx';
+  framework: 'GPU Accelerated (Tensor Core)' | 'Edge NPU Engine' | 'Standard Engine';
   inputResolution: string;
   isActive: boolean;
   recommendedFps: number;
@@ -52,14 +52,14 @@ interface AIModelConfig {
 const INITIAL_MODELS: AIModelConfig[] = [
   {
     id: 'pose-v8.8.3',
-    name: 'YOLO26m Pose Master (17 Khớp Dáng Đi)',
+    name: 'Mô Hình Khảo Sát Dáng Đi 18 Khớp (Chẩn Đoán Tật Móng)',
     task: 'pose',
     taskLabel: 'Dáng Đi & Viêm Móng',
-    filename: 'models/pose/yolo26m-pose-v8.8.3-master.pt',
+    filename: 'models/pose/gait_pose_18kp_v8.8.bin',
     version: 'v8.8.3-master',
     sizeMb: 48.7,
     accuracy: 'mAP@50-95: 92.4%',
-    framework: 'PyTorch .pt',
+    framework: 'Standard Engine',
     inputResolution: '896 × 896',
     isActive: true,
     recommendedFps: 30,
@@ -67,14 +67,14 @@ const INITIAL_MODELS: AIModelConfig[] = [
   },
   {
     id: 'pose-v8.8-ultra',
-    name: 'YOLO26x Pose Ultra High-Precision',
+    name: 'Mô Hình Khảo Sát Dáng Đi Độ Phân Giải Cao (Ultra 896)',
     task: 'pose',
     taskLabel: 'Dáng Đi & Viêm Móng',
-    filename: 'models/pose/yolo26x-pose-v8.8-ultra-896.pt',
+    filename: 'models/pose/gait_pose_ultra_896.bin',
     version: 'v8.8-ultra',
     sizeMb: 503.2,
     accuracy: 'mAP@50-95: 94.8%',
-    framework: 'TensorRT .engine',
+    framework: 'GPU Accelerated (Tensor Core)',
     inputResolution: '896 × 896',
     isActive: false,
     recommendedFps: 25,
@@ -82,14 +82,14 @@ const INITIAL_MODELS: AIModelConfig[] = [
   },
   {
     id: 'detect-v6.4',
-    name: 'YOLO26m Detection Master (Thân Bò & BCS)',
+    name: 'Mô Hình Định Danh Cá Thể & Thể Trạng BCS',
     task: 'detect',
     taskLabel: 'Nhận Diện Cá Thể',
-    filename: 'models/detect/yolo26m-detect-v6.4-master.pt',
+    filename: 'models/detect/cow_detection_bcs_v6.4.bin',
     version: 'v6.4-master',
     sizeMb: 44.0,
     accuracy: 'mAP@50: 95.1%',
-    framework: 'PyTorch .pt',
+    framework: 'Standard Engine',
     inputResolution: '640 × 640',
     isActive: true,
     recommendedFps: 30,
@@ -97,29 +97,29 @@ const INITIAL_MODELS: AIModelConfig[] = [
   },
   {
     id: 'detect-v6.3',
-    name: 'YOLO26m Detection Standard',
+    name: 'Mô Hình Định Danh Chuồng Trại Chuẩn Hóa',
     task: 'detect',
     taskLabel: 'Nhận Diện Cá Thể',
-    filename: 'models/detect/yolo26m-detect-v6.3-master.pt',
+    filename: 'models/detect/cow_detection_std_v6.3.bin',
     version: 'v6.3-master',
     sizeMb: 44.0,
     accuracy: 'mAP@50: 93.6%',
-    framework: 'TensorRT .engine',
+    framework: 'GPU Accelerated (Tensor Core)',
     inputResolution: '640 × 640',
     isActive: false,
     recommendedFps: 30,
     latencyMs: 7.4
   },
   {
-    id: 'ocr-crnn',
-    name: 'CRNN Ear Tag OCR Engine',
+    id: 'ocr-eartag',
+    name: 'Mô Hình Nhận Diện Thẻ Tai Tự Động (RFID / OCR)',
     task: 'ocr',
     taskLabel: 'Số Thẻ Tai RFID / OCR',
-    filename: 'models/ocr/crnn_eartag_ocr_best.pt',
+    filename: 'models/ocr/eartag_rfid_ocr_best.bin',
     version: 'v2.1-best',
     sizeMb: 32.8,
     accuracy: 'Character Accuracy: 99.4%',
-    framework: 'PyTorch .pt',
+    framework: 'Standard Engine',
     inputResolution: '128 × 32',
     isActive: true,
     recommendedFps: 20,
@@ -127,14 +127,14 @@ const INITIAL_MODELS: AIModelConfig[] = [
   },
   {
     id: 'behavior-v4',
-    name: 'Cow Behavior & Estrus DeepNet',
+    name: 'Mô Hình Phân Tích Hành Vi & Chu Kỳ Động Dục',
     task: 'behavior',
     taskLabel: 'Hành Vi & Động Dục',
-    filename: 'models/stage4/behavior_best.pt',
+    filename: 'models/stage4/behavior_cycle_best.bin',
     version: 'v4.0-best',
     sizeMb: 44.0,
     accuracy: 'F1-Score: 96.2%',
-    framework: 'PyTorch .pt',
+    framework: 'Standard Engine',
     inputResolution: '640 × 640',
     isActive: true,
     recommendedFps: 15,
@@ -145,11 +145,11 @@ const INITIAL_MODELS: AIModelConfig[] = [
     name: 'Mastitis Thermal Diagnostic AI',
     task: 'mastitis',
     taskLabel: 'Tầm Soát Viêm Vú & Sốt',
-    filename: 'models/mastitis/mastitis_yolo26m_best.pt',
+    filename: 'models/mastitis/mastitis_thermal_best.bin',
     version: 'v2.0-best',
     sizeMb: 20.8,
     accuracy: 'Sensitivity: 91.0%',
-    framework: 'PyTorch .pt',
+    framework: 'Standard Engine',
     inputResolution: '640 × 640',
     isActive: false,
     recommendedFps: 15,
@@ -169,7 +169,7 @@ export default function AdminPortalView({ onDispatchAction, theme = 'dark' }: Ad
   const [isBarnManagerModalOpen, setIsBarnManagerModalOpen] = useState(false);
   const barnStats = calculateBarnStats(barns);
   const [models, setModels] = useState<AIModelConfig[]>(INITIAL_MODELS);
-  const [selectedEngine, setSelectedEngine] = useState<'tensorrt' | 'cuda' | 'openvino'>('tensorrt');
+  const [selectedEngine, setSelectedEngine] = useState<'gpu_tensor' | 'dedicated' | 'edge_npu'>('gpu_tensor');
   const [isUploadOpen, setIsUploadOpen] = useState(false);
 
   // New Model Form State
@@ -231,7 +231,7 @@ export default function AdminPortalView({ onDispatchAction, theme = 'dark' }: Ad
       version: newModelVersion,
       sizeMb: 45.2,
       accuracy: 'mAP@50: 95.8% (Mới)',
-      framework: 'PyTorch .pt',
+      framework: 'Standard Engine',
       inputResolution: newModelResolution,
       isActive: false,
       recommendedFps: 30,
@@ -262,7 +262,7 @@ export default function AdminPortalView({ onDispatchAction, theme = 'dark' }: Ad
               </span>
             </h1>
             <p className={`text-[11px] ${isLight ? 'text-slate-500' : 'text-neutral-400'} mt-0.5`}>
-              Cập nhật model YOLO, tinh chỉnh tham số thị giác máy tính & kiến trúc Cloud Server
+              Quản lý mô hình thị giác máy tính, tinh chỉnh tham số AI sinh học & hạ tầng máy chủ
             </p>
           </div>
         </div>
@@ -316,9 +316,9 @@ export default function AdminPortalView({ onDispatchAction, theme = 'dark' }: Ad
                 </span>
                 <div className="flex items-center gap-1.5 text-xs font-mono">
                   {[
-                    { id: 'tensorrt', name: 'NVIDIA TensorRT FP16 (Siêu tốc 4.2ms)' },
-                    { id: 'cuda', name: 'PyTorch CUDA 12.4 (12.8ms)' },
-                    { id: 'openvino', name: 'Intel OpenVINO (CPU 24.5ms)' }
+                    { id: 'gpu_tensor', name: 'Tăng Tốc Phần Cứng GPU (Siêu tốc 4.2ms)' },
+                    { id: 'dedicated', name: 'Bộ Xử Lý Thị Giác Chuyên Dụng (12.8ms)' },
+                    { id: 'edge_npu', name: 'Bộ Xử Lý Biên Edge NPU (24.5ms)' }
                   ].map(eng => (
                     <button
                       key={eng.id}
@@ -712,7 +712,7 @@ export default function AdminPortalView({ onDispatchAction, theme = 'dark' }: Ad
                     </span>
                   </div>
                   <p className="text-[11px] text-neutral-400 font-sans">
-                    Python FastAPI (`src/live_stream/server.py`) chạy mô hình YOLO, TensorRT, bóc tách dáng đi & nhận diện thẻ tai.
+                    Máy chủ AI Gateway xử lý luồng camera độ trễ thấp, bóc tách 18 khớp dáng đi & nhận diện thẻ tai tự động.
                   </p>
                   <div className="text-[10.5px] text-neutral-400 space-y-1 pt-2 border-t border-white/5">
                     <div>· Multi-thread Frame Ingestion</div>
@@ -806,7 +806,7 @@ export default function AdminPortalView({ onDispatchAction, theme = 'dark' }: Ad
                   required
                   value={newModelName}
                   onChange={e => setNewModelName(e.target.value)}
-                  placeholder="Ví dụ: YOLO26x Pose Gait v9.0..."
+                  placeholder="Ví dụ: AI Khảo Sát Dáng Đi v9.0..."
                   className="w-full bg-[#1c1c24] border border-[#2e2e38] rounded-lg px-3 py-2 text-white placeholder-neutral-500 focus:outline-none focus:border-emerald-500"
                 />
               </div>

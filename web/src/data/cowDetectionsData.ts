@@ -100,7 +100,7 @@ export const CAMERA_COW_DETECTIONS: Record<string, DetectedCow[]> = {
     }
   ],
 
-  // CAM 05: Giám sát bầy đàn & Soi dáng đi cá thể YOLO Detection Bounding Box
+  // CAM 05: Giám sát bầy đàn & Soi dáng đi cá thể với khung định danh
   'h-cam-05': [
     {
       id: '30',

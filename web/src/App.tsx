@@ -128,7 +128,7 @@ export default function App() {
 
 
 
-  // Toast notification state for live PLC / dispatch actions
+  // Toast notification state for automated dispatch actions
   const [toastMessage, setToastMessage] = useState<string | null>(null);
   const toastTimeoutRef = useRef<number | null>(null);
 

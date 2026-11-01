@@ -28,7 +28,7 @@ export interface CameraDef {
   segment?: string;
   zone: string;
   streamUrl: string; // Video camera thực tế RAW (sạch, KHÔNG CÓ AI overlay)
-  aiStreamUrl?: string; // Video AI Detect (CÓ AI overlay: Bounding Box, nhãn YOLO)
+  aiStreamUrl?: string; // Video AI Detect (CÓ AI overlay: Bounding Box, khung định danh cá thể)
   rtspUrl?: string;
   status?: 'online' | 'offline' | 'error';
   functionDesc: string;

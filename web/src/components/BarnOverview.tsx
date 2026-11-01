@@ -2680,7 +2680,7 @@ export default function BarnOverview({ initialType = 'housing', lockType = false
                 </div>
               </div>
 
-              {/* Clean Camera View: AI bounding boxes are rendered directly by YOLO on video stream */}
+              {/* Clean Camera View: AI bounding boxes rendered directly on video stream */}
               {/* Invisible click targets so user can click on any cow directly to zoom Column 3 */}
               {cowsInCam.map((cow) => (
                 <div
