@@ -417,7 +417,9 @@ export default function BarnOverview({ initialType = 'housing', lockType = false
     if (aiVideoRef.current && cow.startTime !== undefined) {
       aiVideoRef.current.currentTime = cow.startTime;
     }
-    setAiZoomLevel(cow.zoomScale || 3.8);
+    if (aiZoomLevel > 1.0) {
+      setAiZoomLevel(cow.zoomScale || 3.8);
+    }
     setIsAiAutoTrack(true);
   };
 
@@ -427,7 +429,9 @@ export default function BarnOverview({ initialType = 'housing', lockType = false
       if (aiVideoRef.current && activeCow.startTime !== undefined) {
         aiVideoRef.current.currentTime = activeCow.startTime;
       }
-      setAiZoomLevel(activeCow.zoomScale || 3.8);
+      if (aiZoomLevel > 1.0) {
+        setAiZoomLevel(activeCow.zoomScale || 3.8);
+      }
       setIsAiAutoTrack(true);
       if (aiVideoRef.current && aiVideoRef.current.paused) {
         aiVideoRef.current.play().catch(() => {});
