@@ -1122,11 +1122,11 @@ export default function AdminLiveStudioView({ onBackToClientWeb, onDispatchActio
               <div className="space-y-2">
                 <div className="font-bold text-neutral-200">MÔ HÌNH HỌC SÂU THỰC ĐỊA</div>
                 {[
-                  { name: 'Stage 3 Pose YOLO26m (16 Khớp Sinh Học)', ver: 'v8.4-pose', acc: '98.6%', active: true },
+                  { name: 'Stage 3 Pose (18 Khớp Vận Động Dáng Đi)', ver: 'v8.4-pose', acc: '98.6%', active: true },
                   { name: 'Optical 3D AI-GOKE Đo Máng Ăn TMR', ver: 'v3.2-tmr', acc: '97.4%', active: true },
                   { name: 'Sprecher Locomotion Lameness Engine', ver: 'v4.1-lam', acc: '95.8%', active: true },
-                  { name: 'YOLO26s Segmentation Instance Mask', ver: 'v6.3-seg', acc: '89.6%', active: false },
-                  { name: 'OCR Thẻ Tai Chống Rung (CRNN + CTC)', ver: 'v2.1-ocr', acc: '98.2%', active: true },
+                  { name: 'Phân Vùng Thân Bò & Định Vị Ô Đệm (Instance Mask)', ver: 'v6.3-seg', acc: '89.6%', active: false },
+                  { name: 'Nhận Diện Thẻ Tai Tự Động Chống Rung (Neural Vision)', ver: 'v2.1-ocr', acc: '98.2%', active: true },
                 ].map((m, idx) => (
                   <div key={idx} className="p-2.5 rounded bg-black/50 border border-white/10 flex items-center justify-between">
                     <div>
