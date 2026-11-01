@@ -257,7 +257,7 @@ interface CameraFeedMeta {
 }
 
 const CAMERA_FEEDS: CameraFeedMeta[] = [
-  { id: 'CAM 05', title: 'Hành lang di chuyển Chuồng 01 (Cụm A)', streamUrl: '/media/real_model_cbvd100_ai.mp4', posterUrl: '/media/demo_pose_cow.jpg', resolution: '2688×1520', fps: '30.0 FPS', latency: '24ms', aiBadge: 'YOLOv8-Pose' },
+  { id: 'CAM 05', title: 'Hành lang di chuyển Chuồng 01 (Cụm A)', streamUrl: '/media/real_model_cbvd100_ai.mp4', posterUrl: '/media/demo_pose_cow.jpg', resolution: '2688×1520', fps: '30.0 FPS', latency: '24ms', aiBadge: 'Khảo Sát Dáng Đi' },
   { id: 'CAM V-01', title: 'Sân Chờ Vắt Sữa & Cổng Dồn Bò (Rotary 72)', streamUrl: '/media/demo_behavior.mp4', posterUrl: '/media/demo_pose_cow.jpg', resolution: '2688×1520', fps: '30.0 FPS', latency: '28ms', aiBadge: 'Thermal Vision' },
   { id: 'CAM 07', title: 'Máng ăn TMR Dãy Bắc Chuồng 01', streamUrl: '/media/real_model_cbvd100_ai.mp4', posterUrl: '/media/demo_pose_cow.jpg', resolution: '1920×1080', fps: '30.0 FPS', latency: '21ms', aiBadge: 'Bunk Monitor' },
   { id: 'CAM 02', title: 'Cửa ra khu vắt sữa Mâm xoay', streamUrl: '/media/real_model_cbvd100_ai.mp4', posterUrl: '/media/demo_pose_cow.jpg', resolution: '2688×1520', fps: '30.0 FPS', latency: '26ms', aiBadge: 'Gait Analyzer' },
@@ -364,10 +364,10 @@ export default function OverviewView({ alerts: _alerts, devices: _devices, onNav
   const [isChartModalOpen, setIsChartModalOpen] = useState<boolean>(false);
 
   const [eventLogs, setEventLogs] = useState<Array<{ id: string; time: string; camId: string; model: string; cowId: string; text: string; level: 'info' | 'warn' | 'crit' }>>([
-    { id: 'EV-101', time: '08:42:15', camId: 'CAM 05', model: 'YOLOv8-Pose', cowId: '#VN-8842', text: 'Phát hiện sống lưng cong gù 152° (Sprecher 3.8/5.0). Chi sau phải (RR) chịu tải bất đối xứng.', level: 'crit' },
+    { id: 'EV-101', time: '08:42:15', camId: 'CAM 05', model: 'Khảo Sát Dáng Đi', cowId: '#VN-8842', text: 'Phát hiện sống lưng cong gù 152° (Sprecher 3.8/5.0). Chi sau phải (RR) chịu tải bất đối xứng.', level: 'crit' },
     { id: 'EV-102', time: '08:35:10', camId: 'CAM 09', model: 'Vision-Behavior', cowId: '#VN-1240', text: 'Nhận diện chu kỳ nhảy đè lần 8 trong 2h. Kích hoạt thông báo cửa sổ phối giống.', level: 'warn' },
     { id: 'EV-103', time: '08:10:45', camId: 'CAM V-01', model: 'Thermal-IR', cowId: '#VN-2311', text: 'Nhiệt độ vùng trán vượt ngưỡng 39.9°C tại sân chờ vắt sữa. Cảnh báo sốt cấp tính.', level: 'crit' },
-    { id: 'EV-104', time: '07:15:30', camId: 'CAM 02', model: 'YOLOv8-Pose', cowId: '#VN-7612', text: 'Khập khiễng nhẹ bàn chân trước trái (FL), Sprecher 3.2.', level: 'warn' },
+    { id: 'EV-104', time: '07:15:30', camId: 'CAM 02', model: 'Khảo Sát Dáng Đi', cowId: '#VN-7612', text: 'Khập khiễng nhẹ bàn chân trước trái (FL), Sprecher 3.2.', level: 'warn' },
     { id: 'EV-105', time: '06:50:20', camId: 'CAM 07', model: 'Bunk-Volume', cowId: '#VN-5519', text: 'Lượng thức ăn TMR tiêu thụ giảm 70%, thời gian tiếp cận máng < 45 phút.', level: 'warn' }
   ]);
 
@@ -554,140 +554,151 @@ export default function OverviewView({ alerts: _alerts, devices: _devices, onNav
   };
 
   // =========================================================================
-  // GIAO DIỆN TỐI GIẢN (CHẾ ĐỘ NÔNG TRẠI / KHÁCH HÀNG - DỄ NHÌN, ÍT CHỮ)
+  // GIAO DIỆN ĐIỀU HÀNH THỜI GIAN THỰC (DARK ENTERPRISE IOC DASHBOARD)
+  // Thiết kế chuẩn công nghiệp: Viền mỏng 1px, font kỹ thuật số, màu sắc tiết chế
   // =========================================================================
   const renderSimpleMode = () => {
     return (
-      <div className="flex-1 flex flex-col gap-4 animate-in fade-in duration-200 pb-6">
-        {/* 1. TOP STATS CARDS: 4 Thẻ To, Rõ, Màu Sắc Trực Quan */}
-        <div className="grid grid-cols-2 lg:grid-cols-4 gap-3.5 shrink-0">
-          {/* Thẻ 1: Khỏe mạnh */}
-          <div className={`p-4 rounded-xl border transition ${isLight ? 'bg-white border-slate-200 shadow-sm' : 'bg-[#121316] border-white/10 shadow'}`}>
-            <div className="flex items-center justify-between mb-2">
-              <span className={`text-xs font-semibold ${isLight ? 'text-slate-500' : 'text-neutral-400'}`}>Đang Khỏe Mạnh</span>
-              <span className="px-2 py-0.5 rounded text-[11px] font-bold bg-emerald-500/15 text-emerald-500 border border-emerald-500/30">
-                99.7% Đàn
+      <div className="flex-1 flex flex-col gap-3.5 animate-in fade-in duration-200 pb-6">
+        {/* 1. EXECUTIVE TELEMETRY RIBBON (DẢI SỐ LIỆU CHỈ SỐ CAO CẤP) */}
+        <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 shrink-0">
+          {/* Cell 1: Đàn Bò Hoạt Động */}
+          <div className={`p-3.5 rounded-lg border transition ${isLight ? 'bg-white border-slate-200 shadow-2xs' : 'bg-[#0e1014] border-white/[0.08] shadow-sm'}`}>
+            <div className="flex items-center justify-between mb-1.5">
+              <span className={`text-[11px] font-mono uppercase tracking-wider ${isLight ? 'text-slate-500' : 'text-neutral-400'}`}>
+                Tổng Đàn Giám Sát
+              </span>
+              <span className={`px-2 py-0.5 rounded text-[10.5px] font-mono font-medium ${isLight ? 'bg-emerald-50 text-emerald-700 border border-emerald-200' : 'bg-emerald-500/10 text-emerald-400 border border-emerald-500/20'}`}>
+                99.7% ỔN ĐỊNH
               </span>
             </div>
             <div className="flex items-baseline gap-2">
-              <span className={`text-3xl font-extrabold font-mono tracking-tight ${isLight ? 'text-slate-900' : 'text-white'}`}>
+              <span className={`text-2xl lg:text-3xl font-extrabold font-mono tracking-tight ${isLight ? 'text-slate-900' : 'text-white'}`}>
                 1,835
               </span>
-              <span className={`text-xs ${isLight ? 'text-slate-500' : 'text-neutral-400'}`}>/ 1,840 con</span>
+              <span className={`text-xs font-mono ${isLight ? 'text-slate-500' : 'text-neutral-400'}`}>/ 1,840 con</span>
             </div>
-            <div className="mt-2 text-xs text-emerald-500 flex items-center gap-1.5 font-medium">
+            <div className={`mt-2 text-xs flex items-center gap-1.5 ${isLight ? 'text-emerald-700 font-medium' : 'text-emerald-400'}`}>
               <CheckCircle2 className="w-3.5 h-3.5" />
-              <span>Chuồng trại ăn ngủ ổn định</span>
+              <span className="text-[11.5px]">Chu kỳ ăn ngủ & nhai lại đạt chuẩn</span>
             </div>
           </div>
 
-          {/* Thẻ 2: Cần khám / Đau chân */}
+          {/* Cell 2: Cần Can Thiệp Lâm Sàng */}
           <div 
             onClick={() => setSelectedCategory('lameness')}
-            className={`p-4 rounded-xl border transition cursor-pointer ${
+            className={`p-3.5 rounded-lg border transition cursor-pointer ${
               selectedCategory === 'lameness'
-                ? (isLight ? 'ring-2 ring-rose-500 border-rose-500 bg-rose-50/40' : 'ring-2 ring-rose-500 border-rose-500 bg-rose-500/10')
-                : isLight ? 'bg-white border-slate-200 hover:border-rose-300 shadow-sm' : 'bg-[#121316] border-white/10 hover:border-rose-500/40 shadow'
+                ? (isLight ? 'border-rose-500 bg-rose-50/50 ring-1 ring-rose-500' : 'border-rose-500/80 bg-rose-500/10 ring-1 ring-rose-500/50')
+                : isLight ? 'bg-white border-slate-200 hover:border-rose-300 shadow-2xs' : 'bg-[#0e1014] border-white/[0.08] hover:border-rose-500/40 shadow-sm'
             }`}
           >
-            <div className="flex items-center justify-between mb-2">
-              <span className={`text-xs font-semibold ${isLight ? 'text-slate-500' : 'text-neutral-400'}`}>Cần Khám / Đau Chân</span>
-              <span className="px-2 py-0.5 rounded text-[11px] font-bold bg-rose-500/15 text-rose-500 border border-rose-500/30">
-                Cần Xử Lý
+            <div className="flex items-center justify-between mb-1.5">
+              <span className={`text-[11px] font-mono uppercase tracking-wider ${isLight ? 'text-slate-500' : 'text-neutral-400'}`}>
+                Cần Khám Lâm Sàng
+              </span>
+              <span className={`px-2 py-0.5 rounded text-[10.5px] font-mono font-bold flex items-center gap-1 ${isLight ? 'bg-rose-50 text-rose-700 border border-rose-200' : 'bg-rose-500/15 text-rose-400 border border-rose-500/30'}`}>
+                <span className="w-1.5 h-1.5 rounded-full bg-rose-500 animate-pulse" />
+                3 CA ƯU TIÊN
               </span>
             </div>
             <div className="flex items-baseline gap-2">
-              <span className="text-3xl font-extrabold font-mono tracking-tight text-rose-500">
+              <span className="text-2xl lg:text-3xl font-extrabold font-mono tracking-tight text-rose-500">
                 3
               </span>
-              <span className={`text-xs ${isLight ? 'text-slate-500' : 'text-neutral-400'}`}>con cần can thiệp</span>
+              <span className={`text-xs font-mono ${isLight ? 'text-slate-500' : 'text-neutral-400'}`}>con cần can thiệp</span>
             </div>
             <div className="mt-2 text-xs text-rose-500 flex items-center gap-1.5 font-medium">
-              <span className="w-2 h-2 rounded-full bg-rose-500 animate-ping" />
-              <span>2 đau móng chân, 1 nghi sốt</span>
+              <AlertTriangle className="w-3.5 h-3.5 shrink-0" />
+              <span className="text-[11.5px] truncate">2 Đau móng chân (Độ 3) · 1 Sốt 39.9°C</span>
             </div>
           </div>
 
-          {/* Thẻ 3: Động dục / Lên giống */}
+          {/* Cell 3: Phát Hiện Động Dục */}
           <div 
             onClick={() => setSelectedCategory('estrus')}
-            className={`p-4 rounded-xl border transition cursor-pointer ${
+            className={`p-3.5 rounded-lg border transition cursor-pointer ${
               selectedCategory === 'estrus'
-                ? (isLight ? 'ring-2 ring-amber-500 border-amber-500 bg-amber-50/40' : 'ring-2 ring-amber-500 border-amber-500 bg-amber-500/10')
-                : isLight ? 'bg-white border-slate-200 hover:border-amber-300 shadow-sm' : 'bg-[#121316] border-white/10 hover:border-amber-500/40 shadow'
+                ? (isLight ? 'border-amber-500 bg-amber-50/50 ring-1 ring-amber-500' : 'border-amber-500/80 bg-amber-500/10 ring-1 ring-amber-500/50')
+                : isLight ? 'bg-white border-slate-200 hover:border-amber-300 shadow-2xs' : 'bg-[#0e1014] border-white/[0.08] hover:border-amber-500/40 shadow-sm'
             }`}
           >
-            <div className="flex items-center justify-between mb-2">
-              <span className={`text-xs font-semibold ${isLight ? 'text-slate-500' : 'text-neutral-400'}`}>Động Dục / Lên Giống</span>
-              <span className="px-2 py-0.5 rounded text-[11px] font-bold bg-amber-500/15 text-amber-500 border border-amber-500/30">
-                Giờ Vàng
+            <div className="flex items-center justify-between mb-1.5">
+              <span className={`text-[11px] font-mono uppercase tracking-wider ${isLight ? 'text-slate-500' : 'text-neutral-400'}`}>
+                Phát Hiện Lên Giống
+              </span>
+              <span className={`px-2 py-0.5 rounded text-[10.5px] font-mono font-bold flex items-center gap-1 ${isLight ? 'bg-amber-50 text-amber-700 border border-amber-200' : 'bg-amber-500/15 text-amber-400 border border-amber-500/30'}`}>
+                <Clock className="w-3 h-3" />
+                GIỜ VÀNG
               </span>
             </div>
             <div className="flex items-baseline gap-2">
-              <span className="text-3xl font-extrabold font-mono tracking-tight text-amber-500">
+              <span className="text-2xl lg:text-3xl font-extrabold font-mono tracking-tight text-amber-400">
                 2
               </span>
-              <span className={`text-xs ${isLight ? 'text-slate-500' : 'text-neutral-400'}`}>con đang lên giống</span>
+              <span className={`text-xs font-mono ${isLight ? 'text-slate-500' : 'text-neutral-400'}`}>con đang lên giống</span>
             </div>
-            <div className="mt-2 text-xs text-amber-500 flex items-center gap-1.5 font-medium">
-              <Clock className="w-3.5 h-3.5" />
-              <span>Phối giống trước 18:00 chiều</span>
+            <div className="mt-2 text-xs text-amber-400/90 flex items-center gap-1.5 font-medium">
+              <Clock className="w-3.5 h-3.5 shrink-0" />
+              <span className="text-[11.5px] truncate">Cửa sổ phối tối ưu trước 18:00 chiều</span>
             </div>
           </div>
 
-          {/* Thẻ 4: Năng suất sữa */}
-          <div className={`p-4 rounded-xl border transition ${isLight ? 'bg-white border-slate-200 shadow-sm' : 'bg-[#121316] border-white/10 shadow'}`}>
-            <div className="flex items-center justify-between mb-2">
-              <span className={`text-xs font-semibold ${isLight ? 'text-slate-500' : 'text-neutral-400'}`}>Năng Suất Sữa Hôm Nay</span>
-              <span className="px-2 py-0.5 rounded text-[11px] font-bold bg-cyan-500/15 text-cyan-500 border border-cyan-500/30">
-                Đạt Chuẩn
+          {/* Cell 4: Sản Lượng Sữa */}
+          <div className={`p-3.5 rounded-lg border transition ${isLight ? 'bg-white border-slate-200 shadow-2xs' : 'bg-[#0e1014] border-white/[0.08] shadow-sm'}`}>
+            <div className="flex items-center justify-between mb-1.5">
+              <span className={`text-[11px] font-mono uppercase tracking-wider ${isLight ? 'text-slate-500' : 'text-neutral-400'}`}>
+                Năng Suất Sữa Hôm Nay
+              </span>
+              <span className={`px-2 py-0.5 rounded text-[10.5px] font-mono font-medium ${isLight ? 'bg-sky-50 text-sky-700 border border-sky-200' : 'bg-sky-500/10 text-sky-400 border border-sky-500/20'}`}>
+                ĐẠT CHUẨN
               </span>
             </div>
             <div className="flex items-baseline gap-2">
-              <span className={`text-3xl font-extrabold font-mono tracking-tight ${isLight ? 'text-slate-900' : 'text-white'}`}>
+              <span className={`text-2xl lg:text-3xl font-extrabold font-mono tracking-tight ${isLight ? 'text-slate-900' : 'text-white'}`}>
                 22.5
               </span>
-              <span className={`text-xs ${isLight ? 'text-slate-500' : 'text-neutral-400'}`}>Lít / con / ngày</span>
+              <span className={`text-xs font-mono ${isLight ? 'text-slate-500' : 'text-neutral-400'}`}>Lít / con / ngày</span>
             </div>
-            <div className="mt-2 text-xs text-cyan-500 flex items-center gap-1.5 font-medium">
-              <Activity className="w-3.5 h-3.5" />
-              <span>Chia 2 ca: ~11.2L/ca (Tổng ~10,800 Lít/ngày)</span>
+            <div className={`mt-2 text-xs flex items-center gap-1.5 ${isLight ? 'text-sky-700 font-medium' : 'text-sky-400/90'}`}>
+              <Activity className="w-3.5 h-3.5 shrink-0" />
+              <span className="text-[11.5px] truncate">Tổng 40,800 L · Ca 1: 11.3L / Ca 2: 11.2L</span>
             </div>
           </div>
         </div>
 
-        {/* 2. MAIN 2-COLUMN SECTION: DANH SÁCH BÒ BỆNH (TRÁI) & CAMERA XEM NGAY (PHẢI) */}
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 flex-1 items-start">
+        {/* 2. MAIN 2-COLUMN SECTION: CLINICAL TRIAGE QUEUE (TRÁI) & TACTICAL CAMERA (PHẢI) */}
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-3.5 flex-1 items-start">
           
-          {/* CỘT TRÁI (7 COLS): DANH SÁCH BÒ CẦN CHĂM SÓC */}
-          <div className={`lg:col-span-7 rounded-xl border p-4 flex flex-col gap-3 ${isLight ? 'bg-white border-slate-200 shadow-sm' : 'bg-[#121316] border-white/10 shadow'}`}>
+          {/* CỘT TRÁI (7 COLS): HÀNG ĐỢI PHÂN LOẠI LÂM SÀNG & BỆNH ÁN ĐIỆN TỬ */}
+          <div className={`lg:col-span-7 rounded-lg border p-4 flex flex-col gap-3.5 ${isLight ? 'bg-white border-slate-200 shadow-xs' : 'bg-[#0e1014] border-white/[0.08] shadow-sm'}`}>
             {/* Header danh sách */}
-            <div className="flex flex-wrap items-center justify-between border-b pb-3 border-white/10 gap-2">
+            <div className={`flex flex-wrap items-center justify-between border-b pb-3 ${isLight ? 'border-slate-200' : 'border-white/[0.08]'} gap-2`}>
               <div>
-                <h2 className={`text-base font-bold flex items-center gap-2 ${isLight ? 'text-slate-900' : 'text-white'}`}>
+                <h2 className={`text-sm font-bold font-mono tracking-tight uppercase flex items-center gap-2 ${isLight ? 'text-slate-900' : 'text-white'}`}>
                   <AlertTriangle className="w-4 h-4 text-rose-500" />
-                  <span>Danh Sách Bò Cần Chăm Sóc Hôm Nay</span>
+                  <span>Hàng Đợi Phân Loại Lâm Sàng (Clinical Triage Queue)</span>
                 </h2>
                 <p className={`text-xs mt-0.5 ${isLight ? 'text-slate-500' : 'text-neutral-400'}`}>
-                  Bấm vào con bò để xem video trực tiếp tại chuồng và hành động
+                  Phát hiện tự động qua thị giác AI · Nhấp vào hồ sơ để định vị camera tương ứng
                 </p>
               </div>
 
-              {/* Lọc nhanh danh mục */}
-              <div className="flex items-center gap-1.5">
+              {/* Lọc nhanh danh mục dạng phím dẹt kỹ thuật */}
+              <div className={`flex items-center p-0.5 rounded border text-xs font-mono ${isLight ? 'bg-slate-100 border-slate-200' : 'bg-black/40 border-white/[0.08]'}`}>
                 {[
                   { id: 'all', label: 'Tất cả (5)' },
-                  { id: 'lameness', label: 'Đau chân (2)' },
+                  { id: 'lameness', label: 'Què chân (2)' },
                   { id: 'estrus', label: 'Động dục (2)' },
                   { id: 'behavior', label: 'Khác (1)' }
                 ].map(cat => (
                   <button
                     key={cat.id}
                     onClick={() => setSelectedCategory(cat.id as any)}
-                    className={`px-2.5 py-1 rounded-lg text-xs font-semibold transition cursor-pointer ${
+                    className={`px-2.5 py-1 rounded text-xs transition cursor-pointer font-medium ${
                       selectedCategory === cat.id
-                        ? (isLight ? 'bg-emerald-600 text-white shadow-xs' : 'bg-emerald-500 text-black shadow-xs')
-                        : (isLight ? 'bg-slate-100 hover:bg-slate-200 text-slate-700' : 'bg-white/5 hover:bg-white/10 text-neutral-300')
+                        ? (isLight ? 'bg-white text-slate-900 shadow-xs border border-slate-200 font-bold' : 'bg-white/15 text-white border border-white/20 shadow-xs font-bold')
+                        : (isLight ? 'text-slate-600 hover:text-slate-900' : 'text-neutral-400 hover:text-neutral-200')
                     }`}
                   >
                     {cat.label}
@@ -696,18 +707,18 @@ export default function OverviewView({ alerts: _alerts, devices: _devices, onNav
               </div>
             </div>
 
-            {/* Danh sách các con bò */}
-            <div className="space-y-3 overflow-y-auto max-h-[580px] pr-1">
+            {/* Danh sách các ca bệnh */}
+            <div className="space-y-2.5 overflow-y-auto max-h-[580px] pr-1">
               {filteredAlerts.length === 0 ? (
-                <div className={`p-8 text-center rounded-xl border ${isLight ? 'bg-slate-50 border-slate-200' : 'bg-white/[0.02] border-white/5'}`}>
+                <div className={`p-8 text-center rounded-lg border ${isLight ? 'bg-slate-50 border-slate-200' : 'bg-white/[0.02] border-white/5'}`}>
                   <ShieldCheck className="w-8 h-8 text-emerald-500 mx-auto mb-2" />
-                  <div className={`text-sm font-bold ${isLight ? 'text-slate-800' : 'text-white'}`}>Không có ca cảnh báo nào</div>
-                  <div className="text-xs text-neutral-400 mt-1">100% bò trong nhóm này đều khỏe mạnh bình thường</div>
+                  <div className={`text-sm font-bold font-mono ${isLight ? 'text-slate-800' : 'text-white'}`}>KHÔNG CÓ CA CẢNH BÁO NÀO</div>
+                  <div className="text-xs text-neutral-400 mt-1">100% bò trong nhóm kiểm tra đều khỏe mạnh bình thường</div>
                   <button
                     onClick={() => setSelectedCategory('all')}
-                    className="mt-3 text-xs text-emerald-500 hover:underline font-semibold cursor-pointer"
+                    className="mt-3 text-xs text-sky-400 hover:underline font-mono cursor-pointer"
                   >
-                    Xem tất cả bò &gt;
+                    Quay lại xem tất cả &gt;
                   </button>
                 </div>
               ) : (
@@ -723,75 +734,76 @@ export default function OverviewView({ alerts: _alerts, devices: _devices, onNav
                         setSelectedAlertId(item.id);
                         setSelectedCamId(item.camId);
                       }}
-                      className={`p-3.5 rounded-xl border transition-all cursor-pointer flex flex-col gap-2.5 ${
+                      className={`p-3 rounded-lg border transition-all cursor-pointer flex flex-col gap-2 relative ${
                         isSelected
-                          ? (isLight ? 'bg-emerald-50/70 border-emerald-500 shadow-md ring-2 ring-emerald-500/20' : 'bg-[#1a1d24] border-emerald-500/70 shadow-lg ring-1 ring-emerald-500/40')
+                          ? (isLight ? 'bg-blue-50/50 border-blue-500 shadow-xs border-l-4 border-l-blue-600' : 'bg-[#131720] border-blue-500/60 shadow-md border-l-4 border-l-blue-500')
                           : isResolved
                           ? (isLight ? 'bg-slate-50 border-slate-200 opacity-60' : 'bg-white/[0.02] border-white/5 opacity-50')
-                          : (isLight ? 'bg-slate-50/80 hover:bg-slate-100 border-slate-200 shadow-xs' : 'bg-white/[0.04] hover:bg-white/[0.07] border-white/10 shadow-sm')
+                          : (isLight ? 'bg-white hover:bg-slate-50/80 border-slate-200 shadow-2xs' : 'bg-[#111317] hover:bg-white/[0.04] border-white/[0.08] shadow-xs')
                       }`}
                     >
                       {/* Hàng 1: Badge tình trạng, Mã số bò, Vị trí chuồng */}
                       <div className="flex items-center justify-between gap-2">
                         <div className="flex items-center gap-2">
                           {isResolved ? (
-                            <span className="px-2 py-0.5 rounded text-[11px] font-bold bg-emerald-500/20 text-emerald-500 border border-emerald-500/40 flex items-center gap-1">
+                            <span className="px-2 py-0.5 rounded text-[10px] font-mono font-bold bg-emerald-500/15 text-emerald-400 border border-emerald-500/30 flex items-center gap-1">
                               <CheckCircle2 className="w-3 h-3" />
-                              <span>ĐÃ KHÁM XONG</span>
+                              <span>ĐÃ XỬ LÝ</span>
                             </span>
                           ) : isSevere ? (
-                            <span className="px-2 py-0.5 rounded text-[11px] font-bold bg-rose-500/20 text-rose-500 border border-rose-500/40 flex items-center gap-1">
-                              <span className="w-1.5 h-1.5 rounded-full bg-rose-500 animate-pulse" />
+                            <span className="px-2 py-0.5 rounded text-[10px] font-mono font-bold bg-red-500/15 text-red-400 border border-red-500/30 flex items-center gap-1">
+                              <span className="w-1.5 h-1.5 rounded-full bg-red-500 animate-pulse" />
                               <span>CẦN KHÁM GẤP</span>
                             </span>
                           ) : item.type === 'estrus' ? (
-                            <span className="px-2 py-0.5 rounded text-[11px] font-bold bg-amber-500/20 text-amber-500 border border-amber-500/40 flex items-center gap-1">
+                            <span className="px-2 py-0.5 rounded text-[10px] font-mono font-bold bg-amber-500/15 text-amber-400 border border-amber-500/30 flex items-center gap-1">
                               <span className="w-1.5 h-1.5 rounded-full bg-amber-400" />
-                              <span>LÊN GIỐNG (ĐỘNG DỤC)</span>
+                              <span>ĐỘNG DỤC</span>
                             </span>
                           ) : (
-                            <span className="px-2 py-0.5 rounded text-[11px] font-bold bg-sky-500/20 text-sky-500 border border-sky-500/40 flex items-center gap-1">
+                            <span className="px-2 py-0.5 rounded text-[10px] font-mono font-bold bg-sky-500/15 text-sky-400 border border-sky-500/30 flex items-center gap-1">
                               <span>THEO DÕI</span>
                             </span>
                           )}
 
-                          <span className={`text-sm font-extrabold font-mono ${isLight ? 'text-slate-900' : 'text-white'}`}>
+                          <span className={`text-sm font-bold font-mono tracking-tight ${isLight ? 'text-slate-900' : 'text-white'}`}>
                             BÒ #{item.cowId}
                           </span>
                         </div>
 
                         <div className={`text-xs flex items-center gap-2 ${isLight ? 'text-slate-600' : 'text-neutral-400'}`}>
-                          <span className={`font-medium px-2 py-0.5 rounded ${isLight ? 'bg-slate-200 text-slate-800' : 'bg-white/10 text-neutral-200'}`}>
+                          <span className={`font-mono text-[11px] px-2 py-0.5 rounded border ${isLight ? 'bg-slate-100 text-slate-800 border-slate-200' : 'bg-white/[0.04] text-neutral-300 border-white/10'}`}>
                             📍 {item.barnName.split('(')[0].trim()}
                           </span>
-                          <span className="font-mono text-[11px]">
+                          <span className="font-mono text-[11px] text-neutral-400">
                             {item.timestamp}
                           </span>
                         </div>
                       </div>
 
-                      {/* Hàng 2: Mô tả bệnh án thuần tiếng Việt dễ hiểu */}
+                      {/* Hàng 2: Mô tả chẩn đoán lâm sàng AI */}
                       <div className={`text-xs leading-relaxed font-sans ${isLight ? 'text-slate-700' : 'text-neutral-300'}`}>
                         {item.type === 'lameness' ? (
-                          <span className="font-medium text-rose-600 dark:text-rose-400">
-                            ⚠️ Bò đi khập khiễng, lưng cong khi bước đi. Nghi bị viêm kẽ móng hoặc dập móng chân sau, cần đưa vào giá gọt móng.
-                          </span>
+                          <div className="flex items-start gap-1.5 text-rose-600 dark:text-rose-400">
+                            <span className="font-semibold shrink-0">Chẩn đoán dáng đi:</span>
+                            <span>Bò đi khập khiễng, lưng cong khi bước đi. Nghi viêm kẽ móng hoặc dập móng chân sau, cần đưa vào giá gọt móng.</span>
+                          </div>
                         ) : item.type === 'estrus' ? (
-                          <span className="font-medium text-amber-600 dark:text-amber-400">
-                            🧡 Có biểu hiện nhảy đè nhiều lần và đứng yên. Cửa sổ phối giống tốt nhất trước 18:00 chiều nay.
-                          </span>
+                          <div className="flex items-start gap-1.5 text-amber-600 dark:text-amber-400">
+                            <span className="font-semibold shrink-0">Hành vi động dục:</span>
+                            <span>Nhận diện nhảy đè liên tục & đứng yên chịu đực. Cửa sổ gieo tinh nhân tạo tối ưu trước 18:00 chiều nay.</span>
+                          </div>
                         ) : item.details.bodyTemp && item.details.bodyTemp >= 39.5 ? (
-                          <span className="font-medium text-rose-600 dark:text-rose-400">
-                            🌡️ Thân nhiệt cao {item.details.bodyTemp}°C (chuẩn 38.5°C). Nghi sốt cấp tính hoặc căng viêm bầu vú, cần cặp nhiệt độ.
-                          </span>
+                          <div className="flex items-start gap-1.5 text-rose-600 dark:text-rose-400">
+                            <span className="font-semibold shrink-0">Thân nhiệt bất thường:</span>
+                            <span>Nhiệt độ cao {item.details.bodyTemp}°C (chuẩn 38.5°C). Nghi sốt cấp tính hoặc căng viêm bầu vú, cần cặp nhiệt độ kiểm tra.</span>
+                          </div>
                         ) : (
-                          <span>
-                            {item.title}
-                          </span>
+                          <span>{item.title}</span>
                         )}
                       </div>
 
-                      {/* Hàng 3: Các nút hành động to, rõ ràng */}
+                      {/* Hàng 3: Các nút hành động tối giản (Ghost & Minimalist Action Buttons) */}
                       <div className={`flex items-center justify-between pt-2 border-t mt-0.5 ${isLight ? 'border-slate-200' : 'border-white/[0.06]'}`}>
                         <div className="flex items-center gap-2">
                           <button
@@ -801,14 +813,14 @@ export default function OverviewView({ alerts: _alerts, devices: _devices, onNav
                               setSelectedCamId(item.camId);
                               if (onDispatchAction) onDispatchAction(`Đang xem camera Bò #${item.cowId}`);
                             }}
-                            className={`px-3 py-1 rounded-lg text-xs font-semibold flex items-center gap-1.5 transition cursor-pointer ${
+                            className={`px-2.5 py-1 rounded text-xs font-mono transition cursor-pointer flex items-center gap-1.5 border ${
                               isSelected
-                                ? 'bg-emerald-500 text-black shadow'
-                                : isLight ? 'bg-slate-200 text-slate-800 hover:bg-slate-300' : 'bg-white/10 text-white hover:bg-white/20'
+                                ? 'bg-blue-600/20 text-blue-300 border-blue-500/50 font-semibold'
+                                : isLight ? 'bg-slate-100 hover:bg-slate-200 text-slate-800 border-slate-200' : 'bg-white/[0.03] hover:bg-white/[0.08] text-neutral-300 border-white/10'
                             }`}
                           >
                             <Video className="w-3.5 h-3.5" />
-                            <span>{isSelected ? 'Đang Xem Camera' : 'Xem Camera Này'}</span>
+                            <span>{isSelected ? 'Đang Chiếu Cam' : 'Xem Cam Này'}</span>
                           </button>
 
                           <button
@@ -816,8 +828,8 @@ export default function OverviewView({ alerts: _alerts, devices: _devices, onNav
                               e.stopPropagation();
                               if (onDispatchAction) onDispatchAction(`Đã gửi thông báo cho Bác sĩ Thú y kiểm tra Bò #${item.cowId}`);
                             }}
-                            className={`px-3 py-1 rounded-lg text-xs font-medium flex items-center gap-1.5 transition cursor-pointer ${
-                              isLight ? 'bg-rose-50 text-rose-700 hover:bg-rose-100 border border-rose-200' : 'bg-rose-500/10 text-rose-300 hover:bg-rose-500/20 border border-rose-500/30'
+                            className={`px-2.5 py-1 rounded text-xs font-mono transition cursor-pointer flex items-center gap-1.5 border ${
+                              isLight ? 'bg-rose-50 text-rose-700 hover:bg-rose-100 border-rose-200' : 'bg-rose-500/10 text-rose-300 hover:bg-rose-500/20 border-rose-500/30'
                             }`}
                           >
                             <Stethoscope className="w-3.5 h-3.5" />
@@ -831,17 +843,17 @@ export default function OverviewView({ alerts: _alerts, devices: _devices, onNav
                               e.stopPropagation();
                               handleResolveAlert(item.id, item.cowId);
                             }}
-                            className={`px-2.5 py-1 rounded-lg text-xs font-medium flex items-center gap-1 transition cursor-pointer ${
-                              isLight ? 'text-slate-600 hover:text-emerald-700 hover:bg-emerald-50' : 'text-neutral-400 hover:text-emerald-300 hover:bg-emerald-500/10'
+                            className={`px-2.5 py-1 rounded text-xs font-medium flex items-center gap-1 transition cursor-pointer ${
+                              isLight ? 'text-slate-600 hover:text-slate-900 hover:bg-slate-100' : 'text-neutral-400 hover:text-white hover:bg-white/5'
                             }`}
                           >
                             <Check className="w-3.5 h-3.5" />
-                            <span>Đánh Dấu Đã Xử Lý</span>
+                            <span>Đánh Dấu Xong</span>
                           </button>
                         ) : (
-                          <span className="text-[11px] text-emerald-500 font-mono flex items-center gap-1">
+                          <span className="text-[11px] text-emerald-400 font-mono flex items-center gap-1">
                             <CheckCircle2 className="w-3.5 h-3.5" />
-                            <span>Đã xong lúc {item.resolvedAt || 'hôm nay'}</span>
+                            <span>Đã xử lý lúc {item.resolvedAt || 'hôm nay'}</span>
                           </span>
                         )}
                       </div>
@@ -852,27 +864,27 @@ export default function OverviewView({ alerts: _alerts, devices: _devices, onNav
             </div>
           </div>
 
-          {/* CỘT PHẢI (5 COLS): MÀN HÌNH CAMERA TRỰC TIẾP & LỐI TẮT */}
-          <div className={`lg:col-span-5 rounded-xl border p-4 flex flex-col gap-3 ${isLight ? 'bg-white border-slate-200 shadow-sm' : 'bg-[#121316] border-white/10 shadow'}`}>
+          {/* CỘT PHẢI (5 COLS): MÀN HÌNH TÁC CHIẾN CAMERA & BÀN PHÍM CHUYỂN KÊNH */}
+          <div className={`lg:col-span-5 rounded-lg border p-4 flex flex-col gap-3.5 ${isLight ? 'bg-white border-slate-200 shadow-xs' : 'bg-[#0e1014] border-white/[0.08] shadow-sm'}`}>
             {/* Header Camera */}
-            <div className={`flex items-center justify-between border-b pb-3 ${isLight ? 'border-slate-200' : 'border-white/10'}`}>
+            <div className={`flex items-center justify-between border-b pb-3 ${isLight ? 'border-slate-200' : 'border-white/[0.08]'}`}>
               <div>
                 <div className="flex items-center gap-2">
-                  <span className="w-2.5 h-2.5 rounded-full bg-emerald-400 animate-pulse" />
-                  <h2 className={`text-base font-bold ${isLight ? 'text-slate-900' : 'text-white'}`}>
+                  <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse" />
+                  <h2 className={`text-sm font-bold font-mono tracking-tight ${isLight ? 'text-slate-900' : 'text-white'}`}>
                     {currentCamera.id} · {currentCamera.title.split('(')[0]}
                   </h2>
                 </div>
                 <p className={`text-xs mt-0.5 ${isLight ? 'text-slate-500' : 'text-neutral-400'}`}>
-                  Đang chiếu: {currentAlert ? `Bò #${currentAlert.cowId} (${currentAlert.barnName.split('(')[0].trim()})` : currentCamera.title}
+                  Mục tiêu theo dõi: {currentAlert ? `Bò #${currentAlert.cowId} (${currentAlert.barnName.split('(')[0].trim()})` : currentCamera.title}
                 </p>
               </div>
-              <span className="px-2 py-0.5 rounded text-[11px] font-mono bg-emerald-500/15 text-emerald-500 border border-emerald-500/30">
-                30 FPS LIVE
+              <span className={`px-2 py-0.5 rounded text-[10.5px] font-mono border ${isLight ? 'bg-slate-100 text-slate-700 border-slate-200' : 'bg-white/[0.03] text-neutral-300 border-white/10'}`}>
+                1080P · 30 FPS · RTSP
               </span>
             </div>
 
-            {/* Khung Video Camera To Rõ */}
+            {/* Khung Video Camera Kỹ thuật số */}
             <div className="relative rounded-lg overflow-hidden bg-black aspect-video border border-white/10 shadow-inner flex items-center justify-center">
               <video
                 key={currentCamera.streamUrl + selectedAlertId}
@@ -883,16 +895,20 @@ export default function OverviewView({ alerts: _alerts, devices: _devices, onNav
                 playsInline
                 className="w-full h-full object-cover"
               />
-              <div className="absolute bottom-2 left-2 right-2 px-2.5 py-1.5 rounded bg-black/80 backdrop-blur border border-white/10 flex items-center justify-between text-xs text-white">
-                <span className="font-semibold">{currentCamera.title}</span>
-                <span className="text-emerald-400 font-mono text-[11px]">AI ĐANG THEO DÕI</span>
+              <div className="absolute top-2 left-2 px-2 py-1 rounded bg-black/70 backdrop-blur-xs border border-white/10 text-[10px] font-mono text-neutral-300 flex items-center gap-1.5">
+                <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse" />
+                <span>RTSP STREAM // AI VISION ACTIVE</span>
+              </div>
+              <div className="absolute bottom-2 left-2 right-2 px-2.5 py-1.5 rounded bg-black/80 backdrop-blur-xs border border-white/10 flex items-center justify-between text-xs text-white">
+                <span className="font-mono text-xs">{currentCamera.title}</span>
+                <span className="text-emerald-400 font-mono text-[10.5px]">AI TRACKING // 9.4ms</span>
               </div>
             </div>
 
-            {/* Nút Chọn Nhanh Chuồng Khác */}
+            {/* Bàn Phím Ma Trận Chuyển Kênh Camera */}
             <div className="space-y-1.5 pt-1">
-              <label className={`text-xs font-semibold block ${isLight ? 'text-slate-700' : 'text-neutral-300'}`}>
-                Đổi Camera Chuồng Khác:
+              <label className={`text-[11px] font-mono uppercase tracking-wider block ${isLight ? 'text-slate-600' : 'text-neutral-400'}`}>
+                Ma Trận Chuyển Kênh Camera Chuồng:
               </label>
               <div className="grid grid-cols-2 gap-2">
                 {CAMERA_FEEDS.map(cam => {
@@ -901,27 +917,30 @@ export default function OverviewView({ alerts: _alerts, devices: _devices, onNav
                     <button
                       key={cam.id}
                       onClick={() => setSelectedCamId(cam.id)}
-                      className={`px-2.5 py-2 rounded-lg text-xs font-medium text-left truncate transition cursor-pointer border ${
+                      className={`px-2.5 py-2 rounded text-xs text-left truncate transition cursor-pointer border font-mono ${
                         isCamActive
-                          ? 'bg-emerald-500 text-black font-bold border-emerald-400 shadow'
-                          : isLight ? 'bg-slate-100 hover:bg-slate-200 text-slate-800 border-slate-200' : 'bg-white/5 hover:bg-white/10 text-neutral-300 border-white/10'
+                          ? (isLight ? 'bg-blue-50 border-blue-500 text-blue-900 font-bold shadow-xs' : 'bg-blue-600/20 border-blue-500/60 text-white font-bold shadow-xs')
+                          : isLight ? 'bg-slate-50 hover:bg-slate-100 text-slate-800 border-slate-200' : 'bg-white/[0.03] hover:bg-white/[0.07] text-neutral-300 border-white/[0.08]'
                       }`}
                       title={cam.title}
                     >
-                      <div className="font-bold text-[11px]">{cam.id}</div>
-                      <div className="text-[10.5px] truncate opacity-85">{cam.title.split('(')[0]}</div>
+                      <div className="flex items-center justify-between">
+                        <span className="font-bold text-[11px]">{cam.id}</span>
+                        {isCamActive && <span className="w-1.5 h-1.5 rounded-full bg-blue-400 animate-pulse" />}
+                      </div>
+                      <div className="text-[10px] truncate opacity-85 mt-0.5">{cam.title.split('(')[0]}</div>
                     </button>
                   );
                 })}
               </div>
             </div>
 
-            {/* Lối tắt đến Sơ đồ chi tiết chuồng */}
-            <div className={`pt-2 border-t space-y-2 mt-auto ${isLight ? 'border-slate-200' : 'border-white/10'}`}>
+            {/* Lối Tắt Điều Hành (Executive Action Bars - Thay thế nút xanh neon cũ) */}
+            <div className={`pt-2 border-t space-y-2 mt-auto ${isLight ? 'border-slate-200' : 'border-white/[0.08]'}`}>
               <button
                 onClick={() => onNavigateToTab('housing_barn')}
-                className={`w-full py-2.5 px-3 rounded-lg text-xs font-bold transition flex items-center justify-center gap-2 cursor-pointer ${
-                  isLight ? 'bg-emerald-600 hover:bg-emerald-700 text-white shadow' : 'bg-emerald-500 hover:bg-emerald-400 text-black shadow'
+                className={`w-full py-2.5 px-3 rounded-lg text-xs font-mono font-semibold transition flex items-center justify-center gap-2 cursor-pointer border ${
+                  isLight ? 'bg-slate-900 hover:bg-slate-800 text-white shadow-xs border-slate-900' : 'bg-white/10 hover:bg-white/15 text-white border-white/20 shadow-xs'
                 }`}
               >
                 <ArrowUpRight className="w-4 h-4" />
@@ -930,12 +949,12 @@ export default function OverviewView({ alerts: _alerts, devices: _devices, onNav
 
               <button
                 onClick={() => onNavigateToTab('cow_health')}
-                className={`w-full py-2 px-3 rounded-lg text-xs font-medium transition flex items-center justify-center gap-2 cursor-pointer border ${
-                  isLight ? 'bg-slate-100 hover:bg-slate-200 text-slate-800 border-slate-300' : 'bg-white/5 hover:bg-white/10 text-neutral-300 border-white/10'
+                className={`w-full py-2 px-3 rounded-lg text-xs font-mono transition flex items-center justify-center gap-2 cursor-pointer border ${
+                  isLight ? 'bg-slate-100 hover:bg-slate-200 text-slate-800 border-slate-300' : 'bg-white/[0.03] hover:bg-white/[0.07] text-neutral-300 hover:text-white border-white/[0.08]'
                 }`}
               >
                 <Stethoscope className="w-3.5 h-3.5" />
-                <span>Xem Sổ Khám Bệnh Đàn Bò (Chi Tiết Từng Con)</span>
+                <span>Xem Sổ Khám Bệnh Đàn Bò (Chi Tiết)</span>
               </button>
             </div>
           </div>
@@ -962,45 +981,45 @@ export default function OverviewView({ alerts: _alerts, devices: _devices, onNav
           </span>
         </div>
         <div className="flex items-center gap-2.5">
-          {/* Nút chuyển đổi Chế Độ Đơn Giản (Khách Trại) vs Chế Độ Chi Tiết (Kỹ Thuật) */}
-          <div className={`flex items-center p-0.5 rounded-lg border text-xs font-sans ${isLight ? 'bg-slate-200/80 border-slate-300' : 'bg-[#18181b] border-white/10'}`}>
+          {/* Nút chuyển đổi Chế Độ Giám Sát Tác Chiến (IOC) vs Phân Tích Kỹ Thuật */}
+          <div className={`flex items-center p-0.5 rounded-lg border text-xs font-mono ${isLight ? 'bg-slate-100 border-slate-300' : 'bg-[#14161a] border-white/10'}`}>
             <button
               onClick={() => {
                 setDisplayMode('simple');
                 if (typeof window !== 'undefined') localStorage.setItem('overview_display_mode', 'simple');
-                if (onDispatchAction) onDispatchAction('Đã chuyển sang Chế độ Tối Giản (Dễ nhìn)');
+                if (onDispatchAction) onDispatchAction('Đã chuyển sang Bảng Điều Hành Tác Chiến');
               }}
               className={`px-3 py-1 rounded-md transition flex items-center gap-1.5 font-medium cursor-pointer ${
                 displayMode === 'simple'
-                  ? (isLight ? 'bg-white text-emerald-700 shadow-sm font-bold' : 'bg-emerald-500 text-black shadow font-bold')
-                  : (isLight ? 'text-slate-600 hover:text-slate-900' : 'text-neutral-400 hover:text-white')
+                  ? (isLight ? 'bg-white text-slate-900 shadow-xs font-bold border border-slate-200' : 'bg-white/15 text-white shadow-xs font-bold border border-white/20')
+                  : (isLight ? 'text-slate-600 hover:text-slate-900' : 'text-neutral-400 hover:text-neutral-200')
               }`}
-              title="Giao diện trực quan, ít chữ, thẻ to rõ, dễ nhìn cho chủ trang trại"
+              title="Giao diện giám sát tác chiến thời gian thực, tinh gọn, chuẩn trung tâm điều hành"
             >
               <Sparkles className="w-3.5 h-3.5" />
-              <span>Đơn Giản (Khách Trại)</span>
+              <span>Điều Hành (Tác Chiến)</span>
             </button>
             <button
               onClick={() => {
                 setDisplayMode('detailed');
                 if (typeof window !== 'undefined') localStorage.setItem('overview_display_mode', 'detailed');
-                if (onDispatchAction) onDispatchAction('Đã chuyển sang Chế độ Chi Tiết');
+                if (onDispatchAction) onDispatchAction('Đã chuyển sang Phân Tích Chuyên Sâu');
               }}
               className={`px-3 py-1 rounded-md transition flex items-center gap-1.5 font-medium cursor-pointer ${
                 displayMode === 'detailed'
-                  ? (isLight ? 'bg-white text-emerald-700 shadow-sm font-bold' : 'bg-emerald-500 text-black shadow font-bold')
-                  : (isLight ? 'text-slate-600 hover:text-slate-900' : 'text-neutral-400 hover:text-white')
+                  ? (isLight ? 'bg-white text-slate-900 shadow-xs font-bold border border-slate-200' : 'bg-white/15 text-white shadow-xs font-bold border border-white/20')
+                  : (isLight ? 'text-slate-600 hover:text-slate-900' : 'text-neutral-400 hover:text-neutral-200')
               }`}
-              title="Giao diện chuyên sâu đầy đủ biểu đồ 24h, phân bổ chuồng, chỉ số AI, nhật ký sự kiện"
+              title="Giao diện phân tích chuyên sâu 24h, phân bổ chuồng, chỉ số AI, nhật ký sự kiện"
             >
               <BarChart3 className="w-3.5 h-3.5" />
-              <span>Chi Tiết (Kỹ Thuật)</span>
+              <span>Phân Tích (Kỹ Thuật)</span>
             </button>
           </div>
 
-          <span className={`hidden sm:flex items-center gap-1.5 px-2.5 py-1 rounded-md ${isLight ? "bg-emerald-50 border-emerald-200 text-emerald-800" : "bg-[#161616] border-[#2c2c2c] text-neutral-200"} border text-xs font-mono`}>
+          <span className={`hidden sm:flex items-center gap-1.5 px-2.5 py-1 rounded-md ${isLight ? "bg-emerald-50 border-emerald-200 text-emerald-800" : "bg-[#14161a] border-white/10 text-neutral-300"} border text-xs font-mono`}>
             <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse" />
-            <span className="text-emerald-400 font-semibold">TRỰC TIẾP</span>
+            <span className="text-emerald-400 font-semibold">RTSP LIVE · 30 FPS</span>
           </span>
         </div>
       </div>
@@ -1308,7 +1327,7 @@ export default function OverviewView({ alerts: _alerts, devices: _devices, onNav
 
           {/* Footer */}
           <div className={`flex items-center justify-between text-[11px] font-mono pt-1.5 border-t mt-1 ${isLight ? 'border-slate-200 text-slate-500' : 'border-white/[0.06] text-neutral-400'}`}>
-            <span>CRNN Thẻ tai: <strong className="text-emerald-500">Khớp 100%</strong></span>
+            <span>Nhận diện thẻ tai: <strong className="text-emerald-500">Khớp 100%</strong></span>
             <span className={isLight ? 'text-slate-700 font-medium' : 'text-neutral-300 font-medium'}>CAM 09 & 12</span>
           </div>
         </div>
@@ -1579,7 +1598,7 @@ export default function OverviewView({ alerts: _alerts, devices: _devices, onNav
                   <div className={`p-1.5 rounded border ${isLight ? "bg-white border-slate-200 text-slate-800 shadow-2xs" : "bg-[#181a22] border-[#232632]"}`}>
                     <div className="text-rose-400 font-bold mb-0.5 font-sans">06:00 & 14:00 · Đỉnh Đau Móng</div>
                     <div className="text-neutral-300 leading-relaxed text-[11px]">
-                      Khung giờ lùa đàn vắt sữa qua lối đi bê tông cứng, camera YOLOv8-Pose bộc lộ rõ nhất dáng đi khập khiễng (Sprecher 3–4).
+                      Khung giờ lùa đàn vắt sữa qua lối đi bê tông cứng, camera khảo sát dáng đi bộc lộ rõ nhất dáng đi khập khiễng (Sprecher 3–4).
                     </div>
                   </div>
                   <div className={`p-1.5 rounded border ${isLight ? "bg-white border-slate-200 text-slate-800 shadow-2xs" : "bg-[#181a22] border-[#232632]"}`}>
@@ -1760,10 +1779,10 @@ export default function OverviewView({ alerts: _alerts, devices: _devices, onNav
                 </div>
               </div>
 
-              {/* Metric 2: Tầm soát dáng đi YOLOv8-Pose */}
+              {/* Metric 2: Tầm soát dáng đi & tật móng */}
               <div className={`p-2 rounded border border-[#28292f] flex flex-col gap-1 ${isLight ? "bg-white text-slate-800 shadow-2xs" : "bg-[#666666]/15 text-neutral-200"}`}>
                 <div className="flex justify-between items-center">
-                  <span className="text-neutral-300 font-medium font-sans">Tầm Soát Dáng Đi (YOLOv8-Pose)</span>
+                  <span className="text-neutral-300 font-medium font-sans">Tầm Soát Dáng Đi & Tật Móng</span>
                   <div className="flex items-center gap-1.5">
                     <span className="text-rose-400 font-bold tabular-nums">11 ca cảnh báo</span>
                     <span className="text-neutral-400">/ 1,829 bình thường</span>
@@ -2035,7 +2054,7 @@ export default function OverviewView({ alerts: _alerts, devices: _devices, onNav
 
                           {/* Camera / AI Source Chip */}
                           <span className={`px-1.5 py-0.5 rounded ${isLight ? "bg-slate-100 text-slate-700 border-slate-200" : "bg-[#18191d] text-neutral-400 border border-[#272930]"} text-[11px] font-mono border`}>
-                            {item.camId} · {item.type === 'lameness' ? 'YOLOv8-Pose' : item.type === 'estrus' ? 'Behavior AI' : 'Thermal-IR'}
+                            {item.camId} · {item.type === 'lameness' ? 'AI Dáng Đi 18 Khớp' : item.type === 'estrus' ? 'AI Hành Vi' : 'Thân Nhiệt IR'}
                           </span>
                         </div>
 
@@ -2270,7 +2289,7 @@ export default function OverviewView({ alerts: _alerts, devices: _devices, onNav
               <div className={`p-2 rounded-lg border ${isLight ? "border-slate-200 bg-slate-50 text-slate-800 shadow-2xs" : "border-[#28292f] bg-[#666666]/15 text-white"} flex flex-col justify-between gap-1`}>
                 <span className={`text-[11px] ${isLight ? "text-slate-500" : "text-neutral-400"} font-sans`}>Cổng Phân Loại</span>
                 <span className="text-sm font-bold text-emerald-500">Sẵn sàng</span>
-                <span className={`text-[11px] ${isLight ? "text-slate-500" : "text-neutral-400"}`}>Smart Gate PLC</span>
+                <span className={`text-[11px] ${isLight ? "text-slate-500" : "text-neutral-400"}`}>Cổng Tách Đàn Tự Động</span>
               </div>
             </div>
 
@@ -2481,7 +2500,7 @@ export default function OverviewView({ alerts: _alerts, devices: _devices, onNav
                     <span>06:00 & 14:00 · Đỉnh Đau Móng Ca Vắt Sữa</span>
                   </div>
                   <p className="text-neutral-300 leading-relaxed text-[11px]">
-                    Hai khung giờ lùa đàn di chuyển tập trung trên sàn bê tông cứng ra mâm xoay Rotary 72 chỗ. Áp lực bước chân bộc lộ rõ nhất dáng đi khập khiễng và lưng cong gù &gt;150°, được YOLOv8-Pose phát hiện sớm trước khi loét móng nặng.
+                    Hai khung giờ lùa đàn di chuyển tập trung trên sàn bê tông cứng ra mâm xoay Rotary 72 chỗ. Áp lực bước chân bộc lộ rõ nhất dáng đi khập khiễng và lưng cong gù &gt;150°, được AI phân tích dáng đi phát hiện sớm trước khi loét móng nặng.
                   </p>
                 </div>
 
