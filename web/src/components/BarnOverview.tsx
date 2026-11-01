@@ -24,7 +24,10 @@ import {
   Box,
   Bone,
   ShieldCheck,
-  Tag
+  Tag,
+  Power,
+  Eye,
+  EyeOff
 } from 'lucide-react';
 import Barn3dWalkthroughModal from './Barn3dWalkthroughModal';
 import AiVisionSettingsModal from './AiVisionSettingsModal';
@@ -61,6 +64,57 @@ const MILKING_ALERT_BADGE_POS: Record<string, { x: number; y: number }> = {
   'm-cam-4': { x: 1015, y: 115 }, // Góc phần tư Đông Bắc (buồng 36-42, cách xa tâm hố và xà giữa)
   'm-cam-5': { x: 1280, y: 285 }, // Lòng sàn hành lang (dưới hố nhúng móng 50px)
   'm-cam-6': { x: 1220, y: 130 }  // Đáy phân khu khám (không che chữ bên trong ô khám)
+};
+
+interface CowKeypoint {
+  id: string;
+  name: string;
+  x: number;
+  y: number;
+  isAlert?: boolean;
+}
+
+interface CowSkeletonData {
+  keypoints: CowKeypoint[];
+  bones: [number, number][];
+}
+
+const computeCowSkeleton = (cow: DetectedCow): CowSkeletonData => {
+  const { x, y, w, h } = cow.boxCoords;
+  const isLame = cow.conditionType === 'lameness';
+  const isCritLame = isLame && cow.severity === 'critical';
+  const spineArchY = isCritLame ? y + h * 0.20 : y + h * 0.27;
+
+  const keypoints: CowKeypoint[] = [
+    { id: 'kp-0', name: 'Mũi', x: x + w * 0.12, y: y + h * 0.44 },
+    { id: 'kp-1', name: 'Trán', x: x + w * 0.18, y: y + h * 0.35 },
+    { id: 'kp-2', name: 'Tai', x: x + w * 0.22, y: y + h * 0.28 },
+    { id: 'kp-3', name: 'Cổ', x: x + w * 0.28, y: y + h * 0.33 },
+    { id: 'kp-4', name: 'Vai', x: x + w * 0.40, y: y + h * 0.27 },
+    { id: 'kp-5', name: 'Sống Lưng', x: x + w * 0.58, y: spineArchY, isAlert: isCritLame },
+    { id: 'kp-6', name: 'Hông', x: x + w * 0.74, y: y + h * 0.28 },
+    { id: 'kp-7', name: 'Mông', x: x + w * 0.86, y: y + h * 0.31 },
+    { id: 'kp-8', name: 'Đuôi', x: x + w * 0.92, y: y + h * 0.45 },
+    { id: 'kp-9', name: 'Gối T.Trái', x: x + w * 0.39, y: y + h * 0.62 },
+    { id: 'kp-10', name: 'Móng T.Trái', x: x + w * 0.38, y: y + h * 0.96 },
+    { id: 'kp-11', name: 'Gối T.Phải', x: x + w * 0.46, y: y + h * 0.64 },
+    { id: 'kp-12', name: 'Móng T.Phải', x: x + w * 0.45, y: y + h * 0.96 },
+    { id: 'kp-13', name: 'Gối S.Trái', x: x + w * 0.78, y: y + h * 0.60 },
+    { id: 'kp-14', name: 'Móng S.Trái', x: x + w * 0.79, y: y + h * 0.96 },
+    { id: 'kp-15', name: 'Háng S.Phải', x: x + w * 0.85, y: y + h * 0.46 },
+    { id: 'kp-16', name: 'Gót S.Phải', x: x + w * 0.87, y: y + h * 0.70, isAlert: isCritLame },
+    { id: 'kp-17', name: 'Móng S.Phải', x: x + w * 0.88, y: isCritLame ? y + h * 0.88 : y + h * 0.96, isAlert: isCritLame },
+  ];
+
+  const bones: [number, number][] = [
+    [0, 1], [1, 2], [2, 3], [3, 4], [4, 5], [5, 6], [6, 7], [7, 8],
+    [4, 9], [9, 10],
+    [4, 11], [11, 12],
+    [6, 13], [13, 14],
+    [7, 15], [15, 16], [16, 17]
+  ];
+
+  return { keypoints, bones };
 };
 
 interface BarnOverviewProps {
@@ -172,13 +226,51 @@ export default function BarnOverview({ initialType = 'housing', lockType = false
   });
 
   // Zoom & Playback state for AI Diagnostic Zoom View (Column 3)
-  const [aiZoomLevel, setAiZoomLevel] = useState<number>(3.8);
+  const [aiZoomLevel, setAiZoomLevel] = useState<number>(1.0);
   const [isAiAutoTrack, setIsAiAutoTrack] = useState<boolean>(true);
   const [aiVideoTime, setAiVideoTime] = useState<number>(0);
   const [isAiVideoPlaying, setIsAiVideoPlaying] = useState<boolean>(true);
   const aiVideoRef = useRef<HTMLVideoElement | null>(null);
   const mainCamVideoRef = useRef<HTMLVideoElement | null>(null);
   const camStripRef = useRef<HTMLDivElement | null>(null);
+
+  // Bật / Tắt AI theo từng camera (Mặc định: BẬT)
+  const [camAiEnabledMap, setCamAiEnabledMap] = useState<Record<string, boolean>>(() => {
+    if (typeof window !== 'undefined') {
+      try {
+        const saved = localStorage.getItem('cam_ai_enabled_map');
+        if (saved) return JSON.parse(saved);
+      } catch (e) {}
+    }
+    return {};
+  });
+
+  // Bật/tắt bảng điều khiển thông số Live Tool
+  const [showLiveToolPanel, setShowLiveToolPanel] = useState<boolean>(false);
+
+  // Helper kiểm tra và bật/tắt AI cho cam
+  const isCamAiActive = selectedCam ? camAiEnabledMap[selectedCam.id] !== false : true;
+
+  const toggleCamAi = (camId: string) => {
+    setCamAiEnabledMap(prev => {
+      const nextVal = prev[camId] === false ? true : false;
+      const updated = { ...prev, [camId]: nextVal };
+      if (typeof window !== 'undefined') {
+        try {
+          localStorage.setItem('cam_ai_enabled_map', JSON.stringify(updated));
+        } catch (e) {}
+      }
+      showActionToast(nextVal ? `✓ Đã BẬT phân tích AI cho ${selectedCam.code}` : `⚠️ Đã TẮT AI cho ${selectedCam.code} (Chuyển chế độ thường)`);
+      return updated;
+    });
+  };
+
+  const updateAiConfigParam = (partial: Partial<AiVisionConfig>, msg?: string) => {
+    const updated: AiVisionConfig = { ...aiConfig, ...partial };
+    setAiConfig(updated);
+    saveStoredAiVisionConfig(updated);
+    if (msg) showActionToast(msg);
+  };
 
   // Action toast state for vet dispatch and sorting gate
   const [toastMsg, setToastMsg] = useState<string | null>(null);

@@ -1,6 +1,7 @@
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, useEffect } from 'react';
 import { 
   Maximize2, 
+  Minimize2,
   Search, 
   X, 
   ChevronLeft, 
@@ -97,6 +98,53 @@ export default function VideoWallView({ onDispatchAction: _onDispatchAction, the
       setFocusedCamera(filteredCameras[0]);
     }
   };
+
+  // Fullscreen trình duyệt và phím tắt điều hướng
+  const [isNativeFullscreen, setIsNativeFullscreen] = useState(false);
+
+  const toggleNativeFullscreen = () => {
+    if (!document.fullscreenElement) {
+      document.documentElement.requestFullscreen().then(() => {
+        setIsNativeFullscreen(true);
+      }).catch((err) => {
+        console.warn('Cannot enter fullscreen:', err);
+      });
+    } else {
+      document.exitFullscreen().then(() => {
+        setIsNativeFullscreen(false);
+      }).catch((err) => {
+        console.warn('Cannot exit fullscreen:', err);
+      });
+    }
+  };
+
+  useEffect(() => {
+    const handleFsChange = () => {
+      setIsNativeFullscreen(!!document.fullscreenElement);
+    };
+    document.addEventListener('fullscreenchange', handleFsChange);
+    return () => document.removeEventListener('fullscreenchange', handleFsChange);
+  }, []);
+
+  // Lắng nghe phím ESC để đóng modal, mũi tên trái / phải để chuyển camera
+  useEffect(() => {
+    if (!focusedCamera) return;
+
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        setFocusedCamera(null);
+      } else if (e.key === 'ArrowLeft') {
+        e.preventDefault();
+        handlePrevCamera();
+      } else if (e.key === 'ArrowRight') {
+        e.preventDefault();
+        handleNextCamera();
+      }
+    };
+
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [focusedCamera, filteredCameras, currentFocusedIndex]);
 
   return (
     <div className={`flex-1 flex flex-col h-full ${isLight ? 'bg-[#f0f2f5] text-slate-800' : 'bg-[#0a0a0c] text-white'} overflow-hidden select-none`}>
@@ -360,103 +408,142 @@ export default function VideoWallView({ onDispatchAction: _onDispatchAction, the
         )}
       </main>
 
-      {/* 3. MODAL PHÓNG TO 1 CAMERA CHI TIẾT */}
+      {/* 3. MODAL PHÓNG TO TOÀN BỘ MÀN HÌNH (FULL VIEWPORT - FULL WEB) */}
       {focusedCamera && (
-        <div className={`fixed inset-0 z-50 ${isLight ? 'bg-slate-900/60 backdrop-blur-xs' : 'bg-black/90 backdrop-blur-sm'} flex items-center justify-center p-4`}>
-          <div className={`${isLight ? 'bg-white border-slate-200 text-slate-900' : 'bg-[#111215] border border-[#24252a] text-white'} border rounded-lg w-full max-w-5xl overflow-hidden flex flex-col shadow-2xl`}>
-            {/* Modal Header */}
-            <div className={`px-4 py-3 ${isLight ? 'bg-slate-50 border-slate-200 text-slate-900' : 'bg-[#141519] border-b border-[#24252a] text-white'} border-b flex items-center justify-between`}>
-              <div className="flex items-center gap-3">
-                <span className={`font-mono font-bold ${isLight ? 'text-slate-800 bg-white border border-slate-200' : 'text-neutral-200 bg-[#18191d] border border-[#28292f]'} px-2 py-0.5 rounded text-sm`}>
-                  {focusedCamera.code}
-                </span>
-                <div>
-                  <h3 className={`text-sm font-semibold ${isLight ? 'text-slate-900' : 'text-white'}`}>
+        <div className="fixed inset-0 z-50 bg-black flex flex-col w-screen h-screen overflow-hidden select-none animate-in fade-in duration-150">
+          {/* Modal Header: Full width sleek bar */}
+          <div className={`px-5 py-3 ${isLight ? 'bg-white/95 border-slate-200 text-slate-900' : 'bg-[#121316]/95 border-[#24252a] text-white'} border-b flex items-center justify-between z-10 backdrop-blur-md shrink-0 shadow-lg`}>
+            <div className="flex items-center gap-3">
+              <span className={`font-mono font-bold ${isLight ? 'text-blue-700 bg-blue-50 border-blue-200' : 'text-amber-400 bg-amber-400/10 border-amber-500/30'} px-2.5 py-1 rounded text-sm tracking-wide border`}>
+                {focusedCamera.code}
+              </span>
+              <div>
+                <div className="flex items-center gap-2">
+                  <h3 className={`text-base font-bold ${isLight ? 'text-slate-900' : 'text-white'} tracking-tight`}>
                     {focusedCamera.name}
                   </h3>
-                  <p className={`text-xs ${isLight ? 'text-slate-500' : 'text-[#8e8e93]'}`}>
-                    {focusedCamera.barnName} · {focusedCamera.sectionName}
-                  </p>
+                  <span className="text-[10px] font-mono uppercase bg-emerald-500/15 text-emerald-500 border border-emerald-500/30 px-1.5 py-0.5 rounded flex items-center gap-1 font-semibold">
+                    <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
+                    RTSP LIVE · 1080P
+                  </span>
                 </div>
-              </div>
-
-              <div className="flex items-center gap-3">
-                {/* Badge trạng thái */}
-                {focusedCamera.status === 'critical' ? (
-                  <span className="text-xs font-semibold text-red-500 bg-red-500/10 border border-red-500/30 px-2.5 py-1 rounded flex items-center gap-1.5">
-                    <span className="w-2 h-2 rounded-full bg-red-500 animate-pulse" />
-                    BỆNH CẦN XỬ LÝ
-                  </span>
-                ) : focusedCamera.status === 'warning' ? (
-                  <span className="text-xs font-semibold text-amber-600 bg-amber-500/10 border border-amber-500/30 px-2.5 py-1 rounded flex items-center gap-1.5">
-                    <span className="w-2 h-2 rounded-full bg-amber-500" />
-                    NGHI NGỜ THEO DÕI
-                  </span>
-                ) : (
-                  <span className="text-xs text-emerald-600 bg-emerald-500/10 border border-emerald-500/30 px-2.5 py-1 rounded flex items-center gap-1.5">
-                    <span className="w-2 h-2 rounded-full bg-emerald-500" />
-                    HOẠT ĐỘNG BÌNH THƯỜNG
-                  </span>
-                )}
-
-                <button
-                  onClick={() => setFocusedCamera(null)}
-                  className={`p-1.5 rounded cursor-pointer ${isLight ? 'text-slate-600 hover:text-slate-900 bg-slate-100 hover:bg-slate-200' : 'text-white bg-[#666666] hover:bg-[#838B83] border border-[#838B83]'}`}
-                >
-                  <X className="w-4 h-4" />
-                </button>
+                <p className={`text-xs ${isLight ? 'text-slate-500' : 'text-neutral-400'} mt-0.5`}>
+                  {focusedCamera.barnName} · {focusedCamera.sectionName}
+                </p>
               </div>
             </div>
 
-            {/* Modal Video Player */}
-            <div className="relative aspect-video bg-black flex items-center justify-center">
-              <video
-                src={focusedCamera.videoUrl}
-                poster={focusedCamera.videoUrl.replace('.mp4', '.jpg')}
-                autoPlay
-                loop
-                muted
-                playsInline
-                controls
-                className="w-full h-full object-contain"
-              />
+            <div className="flex items-center gap-3">
+              {/* Vị trí camera hiện tại / tổng số */}
+              {currentFocusedIndex >= 0 && (
+                <div className={`hidden sm:flex items-center gap-1.5 text-xs font-mono ${isLight ? 'bg-slate-100 border-slate-200 text-slate-700' : 'bg-[#18191d] border-[#28292f] text-neutral-300'} border px-2.5 py-1 rounded`}>
+                  <span>CAM</span>
+                  <span className={`font-bold ${isLight ? 'text-slate-900' : 'text-white'}`}>{currentFocusedIndex + 1}</span>
+                  <span>/</span>
+                  <span>{filteredCameras.length}</span>
+                </div>
+              )}
 
-              {/* Phím điều hướng Prev / Next Cam */}
+              {/* Phím tắt gợi ý */}
+              <div className={`hidden lg:flex items-center gap-1.5 text-[11px] ${isLight ? 'text-slate-500 bg-slate-100 border-slate-200' : 'text-neutral-400 bg-[#16171b] border-[#232429]'} px-2.5 py-1 rounded border`}>
+                <span>Phím:</span>
+                <kbd className="px-1 py-0.2 bg-black/30 border border-neutral-600 rounded text-neutral-200 font-mono text-[10px]">←</kbd>
+                <kbd className="px-1 py-0.2 bg-black/30 border border-neutral-600 rounded text-neutral-200 font-mono text-[10px]">→</kbd>
+                <span>đổi cam ·</span>
+                <kbd className="px-1 py-0.2 bg-black/30 border border-neutral-600 rounded text-neutral-200 font-mono text-[10px]">ESC</kbd>
+                <span>thoát</span>
+              </div>
+
+              {/* Badge trạng thái */}
+              {focusedCamera.status === 'critical' ? (
+                <span className="text-xs font-semibold text-red-500 bg-red-500/10 border border-red-500/30 px-3 py-1.5 rounded flex items-center gap-1.5">
+                  <span className="w-2 h-2 rounded-full bg-red-500 animate-pulse" />
+                  BỆNH CẦN XỬ LÝ
+                </span>
+              ) : focusedCamera.status === 'warning' ? (
+                <span className="text-xs font-semibold text-amber-600 bg-amber-500/10 border border-amber-500/30 px-3 py-1.5 rounded flex items-center gap-1.5">
+                  <span className="w-2 h-2 rounded-full bg-amber-500" />
+                  NGHI NGỜ THEO DÕI
+                </span>
+              ) : (
+                <span className="text-xs text-emerald-600 bg-emerald-500/10 border border-emerald-500/30 px-3 py-1.5 rounded flex items-center gap-1.5">
+                  <span className="w-2 h-2 rounded-full bg-emerald-500" />
+                  HOẠT ĐỘNG BÌNH THƯỜNG
+                </span>
+              )}
+
+              {/* Nút Toàn màn hình F11 */}
               <button
-                onClick={handlePrevCamera}
-                title="Camera trước"
-                className="absolute left-3 top-1/2 -translate-y-1/2 p-2 bg-black/60 hover:bg-black/80 text-white rounded-full border border-white/20 transition-colors"
+                onClick={toggleNativeFullscreen}
+                className={`p-2 rounded-lg cursor-pointer ${isLight ? 'bg-slate-100 hover:bg-slate-200 border-slate-300 text-slate-700' : 'bg-[#222329] hover:bg-[#32333b] border-[#34353f] text-neutral-300 hover:text-white'} border transition-all flex items-center gap-1 text-xs`}
+                title={isNativeFullscreen ? "Thoát toàn màn hình trình duyệt" : "Toàn màn hình trình duyệt (F11)"}
               >
-                <ChevronLeft className="w-5 h-5" />
+                {isNativeFullscreen ? <Minimize2 className="w-4 h-4" /> : <Maximize2 className="w-4 h-4" />}
+                <span className="hidden xl:inline">{isNativeFullscreen ? 'Thu nhỏ' : 'Toàn màn hình'}</span>
               </button>
 
+              {/* Nút Đóng */}
               <button
-                onClick={handleNextCamera}
-                title="Camera kế tiếp"
-                className="absolute right-3 top-1/2 -translate-y-1/2 p-2 bg-black/60 hover:bg-black/80 text-white rounded-full border border-white/20 transition-colors"
+                onClick={() => setFocusedCamera(null)}
+                className={`p-2 rounded-lg cursor-pointer ${isLight ? 'bg-rose-50 hover:bg-rose-100 border-rose-200 text-rose-700' : 'bg-[#2a171a] hover:bg-[#3d1e23] border-[#5a232b] text-red-300 hover:text-white'} border transition-all flex items-center gap-1.5 font-medium text-xs`}
+                title="Đóng chế độ xem lớn (ESC)"
               >
-                <ChevronRight className="w-5 h-5" />
+                <X className="w-4 h-4" />
+                <span className="hidden sm:inline font-semibold">Đóng [ESC]</span>
               </button>
             </div>
+          </div>
 
-            {/* Modal Footer: Thông tin phát hiện */}
-            <div className={`px-4 py-3 ${isLight ? 'bg-slate-50 border-slate-200 text-slate-800' : 'bg-[#141519] border-t border-[#24252a]'} border-t flex flex-wrap items-center justify-between gap-3 text-xs`}>
-              <div className="flex items-center gap-2">
-                <span className={isLight ? 'text-slate-600' : 'text-[#8e8e93]'}>Phát hiện AI:</span>
-                {focusedCamera.alertNote ? (
-                  <span className={focusedCamera.status === 'critical' ? (isLight ? 'text-red-700 font-semibold' : 'text-red-400 font-medium') : (isLight ? 'text-amber-700 font-semibold' : 'text-yellow-400 font-medium')}>
-                    {focusedCamera.cowTag ? `[Bò #${focusedCamera.cowTag}] ` : ''}{focusedCamera.alertNote}
-                  </span>
-                ) : (
-                  <span className={isLight ? 'text-emerald-700' : 'text-green-400'}>
-                    Khu vực bình thường, đàn bò di chuyển và sinh hoạt ổn định.
-                  </span>
-                )}
-              </div>
+          {/* Modal Video Player: Chiếm toàn bộ không gian còn lại của màn hình */}
+          <div className="flex-1 relative w-full h-full bg-black flex items-center justify-center overflow-hidden min-h-0">
+            <video
+              src={focusedCamera.videoUrl}
+              poster={focusedCamera.videoUrl.replace('.mp4', '.jpg')}
+              autoPlay
+              loop
+              muted
+              playsInline
+              controls
+              className="w-full h-full object-contain"
+            />
 
-              <div className={`${isLight ? 'text-slate-500' : 'text-[#6e6e78]'} font-mono`}>
-                Ghi nhận lúc: {focusedCamera.timestamp}
-              </div>
+            {/* Phím điều hướng Prev / Next Cam to rõ nằm 2 bên lề */}
+            <button
+              onClick={handlePrevCamera}
+              title="Camera trước (Phím mũi tên trái ←)"
+              className="absolute left-4 top-1/2 -translate-y-1/2 p-3.5 bg-black/70 hover:bg-black/95 text-white/80 hover:text-white rounded-full border border-white/20 hover:border-white/40 backdrop-blur-md transition-all hover:scale-110 active:scale-95 shadow-2xl group cursor-pointer"
+            >
+              <ChevronLeft className="w-8 h-8 transition-transform group-hover:-translate-x-0.5" />
+            </button>
+
+            <button
+              onClick={handleNextCamera}
+              title="Camera kế tiếp (Phím mũi tên phải →)"
+              className="absolute right-4 top-1/2 -translate-y-1/2 p-3.5 bg-black/70 hover:bg-black/95 text-white/80 hover:text-white rounded-full border border-white/20 hover:border-white/40 backdrop-blur-md transition-all hover:scale-110 active:scale-95 shadow-2xl group cursor-pointer"
+            >
+              <ChevronRight className="w-8 h-8 transition-transform group-hover:translate-x-0.5" />
+            </button>
+          </div>
+
+          {/* Modal Footer: Thông tin phát hiện & telemetry */}
+          <div className={`px-5 py-2.5 ${isLight ? 'bg-white/95 border-slate-200 text-slate-800' : 'bg-[#121316]/95 border-[#24252a] text-neutral-300'} border-t flex flex-wrap items-center justify-between gap-3 text-xs z-10 backdrop-blur-md shrink-0 shadow-lg`}>
+            <div className="flex items-center gap-3">
+              <span className={`font-semibold ${isLight ? 'text-slate-600' : 'text-neutral-400'}`}>Phát hiện AI:</span>
+              {focusedCamera.alertNote ? (
+                <span className={focusedCamera.status === 'critical' ? (isLight ? 'text-red-700 font-bold' : 'text-red-400 font-semibold') : (isLight ? 'text-amber-700 font-bold' : 'text-amber-400 font-semibold')}>
+                  {focusedCamera.cowTag ? `[Bò #${focusedCamera.cowTag}] ` : ''}{focusedCamera.alertNote}
+                </span>
+              ) : (
+                <span className={isLight ? 'text-emerald-700 font-medium' : 'text-emerald-400 font-medium'}>
+                  Khu vực bình thường, đàn bò di chuyển và sinh hoạt ổn định.
+                </span>
+              )}
+            </div>
+
+            <div className={`flex items-center gap-4 ${isLight ? 'text-slate-500' : 'text-neutral-400'} font-mono text-[11px]`}>
+              <span>Ghi nhận: <strong className={isLight ? 'text-slate-800' : 'text-neutral-200'}>{focusedCamera.timestamp}</strong></span>
+              <span className="hidden sm:inline">|</span>
+              <span className="hidden sm:inline">Chuẩn nén: <strong className={isLight ? 'text-slate-800' : 'text-neutral-200'}>H.264 / 30 FPS</strong></span>
             </div>
           </div>
         </div>
