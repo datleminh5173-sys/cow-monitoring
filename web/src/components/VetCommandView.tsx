@@ -117,11 +117,11 @@ export default function VetCommandView({
   };
 
   return (
-    <div className={`flex-1 flex overflow-hidden p-4 sm:p-6 gap-6 bg-[#0c0e14] ${isTabletMode ? 'text-sm' : 'text-xs'}`}>
+    <div className={`flex-1 flex overflow-hidden p-4 sm:p-6 gap-6 bg-[#363636] ${isTabletMode ? 'text-sm' : 'text-xs'}`}>
       {/* LEFT COLUMN: Cow Queue & Clinical Triage (Supports Card and Dense Table view) */}
       <div className="w-full lg:w-5/12 flex flex-col overflow-hidden space-y-3.5">
         {/* Top Controls: Mode Switch & Field Tablet Mode */}
-        <div className="flex items-center justify-between pb-2 border-b border-white/[0.08]">
+        <div className="flex items-center justify-between pb-2 border-b border-[#666666]">
           <div className="flex items-center gap-2">
             <Stethoscope className="w-4 h-4 text-amber-400" />
             <h2 className="text-xs font-bold text-white uppercase tracking-wider">
@@ -131,7 +131,7 @@ export default function VetCommandView({
 
           <div className="flex items-center gap-2">
             {/* View Mode Toggle: Cards vs Dense Table */}
-            <div className="flex items-center bg-[#141721] p-0.5 rounded-lg border border-white/[0.08]">
+            <div className="flex items-center bg-[#363636] p-0.5 rounded-lg border border-[#666666]">
               <button
                 onClick={() => setViewMode('cards')}
                 className={`p-1.5 rounded-md transition-all cursor-pointer ${
@@ -163,7 +163,7 @@ export default function VetCommandView({
               className={`px-2.5 py-1 rounded-lg border text-[11px] font-medium flex items-center gap-1.5 transition-all cursor-pointer ${
                 isTabletMode 
                   ? 'bg-amber-500 text-black border-amber-400 font-bold shadow-md' 
-                  : 'bg-white/[0.04] text-neutral-300 border-white/[0.08] hover:bg-white/[0.08]'
+                  : 'bg-white/[0.04] text-neutral-300 border-[#666666] hover:bg-white/[0.08]'
               }`}
             >
               <Tablet className="w-3.5 h-3.5" />
@@ -173,23 +173,23 @@ export default function VetCommandView({
         </div>
 
         {/* Sprecher Clinical Scale Reference (Refined Monochrome Titanium) */}
-        <div className="p-3.5 rounded-xl border border-white/[0.08] bg-[#141721] space-y-2 shadow-sm">
+        <div className="p-3.5 rounded-xl border border-[#666666] bg-[#363636] space-y-2 shadow-sm">
           <div className="flex items-center justify-between text-xs font-semibold text-white">
             <span className="flex items-center gap-1.5">
               <Activity className="w-3.5 h-3.5 text-amber-400" />
               <span>Thang Điểm Tật Nguyền Sprecher (Chuẩn 1 - 5)</span>
             </span>
-            <span className="text-neutral-300 font-mono text-[10px] bg-white/[0.06] px-2 py-0.5 rounded border border-white/[0.08]">
-              YOLO26m 18-Keypoints Pose
+            <span className="text-neutral-300 font-mono text-[10px] bg-white/[0.06] px-2 py-0.5 rounded border border-[#666666]">
+              Trắc diện 18 Khớp Xương
             </span>
           </div>
 
           <div className="grid grid-cols-5 gap-1.5 text-center text-xs">
-            <div className="p-1.5 rounded-lg bg-white/[0.03] border border-white/[0.06] text-neutral-300">
+            <div className="p-1.5 rounded-lg bg-white/[0.03] border border-[#666666] text-neutral-300">
               <div className="font-bold text-[11px]">Cấp 1</div>
               <div className="text-[9.5px] text-neutral-400">Thẳng lưng</div>
             </div>
-            <div className="p-1.5 rounded-lg bg-white/[0.03] border border-white/[0.06] text-neutral-300">
+            <div className="p-1.5 rounded-lg bg-white/[0.03] border border-[#666666] text-neutral-300">
               <div className="font-bold text-[11px]">Cấp 2</div>
               <div className="text-[9.5px] text-neutral-400">Gù khi đi</div>
             </div>
@@ -213,7 +213,7 @@ export default function VetCommandView({
           <div className="text-neutral-400 font-medium uppercase tracking-wider text-[11px]">
             Hàng Đợi Ca Bệnh ({filteredAlerts.length})
           </div>
-          <div className="flex items-center gap-1 bg-[#141721] p-1 rounded-lg border border-white/[0.06]">
+          <div className="flex items-center gap-1 bg-[#363636] p-1 rounded-lg border border-[#666666]">
             <button
               onClick={() => setFilterSeverity('all')}
               className={`px-2 py-0.5 rounded text-[11px] font-medium transition-all cursor-pointer ${
@@ -243,8 +243,8 @@ export default function VetCommandView({
 
         {/* 1. DENSE TABLE VIEW (When viewMode === 'table') */}
         {viewMode === 'table' ? (
-          <div className="flex-1 overflow-y-auto rounded-xl border border-white/[0.08] bg-[#141721] divide-y divide-white/[0.06]">
-            <div className="sticky top-0 bg-[#0c0e14] px-3 py-2 text-[10px] font-mono text-neutral-400 uppercase tracking-wider grid grid-cols-12 gap-1 font-bold z-10 border-b border-white/[0.08]">
+          <div className="flex-1 overflow-y-auto rounded-xl border border-[#666666] bg-[#363636] divide-y divide-white/[0.06]">
+            <div className="sticky top-0 bg-[#363636] px-3 py-2 text-[10px] font-mono text-neutral-400 uppercase tracking-wider grid grid-cols-12 gap-1 font-bold z-10 border-b border-[#666666]">
               <div className="col-span-3">Thẻ Tai / Vị Trí</div>
               <div className="col-span-2 text-center">Sprecher</div>
               <div className="col-span-2 text-center">Sụt Sữa</div>
@@ -330,15 +330,15 @@ export default function VetCommandView({
                     isSelected 
                       ? 'border-amber-500 bg-amber-500/[0.08] shadow-md ring-1 ring-amber-500/30' 
                       : (isTreated
-                          ? 'border-white/[0.06] bg-[#141721]/50 opacity-70 hover:opacity-100'
+                          ? 'border-[#666666] bg-[#363636]/50 opacity-70 hover:opacity-100'
                           : (isCrit 
                               ? 'border-rose-500/30 bg-rose-950/15 hover:border-rose-400/50' 
-                              : 'border-white/[0.07] bg-[#141721] hover:border-white/[0.14]'))
+                              : 'border-[#666666] bg-[#363636] hover:border-[#838B83]'))
                   }`}
                 >
                   <div className="flex items-center justify-between">
                     <div className="flex items-center gap-2">
-                      <span className="px-2 py-0.5 rounded text-xs font-mono font-bold bg-white/[0.08] text-amber-400 border border-white/[0.06]">
+                      <span className="px-2 py-0.5 rounded text-xs font-mono font-bold bg-white/[0.08] text-amber-400 border border-[#666666]">
                         #{alert.cowId}
                       </span>
                       <span className="text-xs font-semibold text-white truncate max-w-[200px]">
@@ -354,19 +354,19 @@ export default function VetCommandView({
 
                   {/* Triple Metric Badges */}
                   <div className="grid grid-cols-3 gap-2 pt-1">
-                    <div className="p-1.5 rounded bg-black/40 border border-white/[0.04] text-center">
+                    <div className="p-1.5 rounded bg-black/40 border border-[#666666] text-center">
                       <div className="text-[10px] text-neutral-400">Sprecher</div>
                       <div className="text-xs font-mono font-bold text-rose-400">
                         {alert.metrics.lamenessScore ? `${alert.metrics.lamenessScore}/5.0` : '—'}
                       </div>
                     </div>
-                    <div className="p-1.5 rounded bg-black/40 border border-white/[0.04] text-center">
+                    <div className="p-1.5 rounded bg-black/40 border border-[#666666] text-center">
                       <div className="text-[10px] text-neutral-400">Sụt Sữa Afimilk</div>
                       <div className="text-xs font-mono font-bold text-amber-400">
                         {alert.metrics.milkDropPct ? `${alert.metrics.milkDropPct}%` : '—'}
                       </div>
                     </div>
-                    <div className="p-1.5 rounded bg-black/40 border border-white/[0.04] text-center">
+                    <div className="p-1.5 rounded bg-black/40 border border-[#666666] text-center">
                       <div className="text-[10px] text-neutral-400">Nhai Lại SCR</div>
                       <div className="text-xs font-mono font-bold text-blue-400">
                         {alert.metrics.ruminationMinutes ? `${alert.metrics.ruminationMinutes} ph` : '—'}
@@ -375,7 +375,7 @@ export default function VetCommandView({
                   </div>
 
                   {/* Gate & Vet Status Row */}
-                  <div className="flex items-center justify-between text-xs pt-2 border-t border-white/[0.06] text-neutral-400">
+                  <div className="flex items-center justify-between text-xs pt-2 border-t border-[#666666] text-neutral-400">
                     <span>Chuồng: <strong className="text-neutral-200">{alert.clusterId} · {alert.barnId}</strong></span>
                     
                     <div className="flex items-center gap-1.5">
@@ -413,10 +413,10 @@ export default function VetCommandView({
 
       {/* RIGHT COLUMN: Case File, Pedigree, Clinical Video Player, Anatomical Hoof Diagram, Gate & Prescriptions */}
       {selectedAlert ? (
-        <div className="flex-1 flex flex-col justify-between p-6 rounded-xl border border-white/[0.08] bg-[#141721] overflow-y-auto shadow-xl space-y-6">
+        <div className="flex-1 flex flex-col justify-between p-6 rounded-xl border border-[#666666] bg-[#363636] overflow-y-auto shadow-xl space-y-6">
           <div className="space-y-6">
             {/* Case Header */}
-            <div className="flex flex-wrap items-center justify-between pb-4 border-b border-white/[0.08] gap-4">
+            <div className="flex flex-wrap items-center justify-between pb-4 border-b border-[#666666] gap-4">
               <div>
                 <div className="flex items-center gap-3">
                   <span className={`${isTabletMode ? 'text-3xl' : 'text-2xl'} font-bold font-mono text-white tracking-tight`}>
@@ -444,13 +444,13 @@ export default function VetCommandView({
 
               {/* Sprecher & Loss Badge */}
               <div className="flex items-center gap-4">
-                <div className="text-right p-3 rounded-lg bg-black/40 border border-white/[0.06]">
+                <div className="text-right p-3 rounded-lg bg-black/40 border border-[#666666]">
                   <div className="text-[11px] text-neutral-400">Sprecher Score</div>
                   <div className="text-2xl font-bold text-rose-400 font-mono">
                     {selectedAlert.metrics.lamenessScore || '3.8'} <span className="text-xs text-neutral-400">/ 5.0</span>
                   </div>
                 </div>
-                <div className="text-right p-3 rounded-lg bg-black/40 border border-white/[0.06]">
+                <div className="text-right p-3 rounded-lg bg-black/40 border border-[#666666]">
                   <div className="text-[11px] text-neutral-400">Thiệt Hại Sữa Ước Tính</div>
                   <div className="text-2xl font-bold text-amber-400 font-mono">
                     {selectedAlert.metrics.milkDropPct 
@@ -463,7 +463,7 @@ export default function VetCommandView({
 
             {/* HOLSTEIN FRIESIAN PEDIGREE & LACTATION TELEMETRY */}
             {selectedAlert.pedigree && (
-              <div className="p-4 rounded-xl border border-white/[0.08] bg-[#0c0e14] space-y-2.5">
+              <div className="p-4 rounded-xl border border-[#666666] bg-[#363636] space-y-2.5">
                 <div className="flex items-center justify-between text-xs font-bold text-white">
                   <span className="flex items-center gap-2">
                     <Dna className="w-4 h-4 text-amber-400" />
@@ -475,17 +475,17 @@ export default function VetCommandView({
                 </div>
 
                 <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 text-xs font-mono">
-                  <div className="p-2.5 rounded-lg bg-black/40 border border-white/[0.04]">
+                  <div className="p-2.5 rounded-lg bg-black/40 border border-[#666666]">
                     <div className="text-[10px] text-neutral-400">Bố giống (Sire)</div>
                     <div className="text-white font-bold truncate mt-0.5">{selectedAlert.pedigree.sireName}</div>
                   </div>
-                  <div className="p-2.5 rounded-lg bg-black/40 border border-white/[0.04]">
+                  <div className="p-2.5 rounded-lg bg-black/40 border border-[#666666]">
                     <div className="text-[10px] text-neutral-400">Lứa đẻ & Số ngày (DIM)</div>
                     <div className="text-amber-300 font-bold mt-0.5">
                       Lứa {selectedAlert.pedigree.lactation} · DIM {selectedAlert.pedigree.daysInMilk} ngày
                     </div>
                   </div>
-                  <div className="p-2.5 rounded-lg bg-black/40 border border-white/[0.04]">
+                  <div className="p-2.5 rounded-lg bg-black/40 border border-[#666666]">
                     <div className="text-[10px] text-neutral-400">Sản lượng đỉnh kỳ</div>
                     <div className="text-emerald-400 font-bold mt-0.5">{selectedAlert.pedigree.peakYieldLiters} Lít/ngày</div>
                   </div>
@@ -513,10 +513,10 @@ export default function VetCommandView({
 
               <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
                 {/* 1. AI Vision Camera */}
-                <div className="p-4 rounded-xl bg-black/50 border border-white/[0.08] space-y-2">
+                <div className="p-4 rounded-xl bg-black/50 border border-[#666666] space-y-2">
                   <div className="flex items-center justify-between text-xs font-semibold text-amber-400">
                     <span>1. Camera Thị Giác AI</span>
-                    <span className="text-[10px] font-mono text-neutral-400">YOLO26m</span>
+                    <span className="text-[10px] font-mono text-neutral-400">Thị giác AI</span>
                   </div>
                   <div className="space-y-1 text-xs">
                     <div className="flex justify-between text-neutral-300">
@@ -535,7 +535,7 @@ export default function VetCommandView({
                 </div>
 
                 {/* 2. Afimilk Milk Meter */}
-                <div className="p-4 rounded-xl bg-black/50 border border-white/[0.08] space-y-2">
+                <div className="p-4 rounded-xl bg-black/50 border border-[#666666] space-y-2">
                   <div className="flex items-center justify-between text-xs font-semibold text-blue-400">
                     <span>2. Đồng Hồ Đo Sữa Afimilk</span>
                     <span className="text-[10px] font-mono text-neutral-400">Dàn Rotary</span>
@@ -557,7 +557,7 @@ export default function VetCommandView({
                 </div>
 
                 {/* 3. SCR Collar Sensor */}
-                <div className="p-4 rounded-xl bg-black/50 border border-white/[0.08] space-y-2">
+                <div className="p-4 rounded-xl bg-black/50 border border-[#666666] space-y-2">
                   <div className="flex items-center justify-between text-xs font-semibold text-purple-400">
                     <span>3. Vòng Cổ Nhai Lại SCR</span>
                     <span className="text-[10px] font-mono text-neutral-400">Allflex IoT</span>
@@ -589,9 +589,9 @@ export default function VetCommandView({
             {/* 🎥 DEDICATED CLINICAL VIDEO PLAYER WITH FRAME-BY-FRAME SCRUBBING */}
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
               {/* Video Player Box */}
-              <div className="rounded-xl border border-white/[0.08] overflow-hidden bg-black shadow-inner flex flex-col justify-between">
+              <div className="rounded-xl border border-[#666666] overflow-hidden bg-black shadow-inner flex flex-col justify-between">
                 {/* Top Clean HUD (Never covers cow hooves) */}
-                <div className="px-3.5 py-2 bg-[#181c28] flex items-center justify-between text-xs text-neutral-300 border-b border-white/[0.06]">
+                <div className="px-3.5 py-2 bg-[#363636] flex items-center justify-between text-xs text-neutral-300 border-b border-[#666666]">
                   <span className="flex items-center gap-2">
                     <Activity className="w-3.5 h-3.5 text-amber-400" />
                     <span className="font-semibold text-white">Phân Tích Dáng Đi AI (Khớp Xương 18-kp)</span>
@@ -607,7 +607,7 @@ export default function VetCommandView({
                 <div className="relative aspect-video bg-black flex items-center justify-center">
                   <video
                     ref={videoRef}
-                    src={selectedAlert.videoSnippetUrl || '/media/demo_pose.mp4'}
+                    src={selectedAlert.videoSnippetUrl || '/media/real_model_cbvd100_ai.mp4'}
                     autoPlay
                     loop
                     muted
@@ -624,7 +624,7 @@ export default function VetCommandView({
                 </div>
 
                 {/* Clinical Scrubbing Controls Bar */}
-                <div className="p-3 bg-[#11131a] border-t border-white/[0.06] space-y-2 select-none">
+                <div className="p-3 bg-[#363636] border-t border-[#666666] space-y-2 select-none">
                   {/* Timeline Scrubber Slider */}
                   <div className="flex items-center gap-2 text-[10px] font-mono text-neutral-400">
                     <span>{currentTime.toFixed(2)}s</span>
@@ -689,7 +689,7 @@ export default function VetCommandView({
               </div>
 
               {/* AUTO-DRAFTING GATE HARDWARE CONTROL PANEL */}
-              <div className="p-4 rounded-xl border border-white/[0.08] bg-[#0c0e14] flex flex-col justify-between space-y-3">
+              <div className="p-4 rounded-xl border border-[#666666] bg-[#363636] flex flex-col justify-between space-y-3">
                 <div className="space-y-2">
                   <div className="flex items-center justify-between">
                     <span className="text-xs font-semibold text-white flex items-center gap-2">
@@ -705,7 +705,7 @@ export default function VetCommandView({
                     Cổng gạt đặt tại lối ra của dàn vắt sữa Rotary 80 chỗ. Khi bò #{selectedAlert.cowId} quét qua đầu đọc thẻ tai RFID, cổng tự động đóng lối về chuồng chính và mở lối sang Chuồng Bệnh Xá Thú Y T-02.
                   </p>
 
-                  <div className="p-3 rounded-lg bg-[#141721] border border-white/[0.06] space-y-1.5 font-mono text-xs">
+                  <div className="p-3 rounded-lg bg-[#363636] border border-[#666666] space-y-1.5 font-mono text-xs">
                     <div className="flex justify-between text-neutral-400">
                       <span>Cổng Gạt 01 (Về Đàn Chính):</span>
                       <strong className={selectedAlert.draftingGateStatus === 'routed_to_treatment' ? 'text-rose-400 font-bold' : 'text-emerald-400 font-bold'}>
@@ -739,8 +739,8 @@ export default function VetCommandView({
             </div>
 
             {/* Clinical Assessment & Prescription Plan */}
-            <div className="p-4 rounded-xl bg-[#0c0e14] border border-white/[0.08] space-y-3 text-xs">
-              <div className="flex items-center justify-between border-b border-white/[0.06] pb-2">
+            <div className="p-4 rounded-xl bg-[#363636] border border-[#666666] space-y-3 text-xs">
+              <div className="flex items-center justify-between border-b border-[#666666] pb-2">
                 <span className="font-semibold text-neutral-200 flex items-center gap-2">
                   <Stethoscope className="w-4 h-4 text-amber-400" />
                   <span>Phiếu Khám Lâm Sàng & Phác Đồ Điều Trị Thú Y</span>
@@ -774,7 +774,7 @@ export default function VetCommandView({
           </div>
 
           {/* Action Row */}
-          <div className="pt-4 border-t border-white/[0.08] flex items-center justify-between gap-3">
+          <div className="pt-4 border-t border-[#666666] flex items-center justify-between gap-3">
             <div className="text-xs text-neutral-400">
               Trạng thái ca: <strong className="text-white capitalize">{selectedAlert.status}</strong> · Cổng: <strong className="text-white capitalize">{selectedAlert.draftingGateStatus}</strong>
             </div>
@@ -793,7 +793,7 @@ export default function VetCommandView({
                 onClick={() => {
                   onDispatchAction?.(`Đã xuất hồ sơ bệnh án điện tử cho cá thể bò #${selectedAlert.cowId} ra tệp PDF bàn giao.`);
                 }}
-                className={`${isTabletMode ? 'py-3 px-5 text-sm' : 'py-2.5 px-4 text-xs'} bg-white/[0.06] hover:bg-white/[0.1] text-neutral-200 border border-white/[0.08] rounded-lg flex items-center gap-2 transition-all cursor-pointer`}
+                className={`${isTabletMode ? 'py-3 px-5 text-sm' : 'py-2.5 px-4 text-xs'} bg-white/[0.06] hover:bg-white/[0.1] text-neutral-200 border border-[#666666] rounded-lg flex items-center gap-2 transition-all cursor-pointer`}
               >
                 <FileText className="w-4 h-4 text-amber-400" />
                 <span>Xuất Bệnh Án PDF</span>

@@ -44,7 +44,7 @@ export default function ClosedLoopProcessView({ onDispatchAction }: ClosedLoopPr
       subtitle: 'Trích Xuất Khung Xương 18 Keypoints',
       icon: Cpu,
       color: 'amber',
-      description: 'Mô hình Deep Learning YOLOv8-Pose chạy trực tiếp trên máy chủ Edge AI GPU Server tại trang trại, tự động nhận diện 18 khớp xương, góc gù sống lưng và nhịp bước chân của từng cá thể.',
+      description: 'Hệ thống thị giác máy tính chuyên sâu chạy trực tiếp trên máy chủ Edge AI GPU Server tại trang trại, tự động nhận diện 18 khớp xương, góc gù sống lưng và nhịp bước chân của từng cá thể.',
       input: 'Khung hình video từ CAM 02 & CAM 01',
       output: 'Tọa độ vector 18 khớp xương + Tỷ lệ bất đối xứng bước đi',
       status: 'Xử lý độ trễ < 45ms'
@@ -105,7 +105,7 @@ export default function ClosedLoopProcessView({ onDispatchAction }: ClosedLoopPr
     <div className="flex-1 flex flex-col h-full bg-[#080a0f] text-[#f1f5f9] overflow-hidden select-none">
       
       {/* 1. TOP HEADER: Slide 07 & Slide 12 Summary */}
-      <div className="px-5 py-3 bg-[#0d1017] border-b border-white/[0.08] flex flex-wrap items-center justify-between gap-3 shrink-0">
+      <div className="px-5 py-3 bg-[#363636] border-b border-[#666666] flex flex-wrap items-center justify-between gap-3 shrink-0">
         <div className="flex items-center gap-3">
           <div className="flex items-center gap-2">
             <RotateCw className="w-5 h-5 text-amber-400" />
@@ -150,7 +150,7 @@ export default function ClosedLoopProcessView({ onDispatchAction }: ClosedLoopPr
           </div>
 
           {/* Stepper Horizontal Navigation Bar */}
-          <div className="p-2.5 bg-[#0c0e14] border-b border-white/[0.08] grid grid-cols-6 gap-1 shrink-0">
+          <div className="p-2.5 bg-[#363636] border-b border-[#666666] grid grid-cols-6 gap-1 shrink-0">
             {steps.map((s, idx) => {
               const isSel = activeStep === idx;
               return (
@@ -160,7 +160,7 @@ export default function ClosedLoopProcessView({ onDispatchAction }: ClosedLoopPr
                   className={`p-2 rounded-lg border text-center transition-all cursor-pointer flex flex-col items-center justify-between ${
                     isSel 
                       ? 'bg-amber-500/20 border-amber-400 text-white shadow-sm' 
-                      : 'bg-[#141721] border-white/[0.06] text-neutral-400 hover:text-white hover:bg-white/[0.04]'
+                      : 'bg-[#363636] border border-[#666666] text-neutral-300 hover:text-white hover:bg-[#666666]'
                   }`}
                 >
                   <span className={`text-[10px] font-mono font-bold px-1.5 py-0.2 rounded ${
@@ -179,7 +179,7 @@ export default function ClosedLoopProcessView({ onDispatchAction }: ClosedLoopPr
           {/* Step Detail Card */}
           <div className="flex-1 p-4 overflow-y-auto space-y-4 font-mono">
             {/* Step Hero Banner */}
-            <div className="p-4 rounded-xl bg-[#141721] border border-white/[0.08] space-y-2">
+            <div className="p-4 rounded-xl bg-[#363636] border border-[#666666] space-y-2">
               <div className="flex items-center justify-between">
                 <div className="flex items-center gap-2.5">
                   <span className="px-2.5 py-1 rounded-lg bg-amber-500/20 text-amber-300 border border-amber-500/40 font-bold text-xs">
@@ -218,7 +218,7 @@ export default function ClosedLoopProcessView({ onDispatchAction }: ClosedLoopPr
             </div>
 
             {/* Architectural Flow Diagram */}
-            <div className="p-3.5 rounded-xl bg-[#0c0e14] border border-white/[0.06] space-y-2">
+            <div className="p-3.5 rounded-xl bg-[#363636] border border-[#666666] space-y-2">
               <div className="text-[10.5px] text-neutral-400 uppercase tracking-wider">
                 LUỒNG CHUYỂN TIẾP TRONG HỆ THỐNG
               </div>
@@ -239,7 +239,7 @@ export default function ClosedLoopProcessView({ onDispatchAction }: ClosedLoopPr
           </div>
 
           {/* Stepper Footer */}
-          <div className="p-2.5 bg-[#0c0e14] border-t border-white/[0.08] text-[10.5px] font-mono text-neutral-400 flex items-center justify-between shrink-0">
+          <div className="p-2.5 bg-[#363636] border-t border-[#666666] text-[10.5px] font-mono text-neutral-400 flex items-center justify-between shrink-0">
             <span>Tối ưu vận hành · Đảm bảo chất lượng · Phát triển bền vững</span>
             <span className="text-amber-400">Chuẩn SumoLab × TH True Milk</span>
           </div>
@@ -283,7 +283,7 @@ export default function ClosedLoopProcessView({ onDispatchAction }: ClosedLoopPr
             </div>
 
             {/* Confusion Matrix Table from Slide 12 */}
-            <div className="p-3 rounded-xl bg-[#121620] border border-white/[0.06] space-y-2">
+            <div className="p-3 rounded-xl bg-[#363636] border border-[#666666] space-y-2">
               <div className="text-[10.5px] text-neutral-400 uppercase tracking-wider flex items-center justify-between">
                 <span>MA TRẬN NHẦM LẪN CHUẨN HÓA (SLIDE 12)</span>
                 <span className="text-[10px] text-neutral-500">Mô hình tự hành</span>
@@ -319,7 +319,7 @@ export default function ClosedLoopProcessView({ onDispatchAction }: ClosedLoopPr
             </div>
 
             {/* Field Occlusion Bounding Box Samples */}
-            <div className="p-3 rounded-xl bg-[#121620] border border-white/[0.06] space-y-2 text-xs">
+            <div className="p-3 rounded-xl bg-[#363636] border border-[#666666] space-y-2 text-xs">
               <div className="text-[10.5px] text-neutral-400 uppercase tracking-wider flex items-center justify-between">
                 <span>BẰNG CHỨNG NHẬN DIỆN CHE KHUẤT RÀO CHẮN THỰC ĐỊA</span>
                 <span className="text-amber-400 font-bold">SLIDE 09</span>
@@ -340,7 +340,7 @@ export default function ClosedLoopProcessView({ onDispatchAction }: ClosedLoopPr
             </div>
 
             {/* Complex Farm Environment Resilience Note */}
-            <div className="p-3 rounded-xl bg-[#121620] border border-white/[0.06] space-y-1.5 text-xs">
+            <div className="p-3 rounded-xl bg-[#363636] border border-[#666666] space-y-1.5 text-xs">
               <div className="text-white font-bold flex items-center gap-1.5">
                 <ShieldCheck className="w-4 h-4 text-emerald-400" />
                 <span>Hoạt Động Tốt Trong Điều Kiện Phức Tạp</span>
@@ -353,7 +353,7 @@ export default function ClosedLoopProcessView({ onDispatchAction }: ClosedLoopPr
           </div>
 
           {/* Footer */}
-          <div className="p-2.5 bg-[#0c0e14] border-t border-white/[0.08] text-[10.5px] font-mono text-neutral-400 flex items-center justify-between shrink-0">
+          <div className="p-2.5 bg-[#363636] border-t border-[#666666] text-[10.5px] font-mono text-neutral-400 flex items-center justify-between shrink-0">
             <span>Tập dữ liệu: <strong>Hàng ngàn ảnh gán nhãn thực địa</strong></span>
             <span className="text-emerald-400">GPU Edge Inferencing OK</span>
           </div>

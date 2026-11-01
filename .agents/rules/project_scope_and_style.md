@@ -17,3 +17,8 @@
   - **Tuyệt đối KHÔNG dùng icon hoạt hình, trẻ con, ngộ nghĩnh, sticker hoạt họa**.
   - Sử dụng icon kỹ thuật tối giản (minimalist technical icons như Lucide, Feather dạng nét mỏng monotone).
   - Typography chuyên nghiệp, sắc nét, bố cục thông tin mật độ cao và chuẩn xác (Enterprise / Technical / Industrial monitoring grade).
+
+## 3. Quy Chuẩn Thuật Ngữ Thương Mại & Biểu Đồ (Client-Facing Terminology & Charts)
+- **Cấm tiệt lộ công nghệ nội bộ**: Không hiển thị các từ YOLO, CRNN, PyTorch, TensorRT, ByteTrack lên giao diện người dùng. Thay bằng thuật ngữ thú y/chăn nuôi (Khảo sát Dáng Đi & Tật Móng, Phân Bổ Tư Thế & Vận Động, Chu Kỳ Động Dục & Phối Tinh, Nhận diện thẻ tai tự động).
+- **Trợ giúp & Giải thích biểu đồ**: Tất cả biểu đồ và thẻ chỉ số KPI đều phải có nút chấm than `(!)` để người dùng nhấp vào xem giải thích chi tiết về ý nghĩa thú y, cách tính, ngưỡng cảnh báo và hành động khuyến nghị.
+

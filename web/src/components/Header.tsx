@@ -23,7 +23,9 @@ import {
   Sparkles,
   Stethoscope,
   Briefcase,
-  Cpu
+  Cpu,
+  Sun,
+  Moon
 } from 'lucide-react';
 import {
   AISettings,
@@ -43,9 +45,19 @@ interface HeaderProps {
   isMenuOpen: boolean;
   onOpenIntro?: () => void;
   onNavigateToView?: (view: any) => void;
+  theme?: 'dark' | 'light';
+  onToggleTheme?: () => void;
 }
 
-export default function Header({ onToggleMenu, isMenuOpen, onOpenIntro, onNavigateToView }: HeaderProps) {
+export default function Header({ 
+  onToggleMenu, 
+  isMenuOpen, 
+  onOpenIntro, 
+  onNavigateToView,
+  theme = 'dark',
+  onToggleTheme,
+}: HeaderProps) {
+  const isLight = theme === 'light';
   const [activePopup, setActivePopup] = useState<'settings' | 'notifications' | 'user' | null>(null);
   const popupRef = useRef<HTMLDivElement>(null);
 
@@ -170,21 +182,21 @@ export default function Header({ onToggleMenu, isMenuOpen, onOpenIntro, onNaviga
   };
 
   return (
-    <header className="h-14 bg-[#0e0e0e] border-b border-white/[0.08] px-4 flex items-center justify-between z-30 select-none shrink-0 relative">
+    <header className={`h-14 border-b px-4 flex items-center justify-between z-30 select-none shrink-0 relative ${isLight ? "bg-white border-slate-200 text-slate-800 shadow-2xs" : "bg-[#0e0e11] border-[#24252a] text-white"}`}>
       {/* LEFT: 3-Bar Hamburger Button + 2 Logos */}
       <div className="flex items-center gap-3">
         {/* Nút 3 gạch (Hamburger) để mở / đóng thanh menu bên trái */}
         <button
           onClick={onToggleMenu}
-          className={`p-2.5 rounded-xl text-white transition-all cursor-pointer border-0 ${
+          className={`p-2.5 rounded-xl transition-all cursor-pointer border ${
             isMenuOpen
-              ? 'bg-[#2a2a2a] shadow-[0_6px_18px_rgba(0,0,0,0.85)]'
-              : 'bg-[#181818] hover:bg-[#242424] shadow-[0_3px_10px_rgba(0,0,0,0.6)] hover:shadow-[0_8px_20px_rgba(0,0,0,0.85)] hover:-translate-y-0.5 active:translate-y-0'
+              ? (isLight ? 'bg-slate-200 text-slate-800 border-2 border-slate-300 shadow-xs' : 'bg-[#45454a] text-white border-2 border-[#71717a] shadow-md')
+              : (isLight ? 'bg-slate-100 hover:bg-slate-200 text-slate-800 border-slate-200' : 'bg-[#18191d] hover:bg-[#25262c] text-neutral-300 hover:text-white border border-[#28292f] hover:border-[#71717a] shadow-xs hover:-translate-y-0.5')
           }`}
           title="Bật/Tắt thanh menu"
           aria-label="Menu"
         >
-          <Menu className="w-4 h-4 text-white" />
+          <Menu className={`w-4 h-4 ${isLight ? (isMenuOpen ? "text-slate-800" : "text-slate-700") : "text-white"}`} />
         </button>
 
         {/* Logo 1: Sumo Robotics */}
@@ -194,13 +206,13 @@ export default function Header({ onToggleMenu, isMenuOpen, onOpenIntro, onNaviga
             alt="Sumo Robotics"
             className="h-7 w-auto object-contain"
           />
-          <span className="hidden sm:inline-block text-xs font-semibold text-neutral-300">
+          <span className={`hidden sm:inline-block text-xs font-semibold ${isLight ? "text-slate-700" : "text-neutral-300"}`}>
             Sumo Robotics
           </span>
         </div>
 
         {/* Subtle separator */}
-        <div className="h-5 w-[1px] bg-white/10 hidden sm:block" />
+        <div className={`h-5 w-[1px] ${isLight ? "bg-slate-300" : "bg-white/10"} hidden sm:block`} />
 
         {/* Logo 2: TH True Milk */}
         <div className="bg-white/95 rounded-lg px-2.5 py-1 flex items-center justify-center shadow-md">
@@ -216,32 +228,45 @@ export default function Header({ onToggleMenu, isMenuOpen, onOpenIntro, onNaviga
       <div className="flex items-center gap-2.5" ref={popupRef}>
 
         {/* 1. NÚT BÁNH RĂNG (CÀI ĐẶT THỊ GIÁC AI & HỆ THỐNG) */}
+        {/* Nút chuyển đổi Theme Sáng / Tối */}
+        {onToggleTheme && (
+          <button
+            onClick={onToggleTheme}
+            className={`p-2.5 rounded-xl border transition-all cursor-pointer shadow-sm ${
+              isLight ? 'bg-slate-100 hover:bg-slate-200 border-slate-200 text-slate-800' : 'bg-[#18191d] hover:bg-[#25262c] text-neutral-300 hover:text-white border border-[#28292f] hover:border-[#71717a] shadow-xs'
+            }`}
+            title={theme === 'dark' ? "Chuyển sang Chế độ Sáng" : "Chuyển sang Chế độ Tối"}
+          >
+            {theme === 'dark' ? <Sun className="w-4 h-4 text-amber-300" /> : <Moon className="w-4 h-4 text-slate-700" />}
+          </button>
+        )}
+
         <button
           onClick={() => togglePopup('settings')}
-          className={`p-2.5 rounded-xl text-white transition-all cursor-pointer border-0 ${
+          className={`p-2.5 rounded-xl transition-all cursor-pointer border ${
             activePopup === 'settings'
-              ? 'bg-white text-black shadow-[0_6px_18px_rgba(255,255,255,0.25)]'
-              : 'bg-[#181818] hover:bg-[#242424] shadow-[0_3px_10px_rgba(0,0,0,0.6)] hover:shadow-[0_8px_20px_rgba(0,0,0,0.85)] hover:-translate-y-0.5 active:translate-y-0'
+              ? (isLight ? 'bg-slate-200 text-slate-800 border-2 border-slate-300 shadow-xs' : 'bg-[#45454a] text-white border-2 border-[#71717a] shadow-md')
+              : (isLight ? 'bg-slate-100 hover:bg-slate-200 text-slate-800 border-slate-200' : 'bg-[#18191d] hover:bg-[#25262c] text-neutral-300 hover:text-white border border-[#28292f] hover:border-[#71717a] shadow-xs hover:-translate-y-0.5')
           }`}
           title="Cài đặt mô hình AI & Tham số hệ thống"
           aria-label="Cài đặt"
         >
-          <Settings className={`w-4 h-4 ${activePopup === 'settings' ? 'text-black' : 'text-white'}`} />
+          <Settings className={`w-4 h-4 ${isLight ? (activePopup === "settings" ? "text-slate-800" : "text-slate-700") : "text-white"}`} />
         </button>
 
         {/* 2. NÚT CHUÔNG THÔNG BÁO THỜI GIAN THỰC */}
         <div className="relative">
           <button
             onClick={() => togglePopup('notifications')}
-            className={`p-2.5 rounded-xl text-white transition-all cursor-pointer border-0 relative ${
+            className={`p-2.5 rounded-xl transition-all cursor-pointer border relative ${
               activePopup === 'notifications'
-                ? 'bg-white text-black shadow-[0_6px_18px_rgba(255,255,255,0.25)]'
-                : 'bg-[#181818] hover:bg-[#242424] shadow-[0_3px_10px_rgba(0,0,0,0.6)] hover:shadow-[0_8px_20px_rgba(0,0,0,0.85)] hover:-translate-y-0.5 active:translate-y-0'
+                ? (isLight ? 'bg-slate-200 text-slate-800 border-2 border-slate-300 shadow-xs' : 'bg-[#45454a] text-white border-2 border-[#71717a] shadow-md')
+                : (isLight ? 'bg-slate-100 hover:bg-slate-200 text-slate-800 border-slate-200' : 'bg-[#18191d] hover:bg-[#25262c] text-neutral-300 hover:text-white border border-[#28292f] hover:border-[#71717a] shadow-xs hover:-translate-y-0.5')
             }`}
             title="Trung tâm cảnh báo chuồng trại thời gian thực"
             aria-label="Thông báo"
           >
-            <Bell className={`w-4 h-4 ${activePopup === 'notifications' ? 'text-black' : 'text-white'}`} />
+            <Bell className={`w-4 h-4 ${isLight ? (activePopup === "notifications" ? "text-slate-800" : "text-slate-700") : "text-white"}`} />
             {unreadCount > 0 && (
               <span className="absolute -top-1 -right-1 px-1.5 py-0.2 min-w-[18px] h-[18px] rounded-full bg-white text-black text-[10px] font-mono font-black flex items-center justify-center border-2 border-[#0e0e0e] shadow-sm animate-pulse">
                 {unreadCount}
@@ -253,28 +278,28 @@ export default function Header({ onToggleMenu, isMenuOpen, onOpenIntro, onNaviga
         {/* 3. NÚT TÀI KHOẢN & CA TRỰC HÌNH NGƯỜI */}
         <button
           onClick={() => togglePopup('user')}
-          className={`p-2.5 rounded-xl text-white transition-all cursor-pointer border-0 ${
+          className={`p-2.5 rounded-xl transition-all cursor-pointer border ${
             activePopup === 'user'
-              ? 'bg-white text-black shadow-[0_6px_18px_rgba(255,255,255,0.25)]'
-              : 'bg-[#181818] hover:bg-[#242424] shadow-[0_3px_10px_rgba(0,0,0,0.6)] hover:shadow-[0_8px_20px_rgba(0,0,0,0.85)] hover:-translate-y-0.5 active:translate-y-0'
+              ? (isLight ? 'bg-slate-200 text-slate-800 border-2 border-slate-300 shadow-xs' : 'bg-[#45454a] text-white border-2 border-[#71717a] shadow-md')
+              : (isLight ? 'bg-slate-100 hover:bg-slate-200 text-slate-800 border-slate-200' : 'bg-[#18191d] hover:bg-[#25262c] text-neutral-300 hover:text-white border border-[#28292f] hover:border-[#71717a] shadow-xs hover:-translate-y-0.5')
           }`}
           title="Thông tin tài khoản & Bàn giao ca trực"
           aria-label="Tài khoản"
         >
-          <User className={`w-4 h-4 ${activePopup === 'user' ? 'text-black' : 'text-white'}`} />
+          <User className={`w-4 h-4 ${isLight ? (activePopup === "user" ? "text-slate-800" : "text-slate-700") : "text-white"}`} />
         </button>
 
         {/* ============================================================== */}
         {/* POPUP 1: CÀI ĐẶT THỊ GIÁC AI & HỆ THỐNG                       */}
         {/* ============================================================== */}
         {activePopup === 'settings' && (
-          <div className="absolute right-4 top-14 w-[380px] sm:w-[420px] bg-[#121216] border border-white/20 rounded-2xl shadow-[0_24px_64px_rgba(0,0,0,0.95)] p-4 z-50 text-xs text-neutral-300 max-h-[85vh] overflow-y-auto scrollbar-thin animate-fadeIn">
+          <div className={`absolute right-4 top-14 w-[380px] sm:w-[420px] rounded-2xl border-2 p-4 z-50 shadow-2xl max-h-[85vh] overflow-y-auto scrollbar-thin animate-fadeIn ${isLight ? "bg-white text-slate-800 border-slate-300" : "bg-[#141519] border-[#2e3037] text-white"}`}>
             
             {/* Header */}
-            <div className="flex items-center justify-between pb-3 border-b border-white/10">
+            <div className={`flex items-center justify-between pb-3 border-b ${isLight ? "border-slate-200" : "border-[#666666]"}`}>
               <div className="flex items-center gap-2">
-                <Sliders className="w-4 h-4 text-white" />
-                <span className="font-bold text-white uppercase text-xs tracking-wider">Cài Đặt Thị Giác AI & Hệ Thống</span>
+                <Sliders className={`w-4 h-4 ${isLight ? "text-slate-700" : "text-white"}`} />
+                <span className={`font-bold uppercase text-xs tracking-wider ${isLight ? "text-slate-900" : "text-white"}`}>Cài Đặt Thị Giác AI & Hệ Thống</span>
               </div>
               <button 
                 onClick={() => setActivePopup(null)} 
@@ -543,13 +568,13 @@ export default function Header({ onToggleMenu, isMenuOpen, onOpenIntro, onNaviga
         {/* POPUP 2: TRUNG TÂM CẢNH BÁO THỜI GIAN THỰC                     */}
         {/* ============================================================== */}
         {activePopup === 'notifications' && (
-          <div className="absolute right-4 top-14 w-[380px] sm:w-[420px] bg-[#121216] border border-white/20 rounded-2xl shadow-[0_24px_64px_rgba(0,0,0,0.95)] p-4 z-50 text-xs text-neutral-300 max-h-[85vh] overflow-y-auto scrollbar-thin animate-fadeIn">
+          <div className={`absolute right-4 top-14 w-[380px] sm:w-[420px] rounded-2xl border-2 p-4 z-50 shadow-2xl max-h-[85vh] overflow-y-auto scrollbar-thin animate-fadeIn ${isLight ? "bg-white text-slate-800 border-slate-300" : "bg-[#141519] border-[#2e3037] text-white"}`}>
             
             {/* Header */}
-            <div className="flex items-center justify-between pb-3 border-b border-white/10">
+            <div className={`flex items-center justify-between pb-3 border-b ${isLight ? "border-slate-200" : "border-[#666666]"}`}>
               <div className="flex items-center gap-2">
-                <Bell className="w-4 h-4 text-white" />
-                <span className="font-bold text-white uppercase text-xs tracking-wider">Trung Tâm Cảnh Báo Thời Gian Thực</span>
+                <Bell className={`w-4 h-4 ${isLight ? "text-slate-700" : "text-white"}`} />
+                <span className={`font-bold uppercase text-xs tracking-wider ${isLight ? "text-slate-900" : "text-white"}`}>Trung Tâm Cảnh Báo Thời Gian Thực</span>
                 {unreadCount > 0 && (
                   <span className="px-1.5 py-0.5 rounded text-[10px] font-mono font-bold bg-white text-black">
                     {unreadCount} mới
@@ -690,13 +715,13 @@ export default function Header({ onToggleMenu, isMenuOpen, onOpenIntro, onNaviga
         {/* POPUP 3: TÀI KHOẢN VẬN HÀNH & QUẢN LÝ CA TRỰC                  */}
         {/* ============================================================== */}
         {activePopup === 'user' && (
-          <div className="absolute right-4 top-14 w-[380px] sm:w-[420px] bg-[#121216] border border-white/20 rounded-2xl shadow-[0_24px_64px_rgba(0,0,0,0.95)] p-4 z-50 text-xs text-neutral-300 max-h-[85vh] overflow-y-auto scrollbar-thin animate-fadeIn">
+          <div className={`absolute right-4 top-14 w-[380px] sm:w-[420px] rounded-2xl border-2 p-4 z-50 shadow-2xl max-h-[85vh] overflow-y-auto scrollbar-thin animate-fadeIn ${isLight ? "bg-white text-slate-800 border-slate-300" : "bg-[#141519] border-[#2e3037] text-white"}`}>
             
             {/* Header */}
-            <div className="flex items-center justify-between pb-3 border-b border-white/10">
+            <div className={`flex items-center justify-between pb-3 border-b ${isLight ? "border-slate-200" : "border-[#666666]"}`}>
               <div className="flex items-center gap-2">
-                <User className="w-4 h-4 text-white" />
-                <span className="font-bold text-white uppercase text-xs tracking-wider">Quản Lý Ca Trực & Tài Khoản</span>
+                <User className={`w-4 h-4 ${isLight ? "text-slate-700" : "text-white"}`} />
+                <span className={`font-bold uppercase text-xs tracking-wider ${isLight ? "text-slate-900" : "text-white"}`}>Quản Lý Ca Trực & Tài Khoản</span>
               </div>
               <button 
                 onClick={() => setActivePopup(null)} 

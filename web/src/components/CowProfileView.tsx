@@ -858,7 +858,7 @@ export default function CowProfileView({
                   </svg>
 
                   <div className="flex justify-between text-[9px] font-mono text-neutral-500">
-                    <span>T-6 (34.2L)</span>
+                    <span>T-6 (22.5L)</span>
                     <span>T-4 (33.0L)</span>
                     <span>T-2 (31.5L)</span>
                     <span className="text-white font-bold">Hôm nay ({selectedCow.milkTodayLiters}L)</span>

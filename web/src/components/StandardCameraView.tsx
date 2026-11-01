@@ -104,7 +104,7 @@ export default function StandardCameraView({
       group: 'milking',
       location: 'Hành lang dẫn trước Cổng Phân Luồng Thông Minh (5)',
       coverage: 'Đoạn đường dẫn 12m, bắt trọn dáng đi ngang hông cá thể',
-      streamUrl: '/media/demo_pose.mp4',
+      streamUrl: '/media/real_model_cbvd100_ai.mp4',
       ip: '192.168.10.42',
       port: 554,
       heightMeters: '3.4m',

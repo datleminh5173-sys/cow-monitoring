@@ -1,23 +1,39 @@
-import { useState, useCallback, useRef } from 'react';
+import { useState, useCallback, useRef, useEffect } from 'react';
 import Header from './components/Header';
 import SidebarDrawer, { MainNavView } from './components/SidebarDrawer';
 import OverviewView from './components/OverviewView';
 import BarnOverview from './components/BarnOverview';
 import VideoWallView from './components/VideoWallView';
 import CameraSetupView from './components/CameraSetupView';
-import DeviceManagerView from './components/DeviceManagerView';
+import CowHealthView from './components/CowHealthView';
+import AdminPortalView from './components/AdminPortalView';
+import AdminLiveStudioView from './components/AdminLiveStudioView';
 import AddDeviceModal from './components/AddDeviceModal';
 import IntroScreen from './components/IntroScreen';
 import PlcTicker from './components/PlcTicker';
 import { initialDevices, initialAlerts } from './data/mockData';
 import { Device, CowAlert } from './types';
 import { CheckCircle2 } from 'lucide-react';
+import { syncService, RemoteCommand } from './lib/syncService';
 
 export default function App() {
-  // Intro Screen off by default to enter Dashboard immediately
+  // Chế độ Admin Live Studio (Sumo Admin Tool điều khiển Web Khách)
+  const [isAdminStudio, setIsAdminStudio] = useState<boolean>(() => {
+    if (typeof window !== 'undefined') {
+      const p = window.location.pathname;
+      const s = new URLSearchParams(window.location.search);
+      if (p === '/admin' || p.startsWith('/admin') || s.has('admin') || s.get('view') === 'admin_studio' || s.has('studio')) {
+        return true;
+      }
+    }
+    return false;
+  });
+
+  // Màn hình Intro: Mặc định tắt để vào thẳng Dashboard ngay lập tức
   const [isIntroActive, setIsIntroActive] = useState<boolean>(() => {
     if (typeof window !== 'undefined') {
-      if (new URLSearchParams(window.location.search).has('intro')) return true;
+      const params = new URLSearchParams(window.location.search);
+      if (params.has('intro')) return true;
       return false;
     }
     return false;
@@ -32,7 +48,43 @@ export default function App() {
   });
 
   // Active Main Navigation: default is 'overview' (Tổng Quát)
-  const [activeView, setActiveView] = useState<MainNavView>('overview');
+  const [activeView, setActiveView] = useState<MainNavView>(() => {
+    if (typeof window !== 'undefined') {
+      const params = new URLSearchParams(window.location.search);
+      const v = params.get('view');
+      if (v === 'admin' || v === 'admin_portal') return 'admin_portal';
+      if (v === 'health' || v === 'cow_health') return 'cow_health';
+      if (v === 'housing' || v === 'housing_barn') return 'housing_barn';
+      if (v === 'milking' || v === 'milking_barn') return 'milking_barn';
+      if (v === 'video' || v === 'video_wall') return 'video_wall';
+    }
+    return 'overview';
+  });
+
+  // Đồng bộ URL parameter khi chuyển view
+  const handleSelectView = (view: MainNavView) => {
+    if (view === 'admin_studio') {
+      setIsAdminStudio(true);
+      if (typeof window !== 'undefined') {
+        const url = new URL(window.location.href);
+        url.searchParams.set('admin', '1');
+        window.history.replaceState({}, '', url.toString());
+      }
+      return;
+    }
+    setActiveView(view);
+    if (typeof window !== 'undefined') {
+      const url = new URL(window.location.href);
+      if (view === 'admin_portal') {
+        url.searchParams.set('view', 'admin');
+      } else if (view === 'overview') {
+        url.searchParams.delete('view');
+      } else {
+        url.searchParams.set('view', view);
+      }
+      window.history.replaceState({}, '', url.toString());
+    }
+  };
 
   // Currently focused cow ID for Tra Cứu Thẻ Tai
   const [selectedCowId, setSelectedCowId] = useState<string>('VN-8842');
@@ -41,6 +93,40 @@ export default function App() {
   const [devices, setDevices] = useState<Device[]>(initialDevices);
   const [alerts, setAlerts] = useState<CowAlert[]>(initialAlerts);
   const [isAddDeviceOpen, setIsAddDeviceOpen] = useState<boolean>(false);
+
+  // ☀️ / 🌙 Chế độ Sáng / Tối (Light / Dark mode)
+  const [theme, setTheme] = useState<'dark' | 'light'>(() => {
+    if (typeof window !== 'undefined') {
+      const urlParams = new URLSearchParams(window.location.search);
+      const urlTheme = urlParams.get('theme');
+      if (urlTheme === 'light' || urlTheme === 'dark') return urlTheme;
+      const saved = localStorage.getItem('theme_mode');
+      if (saved === 'light' || saved === 'dark') return saved;
+    }
+    return 'light';
+  });
+
+  const toggleTheme = () => {
+    setTheme((prev) => {
+      const next = prev === 'dark' ? 'light' : 'dark';
+      try {
+        localStorage.setItem('theme_mode', next);
+      } catch {}
+      return next;
+    });
+  };
+
+  useEffect(() => {
+    if (typeof document !== 'undefined') {
+      if (theme === 'light') {
+        document.documentElement.classList.add('theme-light');
+      } else {
+        document.documentElement.classList.remove('theme-light');
+      }
+    }
+  }, [theme]);
+
+
 
   // Toast notification state for live PLC / dispatch actions
   const [toastMessage, setToastMessage] = useState<string | null>(null);
@@ -74,10 +160,47 @@ export default function App() {
     showToast(`🗑️ Đã xóa thiết bị ID ${deviceId}`);
   };
 
+  // Lắng nghe lệnh điều khiển từ xa từ Sumo Admin Web
+  useEffect(() => {
+    const unsub = syncService.onCommand((cmd: RemoteCommand) => {
+      if (cmd.type === 'INTRO') {
+        setIsIntroActive(true);
+        showToast('🎬 Lệnh Admin: Phát phim Intro giới thiệu');
+      } else if (cmd.type === 'NAVIGATE' && cmd.payload?.view) {
+        handleSelectView(cmd.payload.view);
+        showToast(`🔄 Lệnh Admin: Chuyển màn hình sang [${cmd.payload.view}]`);
+      } else if (cmd.type === 'SELECT_COW' && cmd.payload?.cowId) {
+        setSelectedCowId(cmd.payload.cowId);
+        if (typeof window !== 'undefined') {
+          window.dispatchEvent(new CustomEvent('cow_select_camera', {
+            detail: {
+              cowId: cmd.payload.cowId,
+              camId: cmd.payload.camId,
+              barnType: cmd.payload.barnType
+            }
+          }));
+        }
+        showToast(`🎯 Lệnh Admin: Đang soi tiêu điểm bò [${cmd.payload.cowId}]`);
+      } else if (cmd.type === 'TRIGGER_ALERT' && cmd.payload?.title) {
+        showToast(`🚨 ${cmd.payload.title}`);
+      }
+    });
+    return () => { unsub(); };
+  }, [showToast]);
+
   const criticalAlertsCount = alerts.filter(a => a.severity === 'critical' && a.status !== 'treated').length;
 
+  // Nếu đang ở chế độ Admin Live Studio (Sumo Admin Tool riêng biệt)
+  if (isAdminStudio) {
+    return (
+      <AdminLiveStudioView
+        onDispatchAction={showToast}
+      />
+    );
+  }
+
   return (
-    <div className="h-screen w-screen flex flex-col bg-[#07090e] text-[#f5f5f5] overflow-hidden select-none relative font-sans">
+    <div className={`h-screen w-screen flex flex-col ${theme === 'light' ? 'theme-light bg-[#f1f5f9] text-[#0f172a]' : 'theme-dark bg-[#07090e] text-[#f5f5f5]'} overflow-hidden select-none relative font-sans`}>
       
       {/* 🎬 1. Intro Screen */}
       {isIntroActive && (
@@ -87,9 +210,11 @@ export default function App() {
       {/* 🔝 2. Header Thanh Trên */}
       <Header
         onToggleMenu={() => setIsMenuOpen((prev) => !prev)}
+        theme={theme}
+        onToggleTheme={toggleTheme}
         isMenuOpen={isMenuOpen}
         onOpenIntro={() => setIsIntroActive(true)}
-        onNavigateToView={(view) => setActiveView(view)}
+        onNavigateToView={handleSelectView}
       />
 
       {/* 🖥️ 3. Vùng Làm Việc Chính kèm Thanh Menu Bên Trái */}
@@ -99,12 +224,13 @@ export default function App() {
           isOpen={isMenuOpen}
           onClose={() => setIsMenuOpen(false)}
           activeView={activeView}
-          onSelectView={(view) => setActiveView(view)}
+          onSelectView={handleSelectView}
           alertsCount={criticalAlertsCount}
+          theme={theme}
         />
 
         {/* Khu vực hiển thị trung tâm tương ứng với từng view */}
-        <main className="flex-1 flex flex-col overflow-hidden relative min-w-0 bg-[#07090e]">
+        <main className={`flex-1 flex flex-col overflow-hidden relative min-w-0 ${theme === 'light' ? 'bg-[#f0f2f5]' : 'bg-[#07090e]'}`}>
           
           <div className="flex-1 flex overflow-hidden relative min-w-0">
             {/* GROUP 1: VẬN HÀNH TRẠI */}
@@ -114,45 +240,59 @@ export default function App() {
                 devices={devices}
                 onNavigateToTab={(tab) => {
                   if (tab === 'milking' || tab === 'milking_barn') setActiveView('milking_barn');
-                  else if (tab === 'housing' || tab === 'housing_barn' || tab === 'barn_166m' || tab === 'cows' || tab === 'feeding' || tab === 'barn_overview') setActiveView('housing_barn');
+                  else if (tab === 'housing' || tab === 'housing_barn' || tab === 'barn_166m' || tab === 'feeding' || tab === 'barn_overview') setActiveView('housing_barn');
                   else if (tab === 'videowall' || tab === 'video_wall') setActiveView('video_wall');
+                  else if (tab === 'vet' || tab === 'vet_command' || tab === 'cow' || tab === 'cows' || tab === 'cow_profile' || tab === 'cow_health') setActiveView('cow_health');
                   else setActiveView(tab);
                 }}
                 onDispatchAction={showToast}
+                theme={theme}
               />
             )}
 
             {activeView === 'housing_barn' && (
-              <BarnOverview initialType="housing" lockType={true} />
+              <BarnOverview initialType="housing" lockType={true} theme={theme} />
             )}
 
             {activeView === 'milking_barn' && (
-              <BarnOverview initialType="milking" lockType={true} />
+              <BarnOverview initialType="milking" lockType={true} theme={theme} />
             )}
 
             {activeView === 'video_wall' && (
               <VideoWallView 
                 devices={devices} 
                 onDispatchAction={showToast} 
+                theme={theme}
               />
             )}
 
-            {/* GROUP 2: HỆ THỐNG */}
+            {/* HỒ SƠ SỨC KHỎE (TRA CỨU BỆNH THEO MÃ BÒ ĐƠN GIẢN, TRỰC QUAN) */}
+            {(activeView === 'cow_health' || activeView === 'cow_profile' || activeView === 'vet_command') && (
+              <CowHealthView
+                alerts={alerts}
+                selectedCowId={selectedCowId}
+                onSelectCowId={setSelectedCowId}
+                onDispatchAction={showToast}
+                theme={theme}
+              />
+            )}
+
+            {activeView === 'admin_portal' && (
+              <AdminPortalView 
+                onDispatchAction={showToast} 
+                theme={theme}
+              />
+            )}
+
+            {/* GROUP 4: HỆ THỐNG */}
             {(activeView === 'camera_setup' || activeView === 'cam_setup') && (
               <CameraSetupView 
                 onBackToOverview={() => setActiveView('overview')} 
+                theme={theme}
               />
             )}
 
-            {activeView === 'device_manager' && (
-              <DeviceManagerView 
-                devices={devices}
-                onOpenAddDevice={() => setIsAddDeviceOpen(true)}
-                onSelectCameraToView={() => setActiveView('video_wall')}
-                onDispatchAction={showToast}
-                onDeleteDevice={handleDeleteDevice}
-              />
-            )}
+
           </div>
         </main>
       </div>
@@ -172,6 +312,7 @@ export default function App() {
         onAddDevice={handleAddDevice}
       />
 
+      
     </div>
   );
 }

@@ -350,7 +350,7 @@ class InferencePipeline:
                                 kpts_mapped.append(trk.kpts if trk.kpts is not None else np.zeros((16, 3), dtype=np.float32))
                         else:
                             # 🎯 2-Stage High-Res Crop Zoom (for detailed 30 FPS inspector)
-                            crop_size = min(480, getattr(config, "crop_imgsz", 480))
+                            crop_size = int(getattr(config, "crop_imgsz", 600))
                             crops_batch = []
                             metas = []
                             target_trks = []

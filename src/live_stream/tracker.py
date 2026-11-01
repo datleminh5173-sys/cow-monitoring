@@ -108,7 +108,7 @@ BOVINE_MOBILITY_STANDARDS = {
 class TrackSmoother:
     """High-Speed Responsive EMA smoother for bounding box stabilization without trailing drag."""
 
-    def __init__(self, alpha: float = 0.85):
+    def __init__(self, alpha: float = 0.55):
         self.alpha = alpha
         self.history: dict[int, list[float]] = {}
 
@@ -577,7 +577,7 @@ class CowTrack:
         box: np.ndarray | list[float],
         conf: float,
         cls_id: int = 0,
-        alpha_box: float = 0.45,
+        alpha_box: float = 0.35,
     ) -> None:
         """Updates track state with fresh detection and EMA box smoothing."""
         b_arr = np.array(box, dtype=np.float32)
@@ -1572,8 +1572,8 @@ class PersistentCowTracker:
         max_missed_frames: int = 60,
         iou_match_thresh: float = 0.28,
         center_dist_thresh: float = 0.42,
-        alpha_box: float = 0.85,
-        alpha_kpt: float = 0.88,
+        alpha_box: float = 0.40,
+        alpha_kpt: float = 0.60,
     ):
         self.max_missed_frames = max_missed_frames
         self.iou_match_thresh = iou_match_thresh

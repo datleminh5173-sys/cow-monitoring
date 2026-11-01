@@ -28,7 +28,7 @@ const CAMERAS: CameraItem[] = [
     name: 'Chờ Vắt & Cổng Tách',
     zone: 'Khu Chờ Vắt (Khu F & 5)',
     group: 'milking',
-    streamUrl: '/media/demo_pose.mp4',
+    streamUrl: '/media/real_model_cbvd100_ai.mp4',
     aiStatus: 'CẢNH BÁO: Bò gù lưng (điểm què 3.8) · Đã gạt cổng sang Bệnh Xá',
     statusType: 'alert'
   },

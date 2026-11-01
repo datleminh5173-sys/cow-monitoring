@@ -10,6 +10,91 @@ export interface AISettings {
   streamQuality: '1080p' | '720p';
 }
 
+export type AiVisionMode = 'all_in_one' | 'detect' | 'pose' | 'seg' | 'depth' | 'health' | 'behavior';
+export type AiViewMode = 'overlay' | 'split_screen' | 'black_canvas';
+export type AiVideoSourceKey = 'cbvd100_housing' | 'cbvd700_milking' | 'cbvd800_feedline' | 'cow_4in1_real' | 'cow_detect_1792';
+
+export interface AiVisionConfig {
+  mode: AiVisionMode;
+  viewMode: AiViewMode;
+  videoSource: AiVideoSourceKey;
+  layerBox: boolean;
+  layerSkeleton: boolean;
+  layerMask: boolean;
+  layerObb?: boolean;
+  layerId?: boolean;
+  layerEartag: boolean;
+  layerBehavior: boolean;
+  layerHealth: boolean;
+  layerMastitis: boolean;
+  layerDepth: boolean;
+  showHudBanner?: boolean;
+  conf: number;          // 0.05 - 0.90 (mặc định 0.22)
+  confKpt: number;       // 0.05 - 0.90 (mặc định 0.28)
+  iou: number;           // 0.10 - 0.90 (mặc định 0.65)
+  preset?: 'max_recall' | 'balanced' | 'clean' | 'anti_jitter';
+  imageFilter?: 'normal' | 'clahe' | 'sharpen' | 'night';
+  imgsz: 640 | 800 | 896 | 1024 | 1080 | 1280;
+  cropImgsz?: 384 | 480 | 600 | 640 | 720 | 800 | 1024;
+  cropZoomPose?: boolean;
+  engineType: 'pytorch' | 'tensorrt' | 'openvino';
+  turboMode: boolean;
+}
+
+export const DEFAULT_AI_VISION_CONFIG: AiVisionConfig = {
+  mode: 'all_in_one',
+  viewMode: 'overlay',
+  videoSource: 'cbvd100_housing',
+  layerBox: true,
+  layerSkeleton: true,
+  layerMask: false,
+  layerObb: false,
+  layerId: true,
+  layerEartag: true,
+  layerBehavior: true,
+  layerHealth: true,
+  layerMastitis: true,
+  layerDepth: false,
+  showHudBanner: false,
+  conf: 0.25,        // Chế độ Cân Bằng: chống nhảy/nháy box
+  confKpt: 0.20,     // Khớp xương ổn định
+  iou: 0.55,         // Lọc trùng lặp cân bằng
+  preset: 'balanced',// Mặc định Cân Bằng
+  imageFilter: 'normal',
+  imgsz: 1080,       // 1080p Toàn Cảnh
+  cropImgsz: 600,    // 600px Zoom In
+  cropZoomPose: true,// Phóng to bám cá thể
+  engineType: 'pytorch',
+  turboMode: true
+};
+
+export const AI_VISION_CONFIG_STORAGE_KEY = 'cow_ai_vision_config_v2_real';
+export const AI_VISION_CONFIG_UPDATE_EVENT = 'cow_ai_vision_config_updated';
+
+export function getStoredAiVisionConfig(): AiVisionConfig {
+  try {
+    const raw = localStorage.getItem(AI_VISION_CONFIG_STORAGE_KEY);
+    if (!raw) return DEFAULT_AI_VISION_CONFIG;
+    const parsed = JSON.parse(raw);
+    // If previously saved with max_recall or old 896, auto-upgrade to balanced 1080 / 600
+    if (parsed.preset === 'max_recall' || !parsed.cropImgsz) {
+      return { ...DEFAULT_AI_VISION_CONFIG, ...parsed, preset: 'balanced', conf: 0.25, confKpt: 0.20, iou: 0.55, imgsz: 1080, cropImgsz: 600, cropZoomPose: true };
+    }
+    return { ...DEFAULT_AI_VISION_CONFIG, ...parsed };
+  } catch {
+    return DEFAULT_AI_VISION_CONFIG;
+  }
+}
+
+export function saveStoredAiVisionConfig(config: AiVisionConfig): void {
+  try {
+    localStorage.setItem(AI_VISION_CONFIG_STORAGE_KEY, JSON.stringify(config));
+    window.dispatchEvent(new CustomEvent(AI_VISION_CONFIG_UPDATE_EVENT, { detail: config }));
+  } catch (err) {
+    console.error('Failed to save AI Vision config:', err);
+  }
+}
+
 export interface NotificationItem {
   id: string;
   cowId: string;

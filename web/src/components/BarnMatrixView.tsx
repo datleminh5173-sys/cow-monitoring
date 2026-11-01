@@ -242,7 +242,7 @@ export default function BarnMatrixView({
               </div>
               <div className="relative aspect-video">
                 <video 
-                  src="/media/demo_pose.mp4" 
+                  src="/media/real_model_cbvd100_ai.mp4" 
                   autoPlay 
                   loop 
                   muted 

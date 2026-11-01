@@ -22,6 +22,7 @@ interface AddDeviceModalProps {
 }
 
 export default function AddDeviceModal({ isOpen, onClose, onAddDevice }: AddDeviceModalProps) {
+  const isLight = typeof document !== 'undefined' && document.documentElement.classList.contains('theme-light');
   const [deviceType, setDeviceType] = useState<DeviceType>('camera_colorvu');
   const [name, setName] = useState('');
   const [ipAddress, setIpAddress] = useState('192.168.10.');
@@ -103,12 +104,13 @@ export default function AddDeviceModal({ isOpen, onClose, onAddDevice }: AddDevi
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-sm animate-in fade-in duration-150">
-      <div className="relative w-full max-w-2xl bg-[#0e0e12] border border-white/10 rounded-lg shadow-2xl overflow-hidden">
+      <div className={`relative w-full max-w-2xl border rounded-lg shadow-2xl overflow-hidden ${isLight ? "bg-white border-slate-200 text-slate-800" : "bg-[#141519] border-[#28292f] text-neutral-200"}`}>
+
         {/* Subtle top ambient glow */}
         <div className="absolute top-0 left-0 right-0 h-[1px] bg-gradient-to-r from-transparent via-amber-500/50 to-transparent" />
         
         {/* Modal Header */}
-        <div className="flex items-center justify-between px-6 py-4 border-b border-white/8 bg-[#121217]">
+        <div className="flex items-center justify-between px-6 py-4 border-b border-[#28292f] bg-[#141519]">
           <div className="flex items-center gap-3">
             <div className="w-8 h-8 rounded border border-amber-500/30 bg-amber-500/10 flex items-center justify-center text-amber-400">
               <Plus className="w-4 h-4" />
@@ -165,7 +167,7 @@ export default function AddDeviceModal({ isOpen, onClose, onAddDevice }: AddDevi
                     className={`flex flex-col items-start p-3 rounded text-left transition-all border ${
                       isSelected 
                         ? 'border-amber-500/40 bg-amber-500/10 text-white shadow-sm' 
-                        : 'border-white/8 bg-white/[0.02] text-neutral-400 hover:border-white/16 hover:text-neutral-200'
+                        : 'border-[#28292f] bg-white/[0.02] text-neutral-400 hover:border-white/16 hover:text-neutral-200'
                     }`}
                   >
                     <Icon className={`w-4 h-4 mb-2 ${isSelected ? 'text-amber-400' : 'text-neutral-400'}`} />
@@ -186,7 +188,7 @@ export default function AddDeviceModal({ isOpen, onClose, onAddDevice }: AddDevi
                 value={name}
                 onChange={e => setName(e.target.value)}
                 placeholder="VD: Cam 07 · Chuồng 142 (Lối đi)"
-                className="w-full px-3 py-2 bg-neutral-900 border border-white/10 rounded text-xs text-white placeholder-neutral-600 focus:outline-none focus:border-amber-500/50"
+                className="w-full px-3 py-2 bg-neutral-900 border border-[#28292f] rounded text-xs text-white placeholder-neutral-600 focus:outline-none focus:border-amber-500/50"
                 required
               />
             </div>
@@ -196,7 +198,7 @@ export default function AddDeviceModal({ isOpen, onClose, onAddDevice }: AddDevi
                 type="text"
                 value={hardwareModel}
                 onChange={e => setHardwareModel(e.target.value)}
-                className="w-full px-3 py-2 bg-neutral-900 border border-white/10 rounded text-xs text-white placeholder-neutral-600 focus:outline-none focus:border-amber-500/50 font-mono"
+                className="w-full px-3 py-2 bg-neutral-900 border border-[#28292f] rounded text-xs text-white placeholder-neutral-600 focus:outline-none focus:border-amber-500/50 font-mono"
               />
             </div>
           </div>
@@ -207,7 +209,7 @@ export default function AddDeviceModal({ isOpen, onClose, onAddDevice }: AddDevi
               <select
                 value={clusterId}
                 onChange={e => setClusterId(e.target.value)}
-                className="w-full px-3 py-2 bg-neutral-900 border border-white/10 rounded text-xs text-white focus:outline-none focus:border-amber-500/50"
+                className="w-full px-3 py-2 bg-neutral-900 border border-[#28292f] rounded text-xs text-white focus:outline-none focus:border-amber-500/50"
               >
                 <option value="C1">Cụm Trang Trại #1 (Khu Bò Vắt Sữa Cao Sản)</option>
                 <option value="C2">Cụm Trang Trại #2 (Khu Bò Cạn Sữa & Sinh Sản)</option>
@@ -222,7 +224,7 @@ export default function AddDeviceModal({ isOpen, onClose, onAddDevice }: AddDevi
                 value={barnId}
                 onChange={e => setBarnId(e.target.value)}
                 placeholder="VD: B142"
-                className="w-full px-3 py-2 bg-neutral-900 border border-white/10 rounded text-xs text-white focus:outline-none focus:border-amber-500/50 font-mono"
+                className="w-full px-3 py-2 bg-neutral-900 border border-[#28292f] rounded text-xs text-white focus:outline-none focus:border-amber-500/50 font-mono"
                 required
               />
             </div>
@@ -233,13 +235,13 @@ export default function AddDeviceModal({ isOpen, onClose, onAddDevice }: AddDevi
                 value={locationName}
                 onChange={e => setLocationName(e.target.value)}
                 placeholder="VD: Máng cỏ số 2, Cổng vắt sữa"
-                className="w-full px-3 py-2 bg-neutral-900 border border-white/10 rounded text-xs text-white placeholder-neutral-600 focus:outline-none focus:border-amber-500/50"
+                className="w-full px-3 py-2 bg-neutral-900 border border-[#28292f] rounded text-xs text-white placeholder-neutral-600 focus:outline-none focus:border-amber-500/50"
               />
             </div>
           </div>
 
           {/* Step 3: Network & Protocol Config */}
-          <div className="p-4 rounded border border-white/8 bg-neutral-950/60 space-y-3">
+          <div className="p-4 rounded border border-[#28292f] bg-neutral-950/60 space-y-3">
             <span className="text-xs font-medium text-neutral-300 uppercase tracking-wider block">
               2. Cấu Hình Mạng & Giao Thức Kết Nối
             </span>
@@ -251,7 +253,7 @@ export default function AddDeviceModal({ isOpen, onClose, onAddDevice }: AddDevi
                   value={ipAddress}
                   onChange={e => setIpAddress(e.target.value)}
                   placeholder="192.168.10.45"
-                  className="w-full px-3 py-2 bg-neutral-900 border border-white/10 rounded text-xs text-white font-mono focus:outline-none focus:border-amber-500/50"
+                  className="w-full px-3 py-2 bg-neutral-900 border border-[#28292f] rounded text-xs text-white font-mono focus:outline-none focus:border-amber-500/50"
                   required
                 />
               </div>
@@ -261,7 +263,7 @@ export default function AddDeviceModal({ isOpen, onClose, onAddDevice }: AddDevi
                   type="number"
                   value={port}
                   onChange={e => setPort(Number(e.target.value))}
-                  className="w-full px-3 py-2 bg-neutral-900 border border-white/10 rounded text-xs text-white font-mono focus:outline-none focus:border-amber-500/50"
+                  className="w-full px-3 py-2 bg-neutral-900 border border-[#28292f] rounded text-xs text-white font-mono focus:outline-none focus:border-amber-500/50"
                   required
                 />
               </div>
@@ -270,7 +272,7 @@ export default function AddDeviceModal({ isOpen, onClose, onAddDevice }: AddDevi
                 <select
                   value={protocol}
                   onChange={e => setProtocol(e.target.value as ProtocolType)}
-                  className="w-full px-3 py-2 bg-neutral-900 border border-white/10 rounded text-xs text-white font-mono focus:outline-none focus:border-amber-500/50"
+                  className="w-full px-3 py-2 bg-neutral-900 border border-[#28292f] rounded text-xs text-white font-mono focus:outline-none focus:border-amber-500/50"
                 >
                   <option value="RTSP">RTSP (Hikvision)</option>
                   <option value="ONVIF">ONVIF Profile S</option>
@@ -289,7 +291,7 @@ export default function AddDeviceModal({ isOpen, onClose, onAddDevice }: AddDevi
                     type="text"
                     value={rtspPath}
                     onChange={e => setRtspPath(e.target.value)}
-                    className="w-full px-3 py-1.5 bg-neutral-900 border border-white/10 rounded text-xs text-white font-mono focus:outline-none focus:border-amber-500/50"
+                    className="w-full px-3 py-1.5 bg-neutral-900 border border-[#28292f] rounded text-xs text-white font-mono focus:outline-none focus:border-amber-500/50"
                   />
                 </div>
                 <div>
@@ -298,7 +300,7 @@ export default function AddDeviceModal({ isOpen, onClose, onAddDevice }: AddDevi
                     type="text"
                     value={username}
                     onChange={e => setUsername(e.target.value)}
-                    className="w-full px-3 py-1.5 bg-neutral-900 border border-white/10 rounded text-xs text-white font-mono focus:outline-none focus:border-amber-500/50"
+                    className="w-full px-3 py-1.5 bg-neutral-900 border border-[#28292f] rounded text-xs text-white font-mono focus:outline-none focus:border-amber-500/50"
                   />
                 </div>
                 <div>
@@ -307,7 +309,7 @@ export default function AddDeviceModal({ isOpen, onClose, onAddDevice }: AddDevi
                     type="password"
                     value={password}
                     onChange={e => setPassword(e.target.value)}
-                    className="w-full px-3 py-1.5 bg-neutral-900 border border-white/10 rounded text-xs text-white font-mono focus:outline-none focus:border-amber-500/50"
+                    className="w-full px-3 py-1.5 bg-neutral-900 border border-[#28292f] rounded text-xs text-white font-mono focus:outline-none focus:border-amber-500/50"
                   />
                 </div>
               </div>
@@ -319,7 +321,7 @@ export default function AddDeviceModal({ isOpen, onClose, onAddDevice }: AddDevi
                 type="button"
                 onClick={handleTestConnection}
                 disabled={testState === 'testing'}
-                className="px-3 py-1.5 bg-white/5 hover:bg-white/10 text-neutral-200 border border-white/10 rounded text-xs flex items-center gap-1.5 transition-colors"
+                className="px-3 py-1.5 bg-white/5 hover:bg-white/10 text-neutral-200 border border-[#28292f] rounded text-xs flex items-center gap-1.5 transition-colors"
               >
                 <RefreshCw className={`w-3.5 h-3.5 ${testState === 'testing' ? 'animate-spin text-amber-400' : ''}`} />
                 Kiểm Tra Kết Nối (Ping & RTSP Probe)
@@ -353,7 +355,7 @@ export default function AddDeviceModal({ isOpen, onClose, onAddDevice }: AddDevi
             </label>
             <div className="grid grid-cols-2 gap-2">
               {[
-                { id: 'detection_obb' as AICapability, label: 'YOLO26 OBB Phát Hiện Cá Thể Bò', desc: 'Hộp bao xoay định danh góc nghiêng' },
+                { id: 'detection_obb' as AICapability, label: 'Thị Giác Định Danh Cá Thể Bò', desc: 'Hộp bao xoay định danh góc nghiêng' },
                 { id: 'pose_18kp' as AICapability, label: 'Pose Estimation 18-Keypoints', desc: 'Trích xuất khung xương khớp chân & cột sống' },
                 { id: 'eartag_ocr' as AICapability, label: 'OCR Thẻ Tai Tự Động (Ear Tag ID)', desc: 'Đọc số thẻ tai điện tử khi qua cổng' },
                 { id: 'lameness_gait' as AICapability, label: 'Đánh Giá Dáng Đi & Tật Nguyền (Sprecher)', desc: 'Đo độ cong vòm lưng và tần suất nhấc chân' },
@@ -368,7 +370,7 @@ export default function AddDeviceModal({ isOpen, onClose, onAddDevice }: AddDevi
                     className={`flex items-start gap-2 p-2.5 rounded text-left border transition-all ${
                       isChecked
                         ? 'border-amber-500/40 bg-amber-500/5 text-white'
-                        : 'border-white/8 bg-white/[0.01] text-neutral-400 hover:border-white/16'
+                        : 'border-[#28292f] bg-white/[0.01] text-neutral-400 hover:border-white/16'
                     }`}
                   >
                     <div className={`w-4 h-4 rounded border mt-0.5 flex items-center justify-center shrink-0 ${
@@ -387,7 +389,7 @@ export default function AddDeviceModal({ isOpen, onClose, onAddDevice }: AddDevi
           </div>
 
           {/* Modal Footer */}
-          <div className="flex items-center justify-end gap-3 pt-4 border-t border-white/8">
+          <div className="flex items-center justify-end gap-3 pt-4 border-t border-[#28292f]">
             <button
               type="button"
               onClick={onClose}

@@ -1,8 +1,35 @@
+/* ========================================================================= */
+/* PALETTE MÀU XÁM KỸ THUẬT CHO BẢNG & NÚT (THEO YÊU CẦU NGƯỜI DÙNG)          */
+/* - #363636 : Gray21 (54, 54, 54) - Nền bảng, header bảng, bề mặt nút đậm  */
+/* - #666666 : Neutral Gray (102, 102, 102) - Viền bảng, nút phụ, hover      */
+/* - #838B83 : Honeydew4 (131, 139, 131) - Trạng thái Active nút, viền điểm nhấn */
+/* ========================================================================= */
+:root {
+  --gray21: #363636;
+  --gray66: #666666;
+  --honeydew4: #838b83;
+}
+
+.bg-gray21 { background-color: #363636 !important; }
+.bg-gray66 { background-color: #666666 !important; }
+.bg-honeydew4 { background-color: #838b83 !important; }
+
+.border-gray21 { border-color: #363636 !important; }
+.border-gray66 { border-color: #666666 !important; }
+.border-honeydew4 { border-color: #838b83 !important; }
+
+.text-gray21 { color: #363636 !important; }
+.text-gray66 { color: #666666 !important; }
+.text-honeydew4 { color: #838b83 !important; }
+
 @import "tailwindcss";
 
 @theme {
   --font-sans: 'DM Sans', 'Inter', system-ui, -apple-system, sans-serif;
   --font-mono: 'JetBrains Mono', ui-monospace, monospace;
+  --color-gray-21: #363636;
+  --color-gray-66: #666666;
+  --color-honeydew-4: #838b83;
 }
 
 @layer base {
@@ -117,23 +144,37 @@
 
 @keyframes logoSlideLeft {
   0% {
-    transform: translateX(-180px);
+    transform: translateX(-320px) scale(0.9);
     opacity: 0;
+    filter: blur(6px);
+  }
+  65% {
+    transform: translateX(12px) scale(1.02);
+    opacity: 1;
+    filter: blur(0px);
   }
   100% {
-    transform: translateX(0);
+    transform: translateX(0) scale(1.0);
     opacity: 1;
+    filter: blur(0px);
   }
 }
 
 @keyframes logoSlideRight {
   0% {
-    transform: translateX(180px);
+    transform: translateX(320px) scale(0.9);
     opacity: 0;
+    filter: blur(6px);
+  }
+  65% {
+    transform: translateX(-12px) scale(1.02);
+    opacity: 1;
+    filter: blur(0px);
   }
   100% {
-    transform: translateX(0);
+    transform: translateX(0) scale(1.0);
     opacity: 1;
+    filter: blur(0px);
   }
 }
 
@@ -161,3 +202,628 @@
   opacity: 0;
 }
 
+
+
+/* ==========================================================================
+   ☀️ CHẾ ĐỘ SÁNG TOÀN DIỆN (COMPREHENSIVE LIGHT MODE)
+   Đảm bảo TẤT CẢ các tab: Tổng Quan, Chuồng Nuôi, Chuồng Vắt Sữa, Video Wall,
+   Hồ Sơ Sức Khỏe, Cài Đặt Cam, Quản Trị Hệ Thống, Sơ Đồ Thiết Bị đều sáng sạch,
+   tương phản cao, chuẩn UI Dashboard cao cấp.
+   ========================================================================== */
+
+.theme-light {
+  color-scheme: light;
+  --bg-base: #f0f2f5;
+  --bg-surface: #ffffff;
+  --bg-surface-hover: #f1f5f9;
+  --border-soft: #cbd5e1;
+  --border-active: #94a3b8;
+  --text-primary: #0f172a;
+  --text-secondary: #334155;
+  --text-muted: #475569;
+  background-color: #f0f2f5 !important;
+  color: #0f172a !important;
+}
+
+/* 🎥 BẢO VỆ TUYỆT ĐỐI CAMERA VIDEO, LETTERBOXING VÀ TARGET BOUNDING BOX */
+.theme-light video,
+.theme-light .video-player-container,
+.theme-light .video-viewport,
+.theme-light div.bg-black {
+  background-color: #000000 !important;
+}
+
+/* Bounding box trên Camera luôn trong suốt */
+.camera-cow-box {
+  background-color: transparent !important;
+}
+.camera-cow-box.selected {
+  background-color: rgba(52, 211, 153, 0.18) !important;
+}
+
+/* HUD Overlay nổi trên Camera: Chữ trắng sáng nền mờ */
+.theme-light .camera-hud {
+  background-color: rgba(0, 0, 0, 0.88) !important;
+  color: #ffffff !important;
+  border-color: rgba(255, 255, 255, 0.15) !important;
+}
+.theme-light .camera-hud * {
+  color: #ffffff;
+}
+.theme-light .camera-hud .text-emerald-400 {
+  color: #34d399 !important;
+}
+.theme-light .camera-hud .text-amber-300 {
+  color: #fcd34d !important;
+}
+.theme-light .camera-hud .text-rose-400,
+.theme-light .camera-hud .text-rose-300 {
+  color: #f87171 !important;
+}
+
+/* 1. Nền tổng thể trang & khung ngoài (KHÔNG bao gồm bg-black của video) */
+.theme-light .bg-\[\#04060c\],
+.theme-light .bg-\[\#050507\],
+.theme-light .bg-\[\#050608\],
+.theme-light .bg-\[\#05070c\],
+.theme-light .bg-\[\#05080f\],
+.theme-light .bg-\[\#050810\],
+.theme-light .bg-\[\#06070a\],
+.theme-light .bg-\[\#06080d\],
+.theme-light .bg-\[\#07080b\],
+.theme-light .bg-\[\#07090e\],
+.theme-light .bg-\[\#070a12\],
+.theme-light .bg-\[\#070a14\],
+.theme-light .bg-\[\#070b14\],
+.theme-light .bg-\[\#070b16\],
+.theme-light .bg-\[\#08090d\],
+.theme-light .bg-\[\#080a0f\],
+.theme-light .bg-\[\#080d18\],
+.theme-light .bg-\[\#090a0f\],
+.theme-light .bg-\[\#090b10\],
+.theme-light .bg-\[\#0a0a0a\],
+.theme-light .bg-\[\#0a0a0c\],
+.theme-light .bg-\[\#0a0a0d\],
+.theme-light .bg-\[\#0a0c10\],
+.theme-light .bg-\[\#0a0c12\],
+.theme-light .bg-\[\#0a0e16\],
+.theme-light .bg-\[\#0a0e18\],
+.theme-light .bg-\[\#0b0b0e\],
+.theme-light .bg-\[\#0b0d12\],
+.theme-light .bg-\[\#0c0c10\],
+.theme-light .bg-\[\#0c0d10\],
+.theme-light .bg-\[\#0c0d12\],
+.theme-light .bg-\[\#0c0e14\],
+.theme-light .bg-\[\#0d0d10\],
+.theme-light .bg-\[\#0d0e11\],
+.theme-light .bg-\[\#0d0e15\],
+.theme-light .bg-\[\#0d0f14\],
+.theme-light .bg-\[\#0d1017\],
+.theme-light .bg-\[\#0d121c\],
+.theme-light .bg-\[\#0e0e0e\],
+.theme-light .bg-\[\#0e0e12\],
+.theme-light .bg-\[\#0e0f12\],
+.theme-light .bg-\[\#0e1017\],
+.theme-light .bg-\[\#0e111a\],
+.theme-light .bg-\[\#0f1017\],
+.theme-light .bg-\[\#0f1420\],
+.theme-light .bg-\[\#0f1422\] {
+  background-color: #f0f2f5 !important;
+}
+
+/* 2. Nền các thẻ Card, Section, Container chính */
+.theme-light .bg-\[\#101014\],
+.theme-light .bg-\[\#101114\],
+.theme-light .bg-\[\#101115\],
+.theme-light .bg-\[\#101216\],
+.theme-light .bg-\[\#111116\],
+.theme-light .bg-\[\#111318\],
+.theme-light .bg-\[\#11131a\],
+.theme-light .bg-\[\#111927\],
+.theme-light .bg-\[\#121212\],
+.theme-light .bg-\[\#121215\],
+.theme-light .bg-\[\#121216\],
+.theme-light .bg-\[\#121217\],
+.theme-light .bg-\[\#121218\],
+.theme-light .bg-\[\#121316\],
+.theme-light .bg-\[\#121318\],
+.theme-light .bg-\[\#12131a\],
+.theme-light .bg-\[\#12141a\],
+.theme-light .bg-\[\#12141c\],
+.theme-light .bg-\[\#12151e\],
+.theme-light .bg-\[\#12151f\],
+.theme-light .bg-\[\#121620\],
+.theme-light .bg-\[\#121824\],
+.theme-light .bg-\[\#131318\],
+.theme-light .bg-\[\#131418\],
+.theme-light .bg-\[\#141414\],
+.theme-light .bg-\[\#141418\],
+.theme-light .bg-\[\#14141a\],
+.theme-light .bg-\[\#14151b\],
+.theme-light .bg-\[\#14161f\],
+.theme-light .bg-\[\#141720\],
+.theme-light .bg-\[\#141721\],
+.theme-light .bg-\[\#15151a\],
+.theme-light .bg-\[\#15161a\],
+.theme-light .bg-\[\#15161b\],
+.theme-light .bg-\[\#151821\],
+.theme-light .bg-\[\#161616\],
+.theme-light .bg-\[\#16161a\],
+.theme-light .bg-\[\#16161c\],
+.theme-light .bg-\[\#161820\],
+.theme-light .bg-\[\#161821\],
+.theme-light .bg-\[\#171922\],
+.theme-light .bg-\[\#181818\],
+.theme-light .bg-\[\#18181e\],
+.theme-light .bg-\[\#18181f\],
+.theme-light .bg-\[\#181820\],
+.theme-light .bg-\[\#181822\],
+.theme-light .bg-\[\#18191d\],
+.theme-light .bg-\[\#18191e\],
+.theme-light .bg-\[\#181a20\],
+.theme-light .bg-\[\#181a22\],
+.theme-light .bg-\[\#181a24\],
+.theme-light .bg-\[\#181c28\],
+.theme-light .bg-\[\#1a1a1a\],
+.theme-light .bg-\[\#1a1a20\],
+.theme-light .bg-\[\#1a1a22\],
+.theme-light .bg-\[\#1a1c21\],
+.theme-light .bg-\[\#1a1c24\],
+.theme-light .bg-\[\#1c1c1c\],
+.theme-light .bg-\[\#1c1c22\],
+.theme-light .bg-\[\#1c1c24\],
+.theme-light .soft-card {
+  background-color: #ffffff !important;
+  border-color: #cbd5e1 !important;
+  box-shadow: 0 1px 3px 0 rgba(0, 0, 0, 0.05) !important;
+}
+
+/* 3. Nền các ô con bên trong, Sub-boxes, List items */
+.theme-light .bg-\[\#1e1e1e\],
+.theme-light .bg-\[\#1e1e24\],
+.theme-light .bg-\[\#1e1e26\],
+.theme-light .bg-\[\#1e1e28\],
+.theme-light .bg-\[\#1e2026\],
+.theme-light .bg-\[\#1f1f1f\],
+.theme-light .bg-\[\#1f1f26\],
+.theme-light .bg-\[\#1f2025\],
+.theme-light .bg-\[\#1f222e\],
+.theme-light .bg-\[\#202020\],
+.theme-light .bg-\[\#202026\],
+.theme-light .bg-\[\#202028\],
+.theme-light .bg-\[\#20202a\],
+.theme-light .bg-\[\#20222a\],
+.theme-light .bg-\[\#222222\],
+.theme-light .bg-\[\#22222a\],
+.theme-light .bg-\[\#22222c\],
+.theme-light .bg-\[\#242424\],
+.theme-light .bg-\[\#242430\],
+.theme-light .bg-\[\#252528\],
+.theme-light .bg-\[\#25252c\],
+.theme-light .bg-\[\#252834\],
+.theme-light .bg-\[\#262626\],
+.theme-light .bg-\[\#262632\],
+.theme-light .bg-\[\#282828\],
+.theme-light .bg-\[\#282830\],
+.theme-light .bg-\[\#282833\],
+.theme-light .bg-\[\#282834\],
+.theme-light .bg-\[\#2a2a2a\],
+.theme-light .bg-\[\#2a2a35\],
+.theme-light .bg-\[\#2c2c2c\],
+.theme-light .bg-\[\#2c2c36\],
+.theme-light .bg-\[\#2e2e2e\],
+.theme-light .bg-\[\#303030\],
+.theme-light .bg-black\/30,
+.theme-light .bg-black\/40,
+.theme-light .bg-black\/50 {
+  background-color: #f8fafc !important;
+  border-color: #cbd5e1 !important;
+}
+
+/* 4. Thẻ trạng thái cảnh báo / phân loại */
+.theme-light .bg-\[\#161214\],
+.theme-light .bg-\[\#1d171a\],
+.theme-light .bg-\[\#1e1418\],
+.theme-light .bg-\[\#221315\],
+.theme-light .bg-\[\#241314\],
+.theme-light .bg-\[\#2a1416\] {
+  background-color: #ffe4e6 !important;
+  color: #9f1239 !important;
+  border-color: #fca5a5 !important;
+}
+
+.theme-light .bg-\[\#161410\],
+.theme-light .bg-\[\#1e1a12\],
+.theme-light .bg-\[\#1e1b12\],
+.theme-light .bg-\[\#221d12\],
+.theme-light .bg-\[\#241e12\],
+.theme-light .bg-\[\#261f10\],
+.theme-light .bg-\[\#262215\],
+.theme-light .bg-\[\#2b2413\] {
+  background-color: #fef3c7 !important;
+  color: #92400e !important;
+  border-color: #fcd34d !important;
+}
+
+.theme-light .bg-\[\#142018\],
+.theme-light .bg-\[\#142318\],
+.theme-light .bg-\[\#162319\],
+.theme-light .bg-\[\#162519\],
+.theme-light .bg-\[\#1c2c22\],
+.theme-light .bg-\[\#1c2e1f\],
+.theme-light .bg-\[\#1f221e\] {
+  background-color: #d1fae5 !important;
+  color: #065f46 !important;
+  border-color: #6ee7b7 !important;
+}
+
+.theme-light .bg-\[\#08182b\],
+.theme-light .bg-\[\#0f2942\],
+.theme-light .bg-\[\#121c22\],
+.theme-light .bg-\[\#15242b\],
+.theme-light .bg-\[\#182028\],
+.theme-light .bg-\[\#182335\],
+.theme-light .bg-\[\#1a1e2b\] {
+  background-color: #cffafe !important;
+  color: #155e75 !important;
+  border-color: #67e8f9 !important;
+}
+
+/* 5. Nền mờ trắng / chip trong suốt chuyển sang xám sáng */
+.theme-light .bg-white\/5,
+.theme-light .bg-white\/10,
+.theme-light .bg-white\/\[0\.04\],
+.theme-light .bg-white\/\[0\.05\],
+.theme-light .bg-white\/\[0\.06\],
+.theme-light .bg-white\/\[0\.08\] {
+  background-color: #f1f5f9 !important;
+  border-color: #e2e8f0 !important;
+}
+
+/* 6. Viền (Borders) toàn diện trên nền sáng */
+.theme-light .border-\[\#0e0e0e\],
+.theme-light .border-\[\#1d1f24\],
+.theme-light .border-\[\#1e1e1e\],
+.theme-light .border-\[\#1e1e24\],
+.theme-light .border-\[\#1e2638\],
+.theme-light .border-\[\#1e293b\],
+.theme-light .border-\[\#202020\],
+.theme-light .border-\[\#202026\],
+.theme-light .border-\[\#202227\],
+.theme-light .border-\[\#202229\],
+.theme-light .border-\[\#222222\],
+.theme-light .border-\[\#222228\],
+.theme-light .border-\[\#22222a\],
+.theme-light .border-\[\#22242a\],
+.theme-light .border-\[\#22242c\],
+.theme-light .border-\[\#222530\],
+.theme-light .border-\[\#242424\],
+.theme-light .border-\[\#242428\],
+.theme-light .border-\[\#242832\],
+.theme-light .border-\[\#252530\],
+.theme-light .border-\[\#25272e\],
+.theme-light .border-\[\#252834\],
+.theme-light .border-\[\#262626\],
+.theme-light .border-\[\#26262e\],
+.theme-light .border-\[\#262632\],
+.theme-light .border-\[\#26282e\],
+.theme-light .border-\[\#272930\],
+.theme-light .border-\[\#282832\],
+.theme-light .border-\[\#2a2a2a\],
+.theme-light .border-\[\#2a2a36\],
+.theme-light .border-\[\#2b2e38\],
+.theme-light .border-\[\#2b2e3a\],
+.theme-light .border-\[\#2c2c2c\],
+.theme-light .border-\[\#2c2c36\],
+.theme-light .border-\[\#2c2e35\],
+.theme-light .border-\[\#2e2e38\],
+.theme-light .border-\[\#2e313c\],
+.theme-light .border-\[\#30303c\],
+.theme-light .border-\[\#333333\],
+.theme-light .border-\[\#343845\],
+.theme-light .border-\[\#383838\],
+.theme-light .border-\[\#383842\],
+.theme-light .border-\[\#383a42\],
+.theme-light .border-\[\#383d4a\],
+.theme-light .border-\[\#444854\],
+.theme-light .border-\[\#4a4a58\],
+.theme-light .border-white\/5,
+.theme-light .border-white\/10,
+.theme-light .border-white\/15,
+.theme-light .border-white\/20,
+.theme-light .border-white\/\[0\.04\],
+.theme-light .border-white\/\[0\.05\],
+.theme-light .border-white\/\[0\.06\],
+.theme-light .border-white\/\[0\.08\],
+.theme-light .border-white\/\[0\.12\] {
+  border-color: #cbd5e1 !important;
+}
+
+/* 7. Màu Chữ (Typography Contrast WCAG AAA) */
+.theme-light .text-white:not(.camera-hud *):not(.bg-emerald-500 *):not(.bg-emerald-600 *):not(.bg-slate-900 *):not(.badge-white *) {
+  color: #0f172a !important;
+}
+
+.theme-light .text-neutral-100:not(.camera-hud *),
+.theme-light .text-neutral-200:not(.camera-hud *),
+.theme-light .text-neutral-300:not(.camera-hud *) {
+  color: #1e293b !important;
+}
+
+.theme-light .text-neutral-400:not(.camera-hud *),
+.theme-light .text-\[\#8e8e93\],
+.theme-light .text-\[\#a3a3a3\] {
+  color: #334155 !important;
+}
+
+.theme-light .text-neutral-500:not(.camera-hud *),
+.theme-light .text-\[\#6e6e78\],
+.theme-light .text-\[\#737373\] {
+  color: #64748b !important;
+}
+
+/* 8. Ô nhập liệu (Inputs, Selects, Textareas) */
+.theme-light input,
+.theme-light select,
+.theme-light textarea {
+  background-color: #ffffff !important;
+  color: #0f172a !important;
+  border-color: #cbd5e1 !important;
+}
+
+.theme-light input::placeholder,
+.theme-light textarea::placeholder {
+  color: #94a3b8 !important;
+}
+
+/* 9. Badges & Status Tags */
+.theme-light span.bg-rose-500\/20,
+.theme-light div.bg-rose-950\/20,
+.theme-light div.bg-rose-950\/40 {
+  background-color: #ffe4e6 !important;
+  color: #9f1239 !important;
+  border-color: #fca5a5 !important;
+}
+
+.theme-light .text-rose-300:not(.camera-hud *),
+.theme-light .text-rose-400:not(.camera-hud *) {
+  color: #b91c1c !important;
+}
+
+.theme-light span.bg-amber-500\/20,
+.theme-light div.bg-amber-950\/20,
+.theme-light div.bg-amber-950\/40 {
+  background-color: #fef3c7 !important;
+  color: #92400e !important;
+  border-color: #fcd34d !important;
+}
+
+.theme-light .text-amber-300:not(.camera-hud *),
+.theme-light .text-amber-400:not(.camera-hud *) {
+  color: #b45309 !important;
+}
+
+.theme-light span.bg-emerald-500\/20,
+.theme-light div.bg-emerald-950\/20,
+.theme-light div.bg-emerald-950\/40 {
+  background-color: #d1fae5 !important;
+  color: #065f46 !important;
+  border-color: #6ee7b7 !important;
+}
+
+.theme-light .text-emerald-300:not(.camera-hud *),
+.theme-light .text-emerald-400:not(.camera-hud *) {
+  color: #047857 !important;
+}
+
+.theme-light span.bg-cyan-500\/20,
+.theme-light div.bg-cyan-950\/30,
+.theme-light div.bg-cyan-950\/40 {
+  background-color: #cffafe !important;
+  color: #155e75 !important;
+  border-color: #67e8f9 !important;
+}
+
+.theme-light .text-cyan-300:not(.camera-hud *),
+.theme-light .text-cyan-400:not(.camera-hud *) {
+  color: #0e7490 !important;
+}
+
+/* 10. Hiệu ứng Hover & Nút bấm */
+.theme-light .hover\:bg-white\/\[0\.02\]:hover,
+.theme-light .hover\:bg-white\/\[0\.04\]:hover,
+.theme-light .hover\:bg-white\/\[0\.05\]:hover,
+.theme-light .hover\:bg-\[\#1e1e24\]:hover,
+.theme-light .hover\:bg-\[\#242424\]:hover,
+.theme-light .hover\:bg-\[\#25252c\]:hover,
+.theme-light .hover\:bg-\[\#2c2c36\]:hover {
+  background-color: #e2e8f0 !important;
+}
+
+/* 11. Thanh cuộn (Scrollbar) */
+.theme-light ::-webkit-scrollbar-thumb {
+  background: rgba(0, 0, 0, 0.2);
+}
+.theme-light ::-webkit-scrollbar-thumb:hover {
+  background: rgba(0, 0, 0, 0.35);
+}
+
+/* 12. Biểu đồ SVG trong Chế độ sáng (Overview & Analytics) */
+.theme-light svg:not(.cad-blueprint-svg) line[stroke="rgba(255,255,255,0.07)"],
+.theme-light svg:not(.cad-blueprint-svg) line[stroke="rgba(255,255,255,0.3)"] {
+  stroke: rgba(0, 0, 0, 0.12) !important;
+}
+.theme-light svg:not(.cad-blueprint-svg) text[fill="#94a3b8"] {
+  fill: #64748b !important;
+}
+.theme-light svg:not(.cad-blueprint-svg) text[fill="#cbd5e1"] {
+  fill: #334155 !important;
+}
+.theme-light svg:not(.cad-blueprint-svg) rect[fill="rgba(255,255,255,0.04)"] {
+  fill: #f1f5f9 !important;
+  stroke: #cbd5e1 !important;
+}
+
+/* ========================================================================= */
+/* SƠ ĐỒ BẢN VẼ CAD TRONG CHẾ ĐỘ SÁNG (ARCHITECTURAL LIGHT BLUEPRINT)         */
+/* ========================================================================= */
+.theme-light .cad-blueprint-svg {
+  background-color: #f8fafc !important;
+}
+
+.theme-light .cad-blueprint-svg rect[fill="#111111"],
+.theme-light .cad-blueprint-svg rect[fill="#0f0f0f"],
+.theme-light .cad-blueprint-svg rect[fill="#141414"],
+.theme-light .cad-blueprint-svg rect[fill="#101010"],
+.theme-light .cad-blueprint-svg rect[fill="#0d1017"],
+.theme-light .cad-blueprint-svg rect[fill="#080a0f"],
+.theme-light .cad-blueprint-svg rect[fill="#090c12"],
+.theme-light .cad-blueprint-svg rect[fill="#0b0e14"],
+.theme-light .cad-blueprint-svg rect[fill="#10141d"],
+.theme-light .cad-blueprint-svg rect[fill="#141822"],
+.theme-light .cad-blueprint-svg rect[fill="#181d28"],
+.theme-light .cad-blueprint-svg rect[fill="#181d2a"],
+.theme-light .cad-blueprint-svg rect[fill="#121622"],
+.theme-light .cad-blueprint-svg rect[fill="#1a1e28"],
+.theme-light .cad-blueprint-svg rect[fill="#1c2230"],
+.theme-light .cad-blueprint-svg rect[fill="#1e2430"] {
+  fill: #f8fafc !important;
+  stroke: #cbd5e1 !important;
+}
+
+.theme-light .cad-blueprint-svg rect[fill="#111111"] {
+  fill: #ffffff !important;
+  stroke: #cbd5e1 !important;
+}
+
+.theme-light .cad-blueprint-svg rect[fill="#0f0f0f"] {
+  fill: #f1f5f9 !important;
+  stroke: #e2e8f0 !important;
+}
+
+.theme-light .cad-blueprint-svg rect[fill="#141414"] {
+  fill: #ffffff !important;
+  stroke: #cbd5e1 !important;
+}
+.theme-light .cad-blueprint-svg rect[fill="#101010"] {
+  fill: #f8fafc !important;
+}
+
+.theme-light .cad-blueprint-svg rect[fill="#1a2918"] {
+  fill: #dcfce7 !important;
+}
+.theme-light .cad-blueprint-svg circle[fill="#22c55e"] {
+  fill: #16a34a !important;
+  opacity: 0.8 !important;
+}
+
+.theme-light .cad-blueprint-svg rect[fill="#1b1b1b"],
+.theme-light .cad-blueprint-svg rect[fill="#1e1e1e"],
+.theme-light .cad-blueprint-svg rect[fill="#242424"] {
+  fill: #ffffff !important;
+  stroke: #cbd5e1 !important;
+}
+
+.theme-light .cad-blueprint-svg rect[fill="#2e2e2e"],
+.theme-light .cad-blueprint-svg rect[fill="#2d2d2d"],
+.theme-light .cad-blueprint-svg rect[fill="#242832"] {
+  fill: #e2e8f0 !important;
+  stroke: #94a3b8 !important;
+}
+
+.theme-light .cad-blueprint-svg path[stroke="rgba(255,255,255,0.18)"],
+.theme-light .cad-blueprint-svg path[stroke="rgba(255,255,255,0.3)"] {
+  stroke: #94a3b8 !important;
+}
+.theme-light .cad-blueprint-svg line[stroke="rgba(255,255,255,0.28)"] {
+  stroke: #64748b !important;
+}
+
+.theme-light .cad-blueprint-svg line[stroke="rgba(255,255,255,0.035)"],
+.theme-light .cad-blueprint-svg line[stroke="rgba(255,255,255,0.025)"],
+.theme-light .cad-blueprint-svg line[stroke="rgba(255,255,255,0.03)"] {
+  stroke: rgba(0, 0, 0, 0.05) !important;
+}
+.theme-light .cad-blueprint-svg line[stroke="rgba(255,255,255,0.3)"],
+.theme-light .cad-blueprint-svg line[stroke="rgba(255,255,255,0.4)"] {
+  stroke: #94a3b8 !important;
+}
+
+.theme-light .cad-blueprint-svg circle[fill="#10141d"],
+.theme-light .cad-blueprint-svg circle[fill="#141822"],
+.theme-light .cad-blueprint-svg circle[fill="#181d28"],
+.theme-light .cad-blueprint-svg circle[fill="#090c12"],
+.theme-light .cad-blueprint-svg circle[fill="#0d1017"],
+.theme-light .cad-blueprint-svg rect[fill="#121622"],
+.theme-light .cad-blueprint-svg rect[fill="#181d2a"],
+.theme-light .cad-blueprint-svg rect[fill="#181c26"],
+.theme-light .cad-blueprint-svg rect[fill="#141722"],
+.theme-light .cad-blueprint-svg path[fill="#141722"] {
+  fill: #f8fafc !important;
+  stroke: #cbd5e1 !important;
+}
+
+.theme-light .cad-blueprint-svg text {
+  fill: #1e293b !important;
+}
+.theme-light .cad-blueprint-svg text[fill="#ffffff"],
+.theme-light .cad-blueprint-svg text[fill="#fff"],
+.theme-light .cad-blueprint-svg text[fill="#e5e5e5"],
+.theme-light .cad-blueprint-svg text[fill="#d4d4d4"] {
+  fill: #0f172a !important;
+}
+.theme-light .cad-blueprint-svg text[fill="#888888"],
+.theme-light .cad-blueprint-svg text[fill="#a3a3a3"],
+.theme-light .cad-blueprint-svg text[fill="#737373"],
+.theme-light .cad-blueprint-svg text[fill="#71717a"],
+.theme-light .cad-blueprint-svg text[fill="#666666"],
+.theme-light .cad-blueprint-svg text[fill="#64748b"] {
+  fill: #475569 !important;
+}
+
+/* ========================================================================= */
+/* 🎨 MÀU XÁM CHỦ ĐẠO #666666 CHO CÁC BẢNG (PANELS/TABLES) VÀ NÚT BẤM (BUTTONS) */
+/* ========================================================================= */
+.btn-gray-666 {
+  background-color: #666666 !important;
+  color: #ffffff !important;
+  border-color: #777777 !important;
+}
+.btn-gray-666:hover {
+  background-color: #555555 !important;
+  border-color: #888888 !important;
+}
+
+.table-header-666 {
+  background-color: #666666 !important;
+  color: #ffffff !important;
+  border-color: #777777 !important;
+}
+
+.border-gray-666 {
+  border-color: #666666 !important;
+}
+
+
+/* Bảo đảm toàn bộ hình dạng CAD Blueprint luôn sáng sạch trong Light Mode */
+.theme-light .cad-blueprint-svg rect[fill="#10141d"],
+.theme-light .cad-blueprint-svg rect[fill="#181b24"],
+.theme-light .cad-blueprint-svg rect[fill="#1c212d"],
+.theme-light .cad-blueprint-svg rect[fill="#1e1e1e"],
+.theme-light .cad-blueprint-svg rect[fill="#171717"],
+.theme-light .cad-blueprint-svg rect[fill="#1a1a1a"],
+.theme-light .cad-blueprint-svg rect[fill="#2b2b2b"],
+.theme-light .cad-blueprint-svg circle[fill="#181818"],
+.theme-light .cad-blueprint-svg circle[fill="#1a1a1a"],
+.theme-light .cad-blueprint-svg circle[fill="#171717"],
+.theme-light .cad-blueprint-svg circle[fill="#0a0a0a"],
+.theme-light .cad-blueprint-svg circle[fill="#080808"],
+.theme-light .cad-blueprint-svg circle[fill="#2c2c2c"] {
+  fill: #f8fafc !important;
+  stroke: #cbd5e1 !important;
+}
+
+.theme-light .cad-blueprint-svg rect[fill="#181b24"] {
+  fill: #ffffff !important;
+  stroke: #cbd5e1 !important;
+}

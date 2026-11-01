@@ -1,0 +1,13 @@
+version: '3.8'
+
+services:
+  cow-monitoring-web:
+    build:
+      context: ./web
+      dockerfile: Dockerfile
+    container_name: cow-monitoring-web
+    restart: always
+    ports:
+      - "80:80"
+      # Hoặc đổi thành "8080:80" nếu cổng 80 của VPS đang dùng cho việc khác
+

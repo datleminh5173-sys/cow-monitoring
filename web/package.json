@@ -6,7 +6,8 @@
   "scripts": {
     "dev": "vite",
     "build": "tsc -b && vite build",
-    "preview": "vite preview"
+    "preview": "vite preview",
+    "share": "..\\cloudflared.exe tunnel --url http://localhost:5174"
   },
   "dependencies": {
     "@tailwindcss/vite": "^4.3.3",

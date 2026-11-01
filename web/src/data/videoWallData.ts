@@ -14,11 +14,14 @@ export interface VideoWallCamera {
 }
 
 export const BARN_OPTIONS = [
-  { id: 'all', name: 'Tất cả chuồng' },
-  { id: 'B-01', name: 'Chuồng Nuôi B-01' },
-  { id: 'B-02', name: 'Chuồng Nuôi B-02' },
-  { id: 'M-01', name: 'Chuồng Vắt Sữa M-01' },
-  { id: 'T-01', name: 'Chuồng Bệnh Xá T-01' },
+  { id: 'all', name: 'Tất cả 7 phân vùng chuồng' },
+  { id: 'B-01', name: 'Chuồng Nuôi 01 (B142)' },
+  { id: 'B-02', name: 'Chuồng Nuôi 02 (B089)' },
+  { id: 'B-03', name: 'Chuồng Nuôi 03 (B012)' },
+  { id: 'B-04', name: 'Chuồng Nuôi 04 (B058)' },
+  { id: 'B-05', name: 'Chuồng Nuôi 05 (B201)' },
+  { id: 'M-01', name: 'Trung Tâm Vắt Sữa Mâm Xoay 72 Chỗ' },
+  { id: 'T-01', name: 'Khu Cách Ly Thú Y & Gọt Móng T-02' },
 ] as const;
 
 export const SECTION_OPTIONS = [
@@ -33,7 +36,7 @@ export const SECTION_OPTIONS = [
 ] as const;
 
 export const INITIAL_VIDEO_WALL_CAMERAS: VideoWallCamera[] = [
-  // ================= CHUỒNG NUÔI B-01 =================
+  // ================= CHUỒNG NUÔI B-01 (CBVD Extracted Real Feed) =================
   {
     id: 'CAM-01',
     code: 'CAM-01',
@@ -42,7 +45,7 @@ export const INITIAL_VIDEO_WALL_CAMERAS: VideoWallCamera[] = [
     barnName: 'Chuồng Nuôi B-01',
     sectionId: 'feed',
     sectionName: 'Máng cỏ TMR',
-    videoUrl: '/media/demo_depth.mp4',
+    videoUrl: '/media/cbvd_extracted/1.mp4',
     status: 'normal',
     timestamp: '08:45',
   },
@@ -54,7 +57,7 @@ export const INITIAL_VIDEO_WALL_CAMERAS: VideoWallCamera[] = [
     barnName: 'Chuồng Nuôi B-01',
     sectionId: 'feed',
     sectionName: 'Máng cỏ TMR',
-    videoUrl: '/media/demo_depth.mp4',
+    videoUrl: '/media/cbvd_extracted/10.mp4',
     status: 'warning',
     alertNote: 'Lớp cỏ vơi quá mức, bò với cổ hụt ăn',
     cowTag: 'Máng 3-5',
@@ -68,7 +71,7 @@ export const INITIAL_VIDEO_WALL_CAMERAS: VideoWallCamera[] = [
     barnName: 'Chuồng Nuôi B-01',
     sectionId: 'headlock',
     sectionName: 'Rào đứng ăn',
-    videoUrl: '/media/demo_tracking.mp4',
+    videoUrl: '/media/cbvd_extracted/12.mp4',
     status: 'normal',
     timestamp: '08:44',
   },
@@ -80,7 +83,7 @@ export const INITIAL_VIDEO_WALL_CAMERAS: VideoWallCamera[] = [
     barnName: 'Chuồng Nuôi B-01',
     sectionId: 'cubicle',
     sectionName: 'Ô đệm nằm nghỉ',
-    videoUrl: '/media/demo_behavior.mp4',
+    videoUrl: '/media/cbvd_extracted/25.mp4',
     status: 'critical',
     alertNote: 'Nghi sốt cao, nằm nghiêng thở dốc kéo dài',
     cowTag: '1042',
@@ -94,7 +97,7 @@ export const INITIAL_VIDEO_WALL_CAMERAS: VideoWallCamera[] = [
     barnName: 'Chuồng Nuôi B-01',
     sectionId: 'cubicle',
     sectionName: 'Ô đệm nằm nghỉ',
-    videoUrl: '/media/demo_behavior.mp4',
+    videoUrl: '/media/cbvd_extracted/35.mp4',
     status: 'normal',
     timestamp: '08:45',
   },
@@ -106,7 +109,7 @@ export const INITIAL_VIDEO_WALL_CAMERAS: VideoWallCamera[] = [
     barnName: 'Chuồng Nuôi B-01',
     sectionId: 'alley',
     sectionName: 'Lối cào phân (Dáng đi)',
-    videoUrl: '/media/demo_pose.mp4',
+    videoUrl: '/media/cbvd_extracted/50.mp4',
     status: 'critical',
     alertNote: 'Què chân sau phải, lưng gù nặng, nhấc móng',
     cowTag: '0821',
@@ -120,7 +123,7 @@ export const INITIAL_VIDEO_WALL_CAMERAS: VideoWallCamera[] = [
     barnName: 'Chuồng Nuôi B-01',
     sectionId: 'brush',
     sectionName: 'Trạm chổi cọ',
-    videoUrl: '/media/media2.mp4',
+    videoUrl: '/media/cbvd_extracted/65.mp4',
     status: 'warning',
     alertNote: 'Nghi ngờ động dục: Nhảy đè bò khác và bồn chồn',
     cowTag: '0315',
@@ -134,12 +137,12 @@ export const INITIAL_VIDEO_WALL_CAMERAS: VideoWallCamera[] = [
     barnName: 'Chuồng Nuôi B-01',
     sectionId: 'alley',
     sectionName: 'Lối cào phân (Dáng đi)',
-    videoUrl: '/media/demo_tracking.mp4',
+    videoUrl: '/media/cbvd_extracted/80.mp4',
     status: 'normal',
     timestamp: '08:43',
   },
 
-  // ================= CHUỒNG NUÔI B-02 =================
+  // ================= CHUỒNG NUÔI B-02 (CBVD Extracted Real Feed) =================
   {
     id: 'CAM-09',
     code: 'CAM-09',
@@ -148,7 +151,7 @@ export const INITIAL_VIDEO_WALL_CAMERAS: VideoWallCamera[] = [
     barnName: 'Chuồng Nuôi B-02',
     sectionId: 'feed',
     sectionName: 'Máng cỏ TMR',
-    videoUrl: '/media/demo_depth.mp4',
+    videoUrl: '/media/cbvd_extracted/100.mp4',
     status: 'normal',
     timestamp: '08:45',
   },
@@ -160,7 +163,7 @@ export const INITIAL_VIDEO_WALL_CAMERAS: VideoWallCamera[] = [
     barnName: 'Chuồng Nuôi B-02',
     sectionId: 'headlock',
     sectionName: 'Rào đứng ăn',
-    videoUrl: '/media/demo_tracking.mp4',
+    videoUrl: '/media/cbvd_extracted/115.mp4',
     status: 'normal',
     timestamp: '08:40',
   },
@@ -172,7 +175,7 @@ export const INITIAL_VIDEO_WALL_CAMERAS: VideoWallCamera[] = [
     barnName: 'Chuồng Nuôi B-02',
     sectionId: 'cubicle',
     sectionName: 'Ô đệm nằm nghỉ',
-    videoUrl: '/media/demo_behavior.mp4',
+    videoUrl: '/media/cbvd_extracted/125.mp4',
     status: 'normal',
     timestamp: '08:42',
   },
@@ -184,14 +187,14 @@ export const INITIAL_VIDEO_WALL_CAMERAS: VideoWallCamera[] = [
     barnName: 'Chuồng Nuôi B-02',
     sectionId: 'alley',
     sectionName: 'Lối cào phân (Dáng đi)',
-    videoUrl: '/media/demo_pose.mp4',
+    videoUrl: '/media/cbvd_extracted/135.mp4',
     status: 'warning',
     alertNote: 'Nghi ngờ khập khiễng nhẹ, bước chân chưa đều',
     cowTag: '0549',
     timestamp: '08:29',
   },
 
-  // ================= CHUỒNG VẮT SỮA M-01 =================
+  // ================= CHUỒNG VẮT SỮA M-01 (CBVD Extracted Real Feed) =================
   {
     id: 'CAM-13',
     code: 'CAM-13',
@@ -200,7 +203,7 @@ export const INITIAL_VIDEO_WALL_CAMERAS: VideoWallCamera[] = [
     barnName: 'Chuồng Vắt Sữa M-01',
     sectionId: 'milking',
     sectionName: 'Buồng vắt sữa',
-    videoUrl: '/media/media1.mp4',
+    videoUrl: '/media/cbvd_extracted/800.mp4',
     status: 'normal',
     timestamp: '08:44',
   },
@@ -212,7 +215,7 @@ export const INITIAL_VIDEO_WALL_CAMERAS: VideoWallCamera[] = [
     barnName: 'Chuồng Vắt Sữa M-01',
     sectionId: 'milking',
     sectionName: 'Buồng vắt sữa',
-    videoUrl: '/media/demo_box.mp4',
+    videoUrl: '/media/cbvd_extracted/815.mp4',
     status: 'critical',
     alertNote: 'Viêm vú cấp: Bầu vú sưng đỏ, tia sữa bất thường',
     cowTag: '0219',
@@ -226,12 +229,12 @@ export const INITIAL_VIDEO_WALL_CAMERAS: VideoWallCamera[] = [
     barnName: 'Chuồng Vắt Sữa M-01',
     sectionId: 'milking',
     sectionName: 'Buồng vắt sữa',
-    videoUrl: '/media/media3.mp4',
+    videoUrl: '/media/cbvd_extracted/830.mp4',
     status: 'normal',
     timestamp: '08:45',
   },
 
-  // ================= CHUỒNG BỆNH XÁ T-01 =================
+  // ================= CHUỒNG BỆNH XÁ T-01 (CBVD Extracted Real Feed) =================
   {
     id: 'CAM-16',
     code: 'CAM-16',
@@ -240,7 +243,7 @@ export const INITIAL_VIDEO_WALL_CAMERAS: VideoWallCamera[] = [
     barnName: 'Chuồng Bệnh Xá T-01',
     sectionId: 'treatment',
     sectionName: 'Ô điều trị bệnh xá',
-    videoUrl: '/media/demo_pose.mp4',
+    videoUrl: '/media/cbvd_extracted/850.mp4',
     status: 'critical',
     alertNote: 'Viêm phổi điều trị ngày 2, hô hấp khó khăn',
     cowTag: '0112',
@@ -254,7 +257,7 @@ export const INITIAL_VIDEO_WALL_CAMERAS: VideoWallCamera[] = [
     barnName: 'Chuồng Bệnh Xá T-01',
     sectionId: 'treatment',
     sectionName: 'Ô điều trị bệnh xá',
-    videoUrl: '/media/demo_behavior.mp4',
+    videoUrl: '/media/cbvd_extracted/870.mp4',
     status: 'warning',
     alertNote: 'Giảm thời gian nhai lại, uống ít nước',
     cowTag: '0408',
@@ -268,7 +271,7 @@ export const INITIAL_VIDEO_WALL_CAMERAS: VideoWallCamera[] = [
     barnName: 'Chuồng Bệnh Xá T-01',
     sectionId: 'treatment',
     sectionName: 'Ô điều trị bệnh xá',
-    videoUrl: '/media/intro_cows.mp4',
+    videoUrl: '/media/cbvd_extracted/890.mp4',
     status: 'normal',
     timestamp: '08:45',
   },

@@ -137,7 +137,7 @@ export default function DraftingGateView({
           <div className="relative flex-1 bg-black overflow-hidden flex items-center justify-center min-h-[240px]">
             <video
               ref={videoRef}
-              src="/media/demo_pose.mp4"
+              src="/media/real_model_cbvd100_ai.mp4"
               autoPlay
               loop
               muted

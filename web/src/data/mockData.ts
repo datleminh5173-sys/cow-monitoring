@@ -1,10 +1,7 @@
 import { Barn, BulkMilkTank, CalfInfo, ClusterInfo, CowAlert, Device, TMRTruck } from '../types';
 
 export const clusters: ClusterInfo[] = [
-  { id: 'C1', name: 'Cụm Trang Trại #1', region: 'Khu Bò Vắt Sữa Cao Sản', totalBarns: 300, activeCows: 18450, onlineDevices: 124, totalDevices: 128, criticalAlerts: 3 },
-  { id: 'C2', name: 'Cụm Trang Trại #2', region: 'Khu Bò Cạn Sữa & Sinh Sản', totalBarns: 300, activeCows: 17920, onlineDevices: 118, totalDevices: 120, criticalAlerts: 1 },
-  { id: 'C3', name: 'Cụm Trang Trại #3', region: 'Khu Đàn Bò Hậu Bị', totalBarns: 300, activeCows: 17680, onlineDevices: 95, totalDevices: 96, criticalAlerts: 0 },
-  { id: 'C4', name: 'Cụm Trang Trại #4', region: 'Khu Bệnh Xá & Điều Trị', totalBarns: 300, activeCows: 16950, onlineDevices: 112, totalDevices: 112, criticalAlerts: 2 },
+  { id: 'C1', name: 'Cụm Trang Trại Nghệ An #1', region: 'Khu Chuồng Nuôi 166m & Mâm Xoay 72 Chỗ', totalBarns: 7, activeCows: 1840, onlineDevices: 30, totalDevices: 30, criticalAlerts: 2 },
 ];
 
 export const initialDevices: Device[] = [
@@ -22,7 +19,7 @@ export const initialDevices: Device[] = [
     rtspUrl: 'rtsp://admin:SumoTech@192.168.10.41:554/Streaming/Channels/101',
     status: 'online',
     aiCapabilities: ['detection_obb', 'pose_18kp', 'eartag_ocr', 'lameness_gait'],
-    streamUrl: '/media/demo_pose.mp4',
+    streamUrl: '/media/real_model_cbvd100_ai.mp4',
     fps: 30,
     latencyMs: 142,
     resolution: '2688x1520 (4MP)',
@@ -195,8 +192,8 @@ export const initialAlerts: CowAlert[] = [
     draftingGateStatus: 'pending',
     status: 'pending',
     assignedVet: 'BS. Lê Minh Tuấn (Ca 1)',
-    snapshotUrl: '/media/demo_pose.mp4',
-    videoSnippetUrl: '/media/demo_pose.mp4'
+    snapshotUrl: '/media/real_model_cbvd100_ai.mp4',
+    videoSnippetUrl: '/media/real_model_cbvd100_ai.mp4'
   },
   {
     id: 'ALT-20261022-002',
@@ -230,8 +227,8 @@ export const initialAlerts: CowAlert[] = [
     status: 'acknowledged',
     assignedVet: 'BS. Hoàng Văn Nam',
     treatmentNotes: 'Đã gạt cổng cách ly tự động sang Chuồng Thú Y T-02 lúc 08:30',
-    snapshotUrl: '/media/demo_pose.mp4',
-    videoSnippetUrl: '/media/demo_pose.mp4'
+    snapshotUrl: '/media/real_model_cbvd100_ai.mp4',
+    videoSnippetUrl: '/media/real_model_cbvd100_ai.mp4'
   },
   {
     id: 'ALT-20261022-003',

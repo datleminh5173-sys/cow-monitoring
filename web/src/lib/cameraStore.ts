@@ -13,6 +13,10 @@ export interface CameraInstallSpecs {
     width: number;
     height: number;
   };
+  alertBadgePos?: {
+    x: number;
+    y: number;
+  };
 }
 
 export interface CameraDef {
@@ -23,8 +27,10 @@ export interface CameraDef {
   barnNumber: string;
   segment?: string;
   zone: string;
-  streamUrl: string;
+  streamUrl: string; // Video camera thực tế RAW (sạch, KHÔNG CÓ AI overlay)
+  aiStreamUrl?: string; // Video AI Detect (CÓ AI overlay: Bounding Box, nhãn YOLO)
   rtspUrl?: string;
+  status?: 'online' | 'offline' | 'error';
   functionDesc: string;
   installSpecs: CameraInstallSpecs;
   cowCount: {
@@ -74,7 +80,8 @@ export const DEFAULT_CAMERAS: CameraDef[] = [
     barnNumber: '01',
     segment: 'Khoang A (0 - 43m · Dãy Ô Nằm Bắc)',
     zone: 'Dãy 3 Hàng Ô Nằm Đệm Cát Bắc · Khoang A & Crossover 1',
-    streamUrl: '/media/demo_behavior.mp4',
+    streamUrl: '/media/cbvd5_housing_barn.mp4',
+    aiStreamUrl: '/media/real_model_cbvd100_ai.mp4',
     rtspUrl: 'rtsp://admin:th2025@192.168.10.101:554/h264/ch1/main',
     functionDesc: 'Giám sát thời gian nằm nhai lại, thân nhiệt & phát hiện bò nằm sốt/kẹt ô (38 ô Bắc A)',
     installSpecs: {
@@ -115,7 +122,8 @@ export const DEFAULT_CAMERAS: CameraDef[] = [
     barnNumber: '01',
     segment: 'Khoang B (40 - 83m · Dãy Ô Nằm Bắc)',
     zone: 'Dãy 3 Hàng Ô Nằm Đệm Cát Bắc · Khoang B & Chổi Xoay #1',
-    streamUrl: '/media/demo_behavior.mp4',
+    streamUrl: '/media/cbvd5_housing_barn.mp4',
+    aiStreamUrl: '/media/real_model_cbvd100_ai.mp4',
     rtspUrl: 'rtsp://admin:th2025@192.168.10.102:554/h264/ch1/main',
     functionDesc: 'Chiếu ngược hướng Tây đối đầu CAM 01: Xóa điểm mù gầm rào & soi trạm chổi massage #1',
     installSpecs: {
@@ -156,7 +164,8 @@ export const DEFAULT_CAMERAS: CameraDef[] = [
     barnNumber: '01',
     segment: 'Khoang C (83 - 127m · Dãy Ô Nằm Bắc)',
     zone: 'Dãy 3 Hàng Ô Nằm Đệm Cát Bắc · Khoang C & Crossover 3',
-    streamUrl: '/media/demo_behavior.mp4',
+    streamUrl: '/media/cbvd5_housing_barn.mp4',
+    aiStreamUrl: '/media/real_model_cbvd100_ai.mp4',
     rtspUrl: 'rtsp://admin:th2025@192.168.10.103:554/h264/ch1/main',
     functionDesc: 'Theo dõi hành vi nằm nghỉ, nhai lại & phát hiện nhảy đè tại lối sang ngang Mốc 126m',
     installSpecs: {
@@ -197,7 +206,8 @@ export const DEFAULT_CAMERAS: CameraDef[] = [
     barnNumber: '01',
     segment: 'Khoang D (126 - 166m · Dãy Ô Nằm Bắc)',
     zone: 'Dãy 3 Hàng Ô Nằm Đệm Cát Bắc · Khoang D (Đầu Đông)',
-    streamUrl: '/media/demo_behavior.mp4',
+    streamUrl: '/media/cbvd5_housing_barn.mp4',
+    aiStreamUrl: '/media/real_model_cbvd100_ai.mp4',
     rtspUrl: 'rtsp://admin:th2025@192.168.10.104:554/h264/ch1/main',
     functionDesc: 'Chiếu ngược hướng Tây từ đầu hồi Đông về Mốc 126m đối đầu CAM 03: Khép kín 100% dãy đệm cát Bắc',
     installSpecs: {
@@ -243,7 +253,8 @@ export const DEFAULT_CAMERAS: CameraDef[] = [
     barnNumber: '01',
     segment: 'Đoạn 1 (0 - 28m · Rào Ăn Bắc)',
     zone: 'Lối Cào Phân Bắc + Rào Headlock & Nửa Máng TMR Bắc · Đoạn 1',
-    streamUrl: '/media/demo_pose.mp4',
+    streamUrl: '/media/cbvd5_housing_barn.mp4',
+    aiStreamUrl: '/media/real_model_cbvd100_ai.mp4',
     rtspUrl: 'rtsp://admin:th2025@192.168.10.105:554/h264/ch1/main',
     functionDesc: 'Cự ly gần 28m: Soi dáng đi phát hiện què chân (Sprecher 1-5), đọc số thẻ tai OCR & độ dày cỏ TMR',
     installSpecs: {
@@ -285,7 +296,8 @@ export const DEFAULT_CAMERAS: CameraDef[] = [
     barnNumber: '01',
     segment: 'Đoạn 2 (28 - 56m · Rào Ăn Bắc)',
     zone: 'Lối Cào Phân Bắc + Rào Headlock & Nửa Máng TMR Bắc · Đoạn 2',
-    streamUrl: '/media/demo_depth.mp4',
+    streamUrl: '/media/cbvd5_housing_barn.mp4',
+    aiStreamUrl: '/media/real_model_cbvd100_ai.mp4',
     rtspUrl: 'rtsp://admin:th2025@192.168.10.106:554/h264/ch1/main',
     functionDesc: 'Chiếu ngược hướng Tây cự ly 27m đối đầu CAM 05: Soi sườn bò, đo độ dày cỏ TMR & rào ăn Crossover 1',
     installSpecs: {
@@ -326,7 +338,8 @@ export const DEFAULT_CAMERAS: CameraDef[] = [
     barnNumber: '01',
     segment: 'Đoạn 3 (56 - 83m · Rào Ăn Bắc)',
     zone: 'Lối Cào Phân Bắc + Rào Headlock & Nửa Máng TMR Bắc · Đoạn 3',
-    streamUrl: '/media/demo_tracking.mp4',
+    streamUrl: '/media/cbvd5_housing_barn.mp4',
+    aiStreamUrl: '/media/real_model_cbvd100_ai.mp4',
     rtspUrl: 'rtsp://admin:th2025@192.168.10.107:554/h264/ch1/main',
     functionDesc: 'Chiếu dọc hướng Đông từ Mốc 56m tới Mốc 83m: Giám sát bò ăn tại rào & phát hiện bước chân lệch',
     installSpecs: {
@@ -367,7 +380,9 @@ export const DEFAULT_CAMERAS: CameraDef[] = [
     barnNumber: '01',
     segment: 'Đoạn 4 (83 - 110m · Rào Ăn Bắc)',
     zone: 'Lối Cào Phân Bắc + Rào Headlock & Nửa Máng TMR Bắc · Đoạn 4',
-    streamUrl: '/media/demo_tracking.mp4',
+    status: 'offline',
+    streamUrl: '/media/cbvd5_housing_barn.mp4',
+    aiStreamUrl: '/media/real_model_cbvd100_ai.mp4',
     rtspUrl: 'rtsp://admin:th2025@192.168.10.108:554/h264/ch1/main',
     functionDesc: 'Chiếu ngược hướng Tây từ Mốc 110m về Mốc 83m đối đầu CAM 07: Soi sườn bò ăn & tiếp cận máng nước giữa',
     installSpecs: {
@@ -408,7 +423,8 @@ export const DEFAULT_CAMERAS: CameraDef[] = [
     barnNumber: '01',
     segment: 'Đoạn 5 (110 - 138m · Rào Ăn Bắc)',
     zone: 'Lối Cào Phân Bắc + Rào Headlock & Nửa Máng TMR Bắc · Đoạn 5',
-    streamUrl: '/media/demo_pose.mp4',
+    streamUrl: '/media/cbvd5_housing_barn.mp4',
+    aiStreamUrl: '/media/real_model_cbvd100_ai.mp4',
     rtspUrl: 'rtsp://admin:th2025@192.168.10.109:554/h264/ch1/main',
     functionDesc: 'Chiếu dọc hướng Đông từ Mốc 110m tới Crossover 3 Mốc 126m: Theo dõi bò ăn & phát hiện sớm què chân',
     installSpecs: {
@@ -449,7 +465,8 @@ export const DEFAULT_CAMERAS: CameraDef[] = [
     barnNumber: '01',
     segment: 'Đoạn 6 (138 - 166m · Rào Ăn Bắc)',
     zone: 'Lối Cào Phân Bắc + Rào Headlock & Nửa Máng TMR Bắc · Đoạn 6 (Đầu Đông)',
-    streamUrl: '/media/demo_tracking.mp4',
+    streamUrl: '/media/cbvd5_housing_barn.mp4',
+    aiStreamUrl: '/media/real_model_cbvd100_ai.mp4',
     rtspUrl: 'rtsp://admin:th2025@192.168.10.110:554/h264/ch1/main',
     functionDesc: 'Chiếu ngược hướng Tây từ đầu hồi Đông về Mốc 138m đối đầu CAM 09: Khép kín 100% hành lang ăn Bắc',
     installSpecs: {
@@ -495,7 +512,8 @@ export const DEFAULT_CAMERAS: CameraDef[] = [
     barnNumber: '01',
     segment: 'Đoạn 1 (0 - 28m · Rào Ăn Nam)',
     zone: 'Lối Cào Phân Nam + Rào Headlock & Nửa Máng TMR Nam · Đoạn 1',
-    streamUrl: '/media/demo_pose.mp4',
+    streamUrl: '/media/cbvd5_housing_barn.mp4',
+    aiStreamUrl: '/media/real_model_cbvd100_ai.mp4',
     rtspUrl: 'rtsp://admin:th2025@192.168.10.111:554/h264/ch1/main',
     functionDesc: 'Cự ly gần 28m: Soi dáng đi hành lang Nam, nhận diện số tai OCR & thể trạng BCS',
     installSpecs: {
@@ -536,7 +554,8 @@ export const DEFAULT_CAMERAS: CameraDef[] = [
     barnNumber: '01',
     segment: 'Đoạn 2 (28 - 56m · Rào Ăn Nam)',
     zone: 'Lối Cào Phân Nam + Rào Headlock & Nửa Máng TMR Nam · Đoạn 2',
-    streamUrl: '/media/demo_tracking.mp4',
+    streamUrl: '/media/cbvd5_housing_barn.mp4',
+    aiStreamUrl: '/media/real_model_cbvd100_ai.mp4',
     rtspUrl: 'rtsp://admin:th2025@192.168.10.112:554/h264/ch1/main',
     functionDesc: 'Chiếu ngược hướng Tây đối đầu CAM 11: Đo thời gian ăn tại rào Nam & Crossover 1',
     installSpecs: {
@@ -577,7 +596,8 @@ export const DEFAULT_CAMERAS: CameraDef[] = [
     barnNumber: '01',
     segment: 'Đoạn 3 (56 - 83m · Rào Ăn Nam)',
     zone: 'Lối Cào Phân Nam + Rào Headlock & Nửa Máng TMR Nam · Đoạn 3',
-    streamUrl: '/media/demo_depth.mp4',
+    streamUrl: '/media/cbvd5_housing_barn.mp4',
+    aiStreamUrl: '/media/real_model_cbvd100_ai.mp4',
     rtspUrl: 'rtsp://admin:th2025@192.168.10.113:554/h264/ch1/main',
     functionDesc: 'Chiếu dọc hướng Đông từ Mốc 56m tới Mốc 83m: Soi dáng đi, rào ăn & máng nước giữa',
     installSpecs: {
@@ -618,7 +638,8 @@ export const DEFAULT_CAMERAS: CameraDef[] = [
     barnNumber: '01',
     segment: 'Đoạn 4 (83 - 110m · Rào Ăn Nam)',
     zone: 'Lối Cào Phân Nam + Rào Headlock & Nửa Máng TMR Nam · Đoạn 4',
-    streamUrl: '/media/demo_pose.mp4',
+    streamUrl: '/media/cbvd5_housing_barn.mp4',
+    aiStreamUrl: '/media/real_model_cbvd100_ai.mp4',
     rtspUrl: 'rtsp://admin:th2025@192.168.10.114:554/h264/ch1/main',
     functionDesc: 'Chiếu ngược hướng Tây từ Mốc 110m về Mốc 83m đối đầu CAM 13: Phát hiện sớm bò đi khập khiễng nhẹ (#0549)',
     installSpecs: {
@@ -659,7 +680,8 @@ export const DEFAULT_CAMERAS: CameraDef[] = [
     barnNumber: '01',
     segment: 'Đoạn 5 (110 - 138m · Rào Ăn Nam)',
     zone: 'Lối Cào Phân Nam + Rào Headlock & Nửa Máng TMR Nam · Đoạn 5',
-    streamUrl: '/media/demo_tracking.mp4',
+    streamUrl: '/media/cbvd5_housing_barn.mp4',
+    aiStreamUrl: '/media/real_model_cbvd100_ai.mp4',
     rtspUrl: 'rtsp://admin:th2025@192.168.10.115:554/h264/ch1/main',
     functionDesc: 'Chiếu dọc hướng Đông từ Mốc 110m tới Crossover 3 Mốc 126m: Soi dáng đi & lượng cỏ máng ăn Nam',
     installSpecs: {
@@ -700,7 +722,9 @@ export const DEFAULT_CAMERAS: CameraDef[] = [
     barnNumber: '01',
     segment: 'Đoạn 6 (138 - 166m · Rào Ăn Nam)',
     zone: 'Lối Cào Phân Nam + Rào Headlock & Nửa Máng TMR Nam · Đoạn 6 (Đầu Đông)',
-    streamUrl: '/media/demo_depth.mp4',
+    status: 'error',
+    streamUrl: '/media/cbvd5_housing_barn.mp4',
+    aiStreamUrl: '/media/real_model_cbvd100_ai.mp4',
     rtspUrl: 'rtsp://admin:th2025@192.168.10.116:554/h264/ch1/main',
     functionDesc: 'Chiếu ngược hướng Tây từ đầu hồi Đông Nam về Mốc 138m đối đầu CAM 15: Khép kín 100% rào ăn Nam',
     installSpecs: {
@@ -746,7 +770,8 @@ export const DEFAULT_CAMERAS: CameraDef[] = [
     barnNumber: '01',
     segment: 'Khoang A (0 - 43m · Dãy Ô Nằm Nam)',
     zone: 'Dãy 3 Hàng Ô Nằm Đệm Cát Nam · Khoang A & Crossover 1',
-    streamUrl: '/media/demo_behavior.mp4',
+    streamUrl: '/media/cbvd5_housing_barn.mp4',
+    aiStreamUrl: '/media/real_model_cbvd100_ai.mp4',
     rtspUrl: 'rtsp://admin:th2025@192.168.10.117:554/h264/ch1/main',
     functionDesc: 'Giám sát giấc ngủ, thời gian nằm nhai lại & máng nước Nam Mốc 40m',
     installSpecs: {
@@ -787,7 +812,8 @@ export const DEFAULT_CAMERAS: CameraDef[] = [
     barnNumber: '01',
     segment: 'Khoang B (40 - 83m · Dãy Ô Nằm Nam)',
     zone: 'Dãy 3 Hàng Ô Nằm Đệm Cát Nam · Khoang B & Crossover Giữa',
-    streamUrl: '/media/demo_behavior.mp4',
+    streamUrl: '/media/cbvd5_housing_barn.mp4',
+    aiStreamUrl: '/media/real_model_cbvd100_ai.mp4',
     rtspUrl: 'rtsp://admin:th2025@192.168.10.118:554/h264/ch1/main',
     functionDesc: 'Chiếu ngược hướng Tây đối đầu CAM 17: Theo dõi đàn nghỉ ngơi & máng nước Mốc 40m',
     installSpecs: {
@@ -828,7 +854,8 @@ export const DEFAULT_CAMERAS: CameraDef[] = [
     barnNumber: '01',
     segment: 'Khoang C (83 - 127m · Dãy Ô Nằm Nam)',
     zone: 'Dãy 3 Hàng Ô Nằm Đệm Cát Nam · Khoang C & Trạm Chổi #2',
-    streamUrl: '/media/media2.mp4',
+    streamUrl: '/media/cbvd5_housing_barn.mp4',
+    aiStreamUrl: '/media/real_model_cbvd100_ai.mp4',
     rtspUrl: 'rtsp://admin:th2025@192.168.10.119:554/h264/ch1/main',
     functionDesc: 'Chiếu dọc hướng Đông từ Mốc 83m tới Mốc 126m: Theo dõi 3 hàng ô nằm & trạm chổi #2',
     installSpecs: {
@@ -869,7 +896,8 @@ export const DEFAULT_CAMERAS: CameraDef[] = [
     barnNumber: '01',
     segment: 'Khoang D (126 - 166m · Dãy Ô Nằm Nam)',
     zone: 'Dãy 3 Hàng Ô Nằm Đệm Cát Nam · Khoang D (Đầu Đông)',
-    streamUrl: '/media/demo_behavior.mp4',
+    streamUrl: '/media/cbvd5_housing_barn.mp4',
+    aiStreamUrl: '/media/real_model_cbvd100_ai.mp4',
     rtspUrl: 'rtsp://admin:th2025@192.168.10.120:554/h264/ch1/main',
     functionDesc: 'Chiếu ngược hướng Tây từ đầu hồi Đông Nam về Mốc 126m đối đầu CAM 19: Khép kín 100% chuồng 166m',
     installSpecs: {
@@ -916,7 +944,8 @@ export const DEFAULT_CAMERAS: CameraDef[] = [
     barnNumber: '01',
     segment: 'Crossover 1 (Mốc 40m · Lối Sang Ngang Tây Bắc)',
     zone: 'Lối Sang Ngang Crossover 1 · Trạm Chổi Xoay #1 & Cụm Máng Nước Phao Cơ Bắc',
-    streamUrl: '/media/demo_behavior.mp4',
+    streamUrl: '/media/cbvd5_housing_barn.mp4',
+    aiStreamUrl: '/media/real_model_cbvd100_ai.mp4',
     rtspUrl: 'rtsp://admin:th2025@192.168.10.121:554/h264/ch1/main',
     functionDesc: 'Gắn dầm tường Bắc chiếu dọc Crossover 1: Đếm số lần cọ chổi, thời gian uống nước & phát hiện nhảy đè động dục sớm',
     installSpecs: {
@@ -957,7 +986,8 @@ export const DEFAULT_CAMERAS: CameraDef[] = [
     barnNumber: '01',
     segment: 'Crossover 2 (Mốc 83m Giữa · Lối Sang Ngang Trung Tâm Bắc)',
     zone: 'Lối Sang Ngang Trung Tâm Mốc 83m · Cụm Máng Nước Đôi Inox Dãy Bắc',
-    streamUrl: '/media/demo_behavior.mp4',
+    streamUrl: '/media/cbvd5_housing_barn.mp4',
+    aiStreamUrl: '/media/real_model_cbvd100_ai.mp4',
     rtspUrl: 'rtsp://admin:th2025@192.168.10.122:554/h264/ch1/main',
     functionDesc: 'Gắn dầm tường Bắc soi trực diện cụm máng nước đôi trung tâm Bắc: Đo lưu lượng uống nước, phát hiện tranh giành & bò sốt khát nước',
     installSpecs: {
@@ -998,7 +1028,8 @@ export const DEFAULT_CAMERAS: CameraDef[] = [
     barnNumber: '01',
     segment: 'Crossover 2 (Mốc 83m Giữa · Lối Sang Ngang Trung Tâm Nam)',
     zone: 'Lối Sang Ngang Trung Tâm Mốc 83m · Cụm Máng Nước Đôi Inox Dãy Nam',
-    streamUrl: '/media/demo_behavior.mp4',
+    streamUrl: '/media/cbvd5_housing_barn.mp4',
+    aiStreamUrl: '/media/real_model_cbvd100_ai.mp4',
     rtspUrl: 'rtsp://admin:th2025@192.168.10.123:554/h264/ch1/main',
     functionDesc: 'Gắn dầm tường Nam soi trực diện cụm máng nước đôi Nam & ngã tư chuyển đàn trung tâm: Giám sát mật độ dồn ứ',
     installSpecs: {
@@ -1039,7 +1070,8 @@ export const DEFAULT_CAMERAS: CameraDef[] = [
     barnNumber: '01',
     segment: 'Crossover 3 (Mốc 126m · Lối Sang Ngang Đông Nam)',
     zone: 'Lối Sang Ngang Crossover 3 · Trạm Chổi Xoay #2 & Cụm Máng Nước Phao Cơ Nam',
-    streamUrl: '/media/demo_behavior.mp4',
+    streamUrl: '/media/cbvd5_housing_barn.mp4',
+    aiStreamUrl: '/media/real_model_cbvd100_ai.mp4',
     rtspUrl: 'rtsp://admin:th2025@192.168.10.124:554/h264/ch1/main',
     functionDesc: 'Gắn dầm tường Nam chiếu ngược Crossover 3: Giám sát trạm chổi massage #2, máng nước & hành vi nhảy đè động dục nửa Đông',
     installSpecs: {
@@ -1083,7 +1115,8 @@ export const DEFAULT_CAMERAS: CameraDef[] = [
     barnNumber: '01',
     segment: 'Khu 1 · Sân Chờ Vắt',
     zone: 'Khu 1 · Sân Chờ Vắt Sữa & Cổng Dồn Đàn Tự Động (280 con)',
-    streamUrl: '/media/demo_behavior.mp4',
+    streamUrl: '/media/cbvd5_milking_barn.mp4',
+    aiStreamUrl: '/media/real_model_cbvd700_ai.mp4',
     rtspUrl: 'rtsp://admin:th2025@192.168.10.51:554/h264/ch1/main',
     functionDesc: 'Giám sát mật độ đàn dồn ứ, cổng dồn thủy lực di động & phát hiện bò stress nhiệt',
     installSpecs: {
@@ -1093,7 +1126,8 @@ export const DEFAULT_CAMERAS: CameraDef[] = [
       lensFov: 'Ống kính 2.8mm · Góc mở ngang 106°',
       coverageDim: 'Dài 24.0m × Rộng 18.0m (432 m²)',
       coverageStatus: 'Bao trọn 100% Sân chờ vắt sữa và Cổng dồn bò',
-      floorRect: { x: 25, y: 22, width: 460, height: 325 }
+      floorRect: { x: 25, y: 22, width: 460, height: 325 },
+      alertBadgePos: { x: 230, y: 180 }
     },
     cowCount: {
       total: 184,
@@ -1114,7 +1148,7 @@ export const DEFAULT_CAMERAS: CameraDef[] = [
       label3: 'Cổng dồn bò',
       val3: 'Thủy lực di chuyển 0.5m/phút'
     },
-    pos2d: { x: 50, y: 48, dirAngle: 42, fovArc: 90 }
+    pos2d: { x: 360, y: 35, dirAngle: 90, fovArc: 95 }
   },
   {
     id: 'm-cam-2',
@@ -1124,7 +1158,8 @@ export const DEFAULT_CAMERAS: CameraDef[] = [
     barnNumber: '01',
     segment: 'Khu 2 · Lối Vào Mâm Xoay',
     zone: 'Khu 2 · Cửa Dẫn Hướng & Cổng Đọc Thẻ Chip Tai RFID',
-    streamUrl: '/media/demo_eartag.mp4',
+    streamUrl: '/media/cbvd5_milking_barn.mp4',
+    aiStreamUrl: '/media/real_model_cbvd700_ai.mp4',
     rtspUrl: 'rtsp://admin:th2025@192.168.10.52:554/h264/ch1/main',
     functionDesc: 'Đọc mã thẻ RFID tự động gán ID bò vào từng vị trí mâm xoay, phát hiện kẹt chân hoặc chậm bước',
     installSpecs: {
@@ -1134,7 +1169,8 @@ export const DEFAULT_CAMERAS: CameraDef[] = [
       lensFov: 'Ống kính 4.0mm · Góc mở ngang 88°',
       coverageDim: 'Dài 12.0m × Rộng 4.0m (48 m²)',
       coverageStatus: 'Bao trọn 100% Cổng vào và ăng-ten RFID',
-      floorRect: { x: 495, y: 145, width: 160, height: 110 }
+      floorRect: { x: 495, y: 145, width: 160, height: 110 },
+      alertBadgePos: { x: 575, y: 238 }
     },
     cowCount: {
       total: 6,
@@ -1155,7 +1191,7 @@ export const DEFAULT_CAMERAS: CameraDef[] = [
       label3: 'Tốc độ nhận diện RFID',
       val3: '0.8s / cá thể'
     },
-    pos2d: { x: 505, y: 155, dirAngle: 45, fovArc: 80 }
+    pos2d: { x: 505, y: 130, dirAngle: 45, fovArc: 80 }
   },
   {
     id: 'm-cam-3',
@@ -1165,7 +1201,8 @@ export const DEFAULT_CAMERAS: CameraDef[] = [
     barnNumber: '01',
     segment: 'Khu 3 · Vùng Gắn Giác Hút',
     zone: 'Khu 3 · Hố Thao Tác Trung Tâm & Vùng Gắn Giác Hút Tự Động',
-    streamUrl: '/media/demo_box.mp4',
+    streamUrl: '/media/cbvd5_milking_barn.mp4',
+    aiStreamUrl: '/media/real_model_cbvd700_ai.mp4',
     rtspUrl: 'rtsp://admin:th2025@192.168.10.53:554/h264/ch1/main',
     functionDesc: 'Soi cận cảnh bầu vú, kiểm tra vệ sinh núm vú, phát hiện tuột giác hút (kick-off) trong 60s đầu',
     installSpecs: {
@@ -1175,7 +1212,8 @@ export const DEFAULT_CAMERAS: CameraDef[] = [
       lensFov: 'Ống kính 4.0mm · Góc mở ngang 88°',
       coverageDim: 'Dài 10.0m × Rộng 6.0m (60 m²)',
       coverageStatus: 'Bao trọn 100% Vùng chuẩn bị và gắn giác hút',
-      floorRect: { x: 740, y: 150, width: 140, height: 110 }
+      floorRect: { x: 765, y: 140, width: 135, height: 115 },
+      alertBadgePos: { x: 795, y: 250 }
     },
     cowCount: {
       total: 8,
@@ -1196,7 +1234,7 @@ export const DEFAULT_CAMERAS: CameraDef[] = [
       label3: 'Cảnh báo tự động',
       val3: 'Phát hiện rỉ sữa & tuột cốc'
     },
-    pos2d: { x: 765, y: 205, dirAngle: 15, fovArc: 75 }
+    pos2d: { x: 765, y: 195, dirAngle: 15, fovArc: 75 }
   },
   {
     id: 'm-cam-4',
@@ -1206,7 +1244,8 @@ export const DEFAULT_CAMERAS: CameraDef[] = [
     barnNumber: '01',
     segment: 'Khu 4 · Mâm Xoay 72 Chỗ',
     zone: 'Khu 4 · Vòng Mâm Xoay Bán Nguyệt Đông (Buồng 18 - 54)',
-    streamUrl: '/media/demo_tracking.mp4',
+    streamUrl: '/media/cbvd5_milking_barn.mp4',
+    aiStreamUrl: '/media/real_model_cbvd700_ai.mp4',
     rtspUrl: 'rtsp://admin:th2025@192.168.10.54:554/h264/ch1/main',
     functionDesc: 'Giám sát toàn cảnh vòng xoay 72 chỗ, lưu lượng vắt sữa thời gian thực, phát hiện bò bất an',
     installSpecs: {
@@ -1216,7 +1255,8 @@ export const DEFAULT_CAMERAS: CameraDef[] = [
       lensFov: 'Ống kính 2.8mm · Góc mở ngang 106°',
       coverageDim: 'Dài 26.0m × Rộng 16.0m (416 m²)',
       coverageStatus: 'Bao trọn 100% Nửa vòng mâm xoay phía Đông',
-      floorRect: { x: 780, y: 35, width: 280, height: 295 }
+      floorRect: { x: 935, y: 35, width: 140, height: 295 },
+      alertBadgePos: { x: 1015, y: 115 }
     },
     cowCount: {
       total: 36,
@@ -1247,7 +1287,8 @@ export const DEFAULT_CAMERAS: CameraDef[] = [
     barnNumber: '01',
     segment: 'Khu 5 · Lối Ra Soi Dáng Đi',
     zone: 'Khu 5 · Hành Lang Lối Ra Soi Khung Xương Bước Đi & Hố Nhúng Móng',
-    streamUrl: '/media/demo_pose.mp4',
+    streamUrl: '/media/cbvd5_milking_barn.mp4',
+    aiStreamUrl: '/media/real_model_cbvd700_ai.mp4',
     rtspUrl: 'rtsp://admin:th2025@192.168.10.55:554/h264/ch1/main',
     functionDesc: 'Camera AI (Pose 18 Keypoints) soi dáng đi bước chân sau vắt sữa, phát hiện khập khiễng, đau móng',
     installSpecs: {
@@ -1257,7 +1298,8 @@ export const DEFAULT_CAMERAS: CameraDef[] = [
       lensFov: 'Ống kính 3.6mm · Góc mở ngang 92°',
       coverageDim: 'Dài 18.0m × Rộng 10.0m (180 m²)',
       coverageStatus: 'Bao trọn 100% Hành lang lối ra và Hố nhúng móng',
-      floorRect: { x: 1100, y: 150, width: 310, height: 195 }
+      floorRect: { x: 1100, y: 150, width: 535, height: 195 },
+      alertBadgePos: { x: 1280, y: 285 }
     },
     cowCount: {
       total: 12,
@@ -1279,7 +1321,7 @@ export const DEFAULT_CAMERAS: CameraDef[] = [
       label3: 'Mô hình AI',
       val3: 'YOLOv8-Pose Gait 30 FPS'
     },
-    pos2d: { x: 1115, y: 175, dirAngle: 0, fovArc: 85 }
+    pos2d: { x: 1115, y: 180, dirAngle: 0, fovArc: 85 }
   },
   {
     id: 'm-cam-6',
@@ -1289,7 +1331,8 @@ export const DEFAULT_CAMERAS: CameraDef[] = [
     barnNumber: '01',
     segment: 'Khu 6 · Ô Khám Thú Y T-02',
     zone: 'Khu 6 · Khu Vực Cách Ly Khám Thú Y & Kiểm Tra Móng Cá Thể',
-    streamUrl: '/media/demo_depth.mp4',
+    streamUrl: '/media/cbvd5_milking_barn.mp4',
+    aiStreamUrl: '/media/real_model_cbvd700_ai.mp4',
     rtspUrl: 'rtsp://admin:th2025@192.168.10.56:554/h264/ch1/main',
     functionDesc: 'Camera AI giám sát khu vực khám bệnh xá T-02, hỗ trợ nhân viên kỹ thuật kiểm tra móng và phục hồi',
     installSpecs: {
@@ -1299,7 +1342,8 @@ export const DEFAULT_CAMERAS: CameraDef[] = [
       lensFov: 'Ống kính 2.8mm · Góc mở ngang 106°',
       coverageDim: 'Dài 16.0m × Rộng 12.0m (192 m²)',
       coverageStatus: 'Bao trọn 100% Khu vực khám thú y T-02',
-      floorRect: { x: 1100, y: 22, width: 310, height: 120 }
+      floorRect: { x: 1100, y: 22, width: 535, height: 120 },
+      alertBadgePos: { x: 1220, y: 130 }
     },
     cowCount: {
       total: 2,
@@ -1320,11 +1364,11 @@ export const DEFAULT_CAMERAS: CameraDef[] = [
       label3: 'Mục đích',
       val3: 'Giám sát điều trị móng'
     },
-    pos2d: { x: 1255, y: 35, dirAngle: 90, fovArc: 85 }
+    pos2d: { x: 1420, y: 32, dirAngle: 90, fovArc: 85 }
   }
 ];
 
-const CAMERAS_STORAGE_KEY = 'cow_cameras_v21_crossover_clean';
+const CAMERAS_STORAGE_KEY = 'cow_cameras_v26_non_overlapping';
 const BARN_NAMES_STORAGE_KEY = 'cow_barn_names_v2';
 
 export const DEFAULT_BARN_NAMES: Record<string, string> = {
@@ -1389,7 +1433,7 @@ export function addCustomCamera(cam: {
     '/media/demo_box.mp4',
     '/media/demo_depth.mp4',
     '/media/demo_eartag.mp4',
-    '/media/demo_pose.mp4',
+    '/media/real_model_cbvd100_ai.mp4',
     '/media/demo_seg.mp4',
     '/media/demo_tracking.mp4'
   ];

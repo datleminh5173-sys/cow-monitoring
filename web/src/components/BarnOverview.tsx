@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import {
   Video,
   Compass, 
@@ -13,9 +13,28 @@ import {
   Activity,
   AlertTriangle,
   Stethoscope,
-  HeartPulse
+  HeartPulse,
+  Maximize2,
+  Play,
+  Pause,
+  Sliders,
+  Settings,
+  Sparkles,
+  Layers,
+  Box,
+  Bone,
+  ShieldCheck,
+  Tag
 } from 'lucide-react';
 import Barn3dWalkthroughModal from './Barn3dWalkthroughModal';
+import AiVisionSettingsModal from './AiVisionSettingsModal';
+import {
+  AiVisionConfig,
+  AiVideoSourceKey,
+  getStoredAiVisionConfig,
+  saveStoredAiVisionConfig,
+  AI_VISION_CONFIG_UPDATE_EVENT
+} from '../lib/settingsStore';
 import {
   CameraDef,
   BarnType,
@@ -34,14 +53,27 @@ import {
   getCowsForCamera
 } from '../data/cowDetectionsData';
 
+// Vị trí cố định tối ưu chống chồng đè tuyệt đối cho thẻ cảnh báo bò bệnh tại chuồng vắt
+const MILKING_ALERT_BADGE_POS: Record<string, { x: number; y: number }> = {
+  'm-cam-1': { x: 230, y: 180 },
+  'm-cam-2': { x: 575, y: 238 },
+  'm-cam-3': { x: 795, y: 250 }, // Góc phần tư Tây Nam (dưới trạm PREP, tránh tâm hố)
+  'm-cam-4': { x: 1015, y: 115 }, // Góc phần tư Đông Bắc (buồng 36-42, cách xa tâm hố và xà giữa)
+  'm-cam-5': { x: 1280, y: 285 }, // Lòng sàn hành lang (dưới hố nhúng móng 50px)
+  'm-cam-6': { x: 1220, y: 130 }  // Đáy phân khu khám (không che chữ bên trong ô khám)
+};
+
 interface BarnOverviewProps {
   initialType?: BarnType;
   lockType?: boolean;
+  theme?: 'dark' | 'light';
 }
 
-export default function BarnOverview({ initialType = 'housing', lockType = false }: BarnOverviewProps) {
+export default function BarnOverview({ initialType = 'housing', lockType = false, theme = 'dark' }: BarnOverviewProps) {
+  const isLight = theme === 'light';
   // Tab state: 'housing' (Chuồng nuôi 166m x 33.3m) | 'milking' (Chuồng vắt sữa Rotary)
   const [barnType, setBarnType] = useState<BarnType>(() => {
+    if (lockType) return initialType;
     const urlTab = new URLSearchParams(window.location.search).get('tab');
     if (urlTab === 'milking') return 'milking';
     if (urlTab === 'housing') return 'housing';
@@ -49,14 +81,38 @@ export default function BarnOverview({ initialType = 'housing', lockType = false
   });
 
   useEffect(() => {
-    if (initialType && initialType !== barnType) {
-      handleBarnTypeChange(initialType);
+    if (initialType && (lockType || initialType !== barnType)) {
+      setBarnType(initialType);
+      const stored = getStoredCameras();
+      const nextCams = stored.filter(c => c.barnType === initialType);
+      const targetCam = initialType === 'milking'
+        ? (nextCams.find(c => c.id === 'm-cam-1' || c.code === 'CAM V-01') || nextCams[0])
+        : (nextCams.find(c => c.id === 'h-cam-05') || nextCams[0]);
+      if (targetCam) {
+        setSelectedCam(targetCam);
+        const cows = getCowsForCamera(targetCam.id, targetCam.code);
+        if (cows.length > 0) {
+          const priority = cows.find(c => c.severity === 'critical') || cows.find(c => c.severity === 'warning') || cows[0];
+          setSelectedCowId(priority.id);
+        }
+      }
     }
-  }, [initialType]);
+  }, [initialType, lockType]);
 
   // Hovered zone state for 3D glass elevation effect
   const [hoveredZone, setHoveredZone] = useState<BarnZone | null>(null);
   const [show3dModal, setShow3dModal] = useState<boolean>(false);
+  const [showAiSettingsModal, setShowAiSettingsModal] = useState<boolean>(false);
+  const [aiConfig, setAiConfig] = useState<AiVisionConfig>(() => getStoredAiVisionConfig());
+
+  useEffect(() => {
+    const handleCfgUpdate = (e: any) => {
+      if (e.detail) setAiConfig(e.detail);
+    };
+    window.addEventListener(AI_VISION_CONFIG_UPDATE_EVENT, handleCfgUpdate);
+    return () => window.removeEventListener(AI_VISION_CONFIG_UPDATE_EVENT, handleCfgUpdate);
+  }, []);
+
   const currentBarnZones = barnType === 'housing' ? HOUSING_BARN_ZONES : MILKING_BARN_ZONES;
 
   // Zoom scale level for 166m CAD diagram (1x, 1.3x, 1.6x, 2x)
@@ -74,25 +130,30 @@ export default function BarnOverview({ initialType = 'housing', lockType = false
   const currentBarnName = barnNames[currentKey] || (barnType === 'housing' ? `Chuồng Nuôi ${barnNumber} (166m x 33.3m)` : `Chuồng Vắt Sữa ${barnNumber}`);
   const [tempName, setTempName] = useState<string>(currentBarnName);
 
-  // Active Camera selection: defaults to CAM 05 or pending jump camera
+  // Active Camera selection: defaults to CAM 05 (housing) or CAM V-01 (milking)
   const [selectedCam, setSelectedCam] = useState<CameraDef>(() => {
     const stored = getStoredCameras();
+    const effectiveType = lockType ? initialType : ((typeof window !== 'undefined' && new URLSearchParams(window.location.search).get('tab') as BarnType) || initialType);
+    const camsForType = stored.filter(c => c.barnType === effectiveType);
     if (typeof window !== 'undefined') {
       const pending = sessionStorage.getItem('cow_pending_jump');
       if (pending) {
         try {
           const { camId } = JSON.parse(pending);
-          const found = stored.find(c => c.id === camId || c.code === camId);
+          const found = camsForType.find(c => c.id === camId || c.code === camId);
           if (found) return found;
         } catch (e) {}
       }
       const camId = new URLSearchParams(window.location.search).get('cam');
       if (camId) {
-        const found = stored.find(c => c.id === camId || c.code === camId);
+        const found = camsForType.find(c => c.id === camId || c.code === camId);
         if (found) return found;
       }
     }
-    return stored.find(c => c.id === 'h-cam-05') || stored[0];
+    if (effectiveType === 'milking') {
+      return camsForType.find(c => c.id === 'm-cam-1' || c.code === 'CAM V-01') || camsForType[0] || stored[0];
+    }
+    return camsForType.find(c => c.id === 'h-cam-05') || camsForType[0] || stored[0];
   });
 
   // Selected cow ID for AI Zoom & Tracking in Column 3
@@ -106,8 +167,17 @@ export default function BarnOverview({ initialType = 'housing', lockType = false
         } catch (e) {}
       }
     }
-    return 'VN-8842';
+    const effectiveType = lockType ? initialType : ((typeof window !== 'undefined' && new URLSearchParams(window.location.search).get('tab') as BarnType) || initialType);
+    return effectiveType === 'milking' ? '71' : '30';
   });
+
+  // Zoom & Playback state for AI Diagnostic Zoom View (Column 3)
+  const [aiZoomLevel, setAiZoomLevel] = useState<number>(3.8);
+  const [isAiAutoTrack, setIsAiAutoTrack] = useState<boolean>(true);
+  const [aiVideoTime, setAiVideoTime] = useState<number>(0);
+  const [isAiVideoPlaying, setIsAiVideoPlaying] = useState<boolean>(true);
+  const aiVideoRef = useRef<HTMLVideoElement | null>(null);
+  const mainCamVideoRef = useRef<HTMLVideoElement | null>(null);
 
   // Action toast state for vet dispatch and sorting gate
   const [toastMsg, setToastMsg] = useState<string | null>(null);
@@ -119,7 +189,7 @@ export default function BarnOverview({ initialType = 'housing', lockType = false
   // Hovered Camera (for FOV cone and orientation angle display on 2D diagram)
   const [hoveredCam, setHoveredCam] = useState<CameraDef | null>(null);
 
-  // Toggle showing all 16 camera optical coverage footprints simultaneously
+  // Toggle showing all 24 camera optical coverage footprints simultaneously
   const [showAllCoverage, setShowAllCoverage] = useState<boolean>(false);
 
   // Sound mute state for live video
@@ -147,7 +217,7 @@ export default function BarnOverview({ initialType = 'housing', lockType = false
         sessionStorage.removeItem('cow_pending_jump');
         try {
           const { camId, cowId, barnType: targetType } = JSON.parse(pending);
-          if (targetType && targetType !== barnType) {
+          if (targetType && targetType !== barnType && !lockType) {
             handleBarnTypeChange(targetType);
           }
           if (camId) {
@@ -166,7 +236,7 @@ export default function BarnOverview({ initialType = 'housing', lockType = false
 
     const handleSelectCamEvent = (e: any) => {
       const { camId, cowId, barnType: targetType } = e.detail || {};
-      if (targetType && targetType !== barnType) {
+      if (targetType && targetType !== barnType && !lockType) {
         handleBarnTypeChange(targetType);
       }
       if (camId) {
@@ -201,10 +271,12 @@ export default function BarnOverview({ initialType = 'housing', lockType = false
   // Keep selectedCam valid when barnCameras / activeCameras update
   useEffect(() => {
     if (!activeCameras.some(c => c.id === selectedCam.id)) {
-      const nextCam = activeCameras.find(c => c.id === 'h-cam-05') || activeCameras[0];
+      const nextCam = barnType === 'milking'
+        ? (activeCameras.find(c => c.id === 'm-cam-1' || c.code === 'CAM V-01') || activeCameras[0])
+        : (activeCameras.find(c => c.id === 'h-cam-05') || activeCameras[0]);
       if (nextCam) setSelectedCam(nextCam);
     }
-  }, [activeCameras, selectedCam.id]);
+  }, [activeCameras, selectedCam.id, barnType]);
 
   // Keep selectedCowId updated when selectedCam changes
   useEffect(() => {
@@ -219,13 +291,90 @@ export default function BarnOverview({ initialType = 'housing', lockType = false
     }
   }, [selectedCam.id]);
 
+  // Handle video source switch from AI Vision Config
+  useEffect(() => {
+    if (lockType) return; // CRITICAL: NEVER override locked barnType!
+    if (!aiConfig?.videoSource) return;
+    const targetMap: Record<string, { camId: string; type: BarnType }> = {
+      cbvd100_housing: { camId: 'h-cam-05', type: 'housing' },
+      cbvd700_milking: { camId: 'm-cam-1', type: 'milking' },
+      cbvd800_feedline: { camId: 'h-cam-07', type: 'housing' },
+      cow_4in1_real: { camId: 'm-cam-5', type: 'milking' },
+      cow_detect_1792: { camId: 'h-cam-05', type: 'housing' }
+    };
+    const target = targetMap[aiConfig.videoSource];
+    if (target && target.type === barnType) {
+      const cam = allCameras.find(c => c.id === target.camId);
+      if (cam) {
+        setSelectedCam(cam);
+        const cows = getCowsForCamera(cam.id, cam.code);
+        if (cows.length > 0) {
+          const priority = cows.find(c => c.severity === 'critical') || cows.find(c => c.severity === 'warning') || cows[0];
+          setSelectedCowId(priority.id);
+        }
+      }
+    }
+  }, [aiConfig.videoSource, lockType, barnType]);
+
   const cowsInCam = getCowsForCamera(selectedCam.id, selectedCam.code);
   const activeCow = cowsInCam.find(c => c.id === selectedCowId) || cowsInCam[0];
 
+  const handleSelectCow = (cow: DetectedCow) => {
+    setSelectedCowId(cow.id);
+    if (aiVideoRef.current && cow.startTime !== undefined) {
+      aiVideoRef.current.currentTime = cow.startTime;
+    }
+    setAiZoomLevel(cow.zoomScale || 3.8);
+    setIsAiAutoTrack(true);
+  };
+
+  // Sync zoom and start time whenever activeCow changes
+  useEffect(() => {
+    if (activeCow) {
+      if (aiVideoRef.current && activeCow.startTime !== undefined) {
+        aiVideoRef.current.currentTime = activeCow.startTime;
+      }
+      setAiZoomLevel(activeCow.zoomScale || 3.8);
+      setIsAiAutoTrack(true);
+      if (aiVideoRef.current && aiVideoRef.current.paused) {
+        aiVideoRef.current.play().catch(() => {});
+        setIsAiVideoPlaying(true);
+      }
+    }
+  }, [activeCow?.id]);
+
+  const getFocalPosition = () => {
+    if (!activeCow) return { x: 50, y: 50 };
+    if (isAiAutoTrack && activeCow.trajectory && activeCow.trajectory.length > 0) {
+      const t = aiVideoTime;
+      const traj = activeCow.trajectory;
+      for (let i = 0; i < traj.length - 1; i++) {
+        if (t >= traj[i].t && t <= traj[i + 1].t) {
+          const ratio = (t - traj[i].t) / (traj[i + 1].t - traj[i].t);
+          return {
+            x: traj[i].x + (traj[i + 1].x - traj[i].x) * ratio,
+            y: traj[i].y + (traj[i + 1].y - traj[i].y) * ratio
+          };
+        }
+      }
+      if (t <= traj[0].t) return { x: traj[0].x, y: traj[0].y };
+      return { x: traj[traj.length - 1].x, y: traj[traj.length - 1].y };
+    }
+    return {
+      x: activeCow.boxCoords.x + activeCow.boxCoords.w / 2,
+      y: activeCow.boxCoords.y + activeCow.boxCoords.h / 2
+    };
+  };
+
+  const focal = getFocalPosition();
+
   const handleBarnTypeChange = (type: BarnType) => {
+    if (lockType) return;
     setBarnType(type);
     const nextCams = allCameras.filter(c => c.barnType === type);
-    const nextCam = nextCams.find(c => c.id === 'h-cam-05') || nextCams[0];
+    const nextCam = type === 'milking'
+      ? (nextCams.find(c => c.id === 'm-cam-1' || c.code === 'CAM V-01') || nextCams[0])
+      : (nextCams.find(c => c.id === 'h-cam-05') || nextCams[0]);
     if (nextCam) setSelectedCam(nextCam);
     setHoveredCam(null);
     setHoveredZone(null);
@@ -298,19 +447,19 @@ export default function BarnOverview({ initialType = 'housing', lockType = false
   };
 
   return (
-    <div className="flex-1 flex flex-col h-full bg-[#0a0a0a] text-white select-none overflow-hidden relative font-sans">
+    <div className={`flex-1 flex flex-col h-full ${isLight ? "bg-[#f0f2f5] text-slate-900" : "bg-[#0a0a0a] text-white"} select-none overflow-hidden relative font-sans`}>
       
       {/* ============================================================== */}
       {/* 1. TOP BAR: 2 TABS + CHỌN SỐ CHUỒNG + ĐẶT/SỬA TÊN              */}
       {/* ============================================================== */}
-      <div className="px-4 py-2 bg-[#0e0e0e] border-b border-white/[0.08] flex flex-wrap items-center justify-between gap-3 shrink-0">
+      <div className={`px-4 py-2 ${isLight ? "bg-white border-b border-slate-200 text-slate-900" : "bg-[#0e0e0e] border-b border-white/[0.08] text-white"} flex flex-wrap items-center justify-between gap-3 shrink-0`}>
         
         {/* Left: Status Header or 2 Tabs */}
         {!lockType ? (
           <div className="flex items-center gap-1.5 bg-[#141414] p-1 rounded-xl">
             <button
               onClick={() => setShow3dModal(true)}
-              className="px-3 py-1.5 rounded-xl text-xs font-bold transition-all cursor-pointer border border-white/20 bg-[#1e1e26] hover:bg-[#282834] text-white flex items-center gap-1.5 shadow-[0_4px_12px_rgba(0,0,0,0.6)]"
+              className="px-3 py-1.5 rounded-xl text-xs font-bold transition-all cursor-pointer border border-[#28292f] bg-[#18191d] hover:bg-[#25262c] hover:border-[#71717a] text-neutral-200 hover:text-white flex items-center gap-1.5 shadow-xs"
               title="Khám phá chi tiết kiến trúc 3D & xem video thực tế chuồng"
             >
               <Video className="w-3.5 h-3.5 text-emerald-400 animate-pulse" />
@@ -318,11 +467,22 @@ export default function BarnOverview({ initialType = 'housing', lockType = false
             </button>
 
             <button
+              onClick={() => setShowAiSettingsModal(true)}
+              className={`px-3 py-1.5 rounded-xl text-xs font-bold transition-all cursor-pointer border flex items-center gap-1.5 shadow-xs ${
+                isLight ? "bg-white hover:bg-slate-100 text-slate-800 border-slate-300 shadow-sm" : "border-[#28292f] bg-[#18191d] hover:bg-[#25262c] hover:border-[#71717a] text-neutral-200 hover:text-white"
+              }`}
+              title="Mở cài đặt thị giác AI: Chế độ 4-in-1, Detect, Pose 16 khớp, Nguồn video thực tế & Siêu tham số"
+            >
+              <Settings className="w-3.5 h-3.5 text-emerald-400 animate-spin-slow" />
+              <span>⚙️ TÙY CHỈNH AI ({aiConfig.mode === 'all_in_one' ? '4-IN-1' : aiConfig.mode.toUpperCase()})</span>
+            </button>
+
+            <button
               onClick={() => handleBarnTypeChange('housing')}
               className={`px-4 py-2 rounded-xl text-xs font-bold transition-all cursor-pointer border-0 ${
                 barnType === 'housing'
-                  ? 'bg-[#282828] text-white shadow-[0_6px_16px_rgba(0,0,0,0.85)]'
-                  : 'bg-[#181818] hover:bg-[#222222] text-neutral-300 hover:text-white shadow-[0_2px_8px_rgba(0,0,0,0.5)] hover:shadow-[0_6px_16px_rgba(0,0,0,0.7)] hover:-translate-y-0.5'
+                  ? 'bg-[#45454a] text-white font-bold border-2 border-[#71717a] shadow-md'
+                  : 'bg-[#18191d] hover:bg-[#25262c] text-neutral-400 hover:text-white border border-[#28292f] shadow-xs hover:-translate-y-0.5'
               }`}
             >
               CHUỒNG NUÔI (166m × 33.3m)
@@ -332,8 +492,8 @@ export default function BarnOverview({ initialType = 'housing', lockType = false
               onClick={() => handleBarnTypeChange('milking')}
               className={`px-4 py-2 rounded-xl text-xs font-bold transition-all cursor-pointer border-0 ${
                 barnType === 'milking'
-                  ? 'bg-[#282828] text-white shadow-[0_6px_16px_rgba(0,0,0,0.85)]'
-                  : 'bg-[#181818] hover:bg-[#222222] text-neutral-300 hover:text-white shadow-[0_2px_8px_rgba(0,0,0,0.5)] hover:shadow-[0_6px_16px_rgba(0,0,0,0.7)] hover:-translate-y-0.5'
+                  ? 'bg-[#45454a] text-white font-bold border-2 border-[#71717a] shadow-md'
+                  : 'bg-[#18191d] hover:bg-[#25262c] text-neutral-400 hover:text-white border border-[#28292f] shadow-xs hover:-translate-y-0.5'
               }`}
             >
               CHUỒNG VẮT SỮA
@@ -341,17 +501,29 @@ export default function BarnOverview({ initialType = 'housing', lockType = false
           </div>
         ) : (
           <div className="flex items-center gap-2">
-            <div className="px-3 py-1.5 rounded-xl bg-[#141414] border border-white/[0.08] flex items-center gap-2.5">
+            <div className={`px-3 py-1.5 rounded-xl border flex items-center gap-2.5 ${isLight ? "bg-white border-slate-200 text-slate-800 shadow-2xs" : "bg-[#141414] border-white/[0.08] text-white"}`}>
               <span className={`w-2 h-2 rounded-full ${barnType === 'milking' ? 'bg-cyan-400 animate-pulse' : 'bg-emerald-400'}`} />
-              <span className="text-xs font-mono font-bold tracking-wider text-white uppercase">
+              <span className={`text-xs font-mono font-bold tracking-wider uppercase ${isLight ? "text-slate-900" : "text-white"}`}>
+
                 {barnType === 'housing'
                   ? 'CHUỒNG NUÔI BÒ SỮA (166M × 33.3M)'
                   : 'TRUNG TÂM VẮT SỮA · MÂM XOAY 72 CHỖ'}
               </span>
-              <span className="text-[10px] font-mono px-2 py-0.5 rounded-md bg-white/[0.08] text-neutral-300">
-                {barnType === 'housing' ? '16 CAMERAS' : '6 CAMERAS · DELAVAL / GEA'}
+              <span className={`text-[10px] font-mono px-2 py-0.5 rounded-md ${isLight ? "bg-slate-100 text-slate-700 border border-slate-200" : "bg-white/[0.08] text-neutral-300"}`}>
+                {barnType === 'housing' ? `${activeCameras.length} CAMERAS (4K PoE)` : '6 CAMERAS · DELAVAL / GEA'}
               </span>
             </div>
+
+            <button
+              onClick={() => setShowAiSettingsModal(true)}
+              className={`px-3 py-1.5 rounded-xl text-xs font-bold transition-all cursor-pointer border flex items-center gap-1.5 shadow-xs ${
+                isLight ? "bg-white hover:bg-slate-100 text-slate-800 border-slate-300 shadow-sm" : "border-[#28292f] bg-[#18191d] hover:bg-[#25262c] hover:border-[#71717a] text-neutral-200 hover:text-white"
+              }`}
+              title="Mở cài đặt thị giác AI: Chế độ 4-in-1, Detect, Pose 16 khớp, Nguồn video thực tế & Siêu tham số"
+            >
+              <Settings className="w-3.5 h-3.5 text-emerald-400 animate-spin-slow" />
+              <span>⚙️ TÙY CHỈNH AI ({aiConfig.mode === 'all_in_one' ? '4-IN-1' : aiConfig.mode.toUpperCase()})</span>
+            </button>
           </div>
         )}
 
@@ -364,16 +536,16 @@ export default function BarnOverview({ initialType = 'housing', lockType = false
             </span>
             <div className="flex items-center gap-1">
               {(barnType === 'housing' 
-                ? ['01', '02', '03', '04', '05', '06'] 
+                ? ['01', '02', '03', '04', '05'] 
                 : ['01', '02', '03']
               ).map((num) => (
                 <button
                   key={num}
                   onClick={() => handleBarnNumberChange(num)}
-                  className={`px-2.5 py-1.5 rounded-lg text-xs font-mono font-bold transition-all cursor-pointer border-0 ${
+                  className={`px-2.5 py-1.5 rounded-lg text-xs font-mono font-bold transition-all cursor-pointer ${
                     barnNumber === num
-                      ? 'bg-[#2c2c2c] text-white shadow-[0_6px_14px_rgba(0,0,0,0.85)]'
-                      : 'bg-[#181818] hover:bg-[#242424] text-neutral-300 hover:text-white shadow-[0_2px_6px_rgba(0,0,0,0.5)] hover:shadow-[0_6px_14px_rgba(0,0,0,0.7)] hover:-translate-y-0.5'
+                      ? (isLight ? 'bg-emerald-600 text-white font-bold shadow-sm border border-emerald-600' : 'bg-[#45454a] text-white font-bold border-2 border-[#71717a] shadow-md')
+                      : (isLight ? 'bg-white hover:bg-slate-100 text-slate-700 border border-slate-300 shadow-2xs hover:-translate-y-0.5' : 'bg-[#18191d] hover:bg-[#25262c] text-neutral-400 hover:text-white border border-[#28292f] shadow-xs hover:-translate-y-0.5')
                   }`}
                 >
                   {barnType === 'milking' 
@@ -395,12 +567,12 @@ export default function BarnOverview({ initialType = 'housing', lockType = false
                   value={tempName}
                   onChange={(e) => setTempName(e.target.value)}
                   onKeyDown={(e) => e.key === 'Enter' && handleSaveName()}
-                  className="bg-[#181818] text-white px-2.5 py-1 rounded-lg text-xs border-0 focus:outline-none focus:ring-1 focus:ring-white/40 w-64 font-medium shadow-inner"
+                  className={`px-2.5 py-1 rounded-lg text-xs border font-medium ${isLight ? "bg-white text-slate-900 border-slate-300 focus:ring-emerald-500" : "bg-[#181818] text-white border-0 focus:ring-white/40 shadow-inner"} focus:outline-none focus:ring-1 w-64`}
                   autoFocus
                 />
                 <button
                   onClick={handleSaveName}
-                  className="px-2.5 py-1 bg-[#242424] hover:bg-[#303030] text-white text-xs font-bold rounded-lg shadow-[0_3px_10px_rgba(0,0,0,0.6)] hover:shadow-[0_6px_16px_rgba(0,0,0,0.8)] hover:-translate-y-0.5 cursor-pointer border-0 transition-all"
+                  className={`px-2.5 py-1 ${isLight ? "bg-slate-900 hover:bg-slate-800 text-white shadow-sm" : "bg-[#242424] hover:bg-[#303030] text-white shadow-[0_3px_10px_rgba(0,0,0,0.6)]"} text-xs font-bold rounded-lg hover:-translate-y-0.5 cursor-pointer border-0 transition-all`}
                   title="Lưu tên"
                 >
                   <Check className="w-3.5 h-3.5" />
@@ -408,7 +580,7 @@ export default function BarnOverview({ initialType = 'housing', lockType = false
               </div>
             ) : (
               <div className="flex items-center gap-2">
-                <span className="text-xs sm:text-sm font-bold text-white tracking-wide">
+                <span className={`text-xs sm:text-sm font-bold tracking-wide ${isLight ? "text-slate-900" : "text-white"}`}>
                   {currentBarnName}
                 </span>
                 <button
@@ -416,7 +588,7 @@ export default function BarnOverview({ initialType = 'housing', lockType = false
                     setTempName(currentBarnName);
                     setIsEditingName(true);
                   }}
-                  className="p-1.5 rounded-lg bg-[#181818] hover:bg-[#242424] text-neutral-300 hover:text-white transition-all cursor-pointer border-0 shadow-[0_2px_6px_rgba(0,0,0,0.5)] hover:shadow-[0_6px_14px_rgba(0,0,0,0.7)] hover:-translate-y-0.5"
+                  className={`p-1.5 rounded-lg transition-all cursor-pointer border ${isLight ? "bg-white hover:bg-slate-100 text-slate-600 hover:text-slate-900 border-slate-200 shadow-xs" : "bg-[#181818] hover:bg-[#242424] text-neutral-300 hover:text-white border-0 shadow-[0_2px_6px_rgba(0,0,0,0.5)]"} hover:-translate-y-0.5`}
                   title="Sửa tên chuồng"
                 >
                   <Edit3 className="w-3 h-3" />
@@ -448,10 +620,10 @@ export default function BarnOverview({ initialType = 'housing', lockType = false
         {/* ========================================================== */}
         {/* KHỐI TRÊN: SƠ ĐỒ 2D KIẾN TRÚC TOÀN CẢNH (166M × 33.3M)      */}
         {/* ========================================================== */}
-        <div className="w-full shrink-0 bg-[#0d0d10] rounded-xl border border-white/[0.08] flex flex-col overflow-hidden relative shadow-lg">
+        <div className={`w-full shrink-0 ${isLight ? "bg-white border-slate-200" : "bg-[#0f1013] border-[#24252a]"} rounded-xl border shadow-lg flex flex-col overflow-hidden relative`}>
           
           {/* Thanh nút Phân Khu tối giản + Zoom controls */}
-          <div className="px-3 py-1.5 bg-[#0a0a0d] border-b border-white/[0.06] flex items-center justify-between gap-2 overflow-x-auto scrollbar-thin shrink-0">
+          <div className={`px-3 py-1.5 ${isLight ? "bg-slate-50 border-b border-slate-200 text-slate-800" : "bg-[#131418] border-b border-[#24252a] text-white"} flex items-center justify-between gap-2 overflow-x-auto scrollbar-thin shrink-0`}>
             <div className="flex items-center gap-1.5 overflow-x-auto py-0.5">
               <span className="text-[10px] font-mono text-neutral-400 font-bold shrink-0 mr-1">
                 PHÂN KHU:
@@ -465,8 +637,8 @@ export default function BarnOverview({ initialType = 'housing', lockType = false
                     onMouseLeave={() => setHoveredZone(null)}
                     className={`px-2.5 py-0.5 rounded text-[11px] font-mono font-medium transition-colors cursor-pointer border shrink-0 ${
                       isHovered
-                        ? 'bg-[#282830] text-white border-white/40 shadow-sm'
-                        : 'bg-[#141418] hover:bg-[#1e1e24] text-neutral-400 hover:text-white border-white/[0.08]'
+                        ? (isLight ? 'bg-white text-emerald-800 font-bold border-2 border-emerald-600 shadow-sm' : 'bg-[#45454a] text-white font-bold border-2 border-[#71717a] shadow-md')
+                        : (isLight ? 'bg-white hover:bg-slate-100 text-slate-700 border border-slate-300 shadow-2xs' : 'bg-[#18191d] hover:bg-[#25262c] text-neutral-400 hover:text-white border border-[#28292f] shadow-xs')
                     }`}
                   >
                     <span>{zone.shortLabel}</span>
@@ -480,7 +652,7 @@ export default function BarnOverview({ initialType = 'housing', lockType = false
               <div className="flex items-center gap-2 shrink-0">
                 <button
                   onClick={() => setShow3dModal(true)}
-                  className="px-2.5 py-1 rounded-lg text-[10px] font-mono font-bold transition-all border cursor-pointer bg-white text-black hover:bg-neutral-200 border-white flex items-center gap-1.5 shadow-sm"
+                  className={`px-2.5 py-1 rounded-lg text-[10px] font-mono font-bold transition-all cursor-pointer flex items-center gap-1.5 shadow-xs border ${isLight ? "bg-white hover:bg-slate-100 text-slate-700 border-slate-300 shadow-sm" : "border-[#28292f] bg-[#18191d] hover:bg-[#25262c] hover:border-[#71717a] text-neutral-300 hover:text-white"}`}
                   title="Xem mô phỏng 3D mặt cắt kiến trúc & video thực tế CCTV bên trong chuồng"
                 >
                   <Video className="w-3 h-3" />
@@ -490,15 +662,15 @@ export default function BarnOverview({ initialType = 'housing', lockType = false
                   onClick={() => setShowAllCoverage((prev) => !prev)}
                   className={`px-2 py-0.5 rounded text-[10px] font-mono transition-colors border cursor-pointer ${
                     showAllCoverage
-                      ? 'bg-white/20 text-white border-white/40'
-                      : 'bg-[#18181e] text-neutral-400 hover:text-white border-white/10'
+                      ? (isLight ? 'bg-white text-emerald-800 font-bold border-2 border-emerald-600 shadow-sm' : 'bg-[#45454a] text-white font-bold border-2 border-[#71717a] shadow-md')
+                      : (isLight ? 'bg-white hover:bg-slate-100 text-slate-700 border border-slate-300 shadow-2xs' : 'bg-[#18191d] hover:bg-[#25262c] text-neutral-400 hover:text-white border border-[#28292f] shadow-xs')
                   }`}
                   title="Bật/tắt lưới phủ sóng toàn bộ camera"
                 >
                   {showAllCoverage ? 'ẨN LƯỚI PHỦ' : 'LƯỚI PHỦ 100%'}
                 </button>
 
-                <div className="flex items-center bg-[#18181e] rounded border border-white/10 text-[10px] font-mono">
+                <div className={`flex items-center rounded border text-[10px] font-mono ${isLight ? "border-slate-300 bg-white text-slate-700" : "border-[#28292f] bg-[#18191d] text-white"}`}>
                   <button
                     onClick={() => setZoomLevel((prev) => Math.max(1, +(prev - 0.3).toFixed(1)))}
                     disabled={zoomLevel <= 1}
@@ -507,7 +679,7 @@ export default function BarnOverview({ initialType = 'housing', lockType = false
                   >
                     <ZoomOut className="w-2.5 h-2.5" />
                   </button>
-                  <span className="px-1.5 font-bold text-white min-w-[28px] text-center text-[10px]">
+                  <span className={`px-1.5 font-bold min-w-[28px] text-center text-[10px] ${isLight ? "text-slate-900" : "text-white"}`}>
                     {zoomLevel === 1 ? 'Fit' : `${zoomLevel}x`}
                   </span>
                   <button
@@ -531,7 +703,7 @@ export default function BarnOverview({ initialType = 'housing', lockType = false
                 style={{
                   minWidth: zoomLevel > 1 ? `${zoomLevel * 100}%` : '100%'
                 }}
-                className="w-full h-auto block select-none transition-all duration-200"
+                className={`w-full h-auto block select-none transition-all duration-200 cad-blueprint-svg ${isLight ? "cad-light" : "cad-dark"}`}
               >
                 <defs>
                   {/* Subtle Technical CAD Grid */}
@@ -545,6 +717,35 @@ export default function BarnOverview({ initialType = 'housing', lockType = false
                     <feDropShadow dx="0" dy="6" stdDeviation="12" floodColor="#000000" floodOpacity="0.95" />
                     <feDropShadow dx="0" dy="2" stdDeviation="4" floodColor="#000000" floodOpacity="0.7" />
                   </filter>
+
+                  {/* Red Glass Filter for Sick Cow Zones (Bò Bệnh Cảnh Báo Đỏ Glass) */}
+                  <filter id="redGlassGlow" x="-20%" y="-20%" width="140%" height="140%">
+                    <feDropShadow dx="0" dy="0" stdDeviation="6" floodColor="#ef4444" floodOpacity="0.9" />
+                    <feDropShadow dx="0" dy="4" stdDeviation="14" floodColor="#ef4444" floodOpacity="0.5" />
+                  </filter>
+                  <filter id="redGlassGlowActive" x="-25%" y="-25%" width="150%" height="150%">
+                    <feDropShadow dx="0" dy="0" stdDeviation="6" floodColor="#ef4444" floodOpacity="0.9" />
+                    <feDropShadow dx="0" dy="4" stdDeviation="14" floodColor="#ef4444" floodOpacity="0.5" />
+                  </filter>
+                  <filter id="orangeGlassGlowActive" x="-25%" y="-25%" width="150%" height="150%">
+                    <feDropShadow dx="0" dy="0" stdDeviation="6" floodColor="#f59e0b" floodOpacity="0.9" />
+                    <feDropShadow dx="0" dy="3" stdDeviation="12" floodColor="#f59e0b" floodOpacity="0.5" />
+                  </filter>
+                  {/* ClipPath bo tròn đúng cung mâm xoay, triệt tiêu mọi góc nhọn cắt qua vòng tròn */}
+                  <clipPath id="rotaryPlatformClip">
+                    <circle cx="920" cy="184" r="154" />
+                  </clipPath>
+                  <filter id="greenLedGlow" x="-50%" y="-50%" width="200%" height="200%">
+                    <feDropShadow dx="0" dy="0" stdDeviation="3" floodColor="#10b981" floodOpacity="0.95" />
+                  </filter>
+                  <filter id="redLedGlow" x="-50%" y="-50%" width="200%" height="200%">
+                    <feDropShadow dx="0" dy="0" stdDeviation="3.5" floodColor="#ef4444" floodOpacity="1" />
+                  </filter>
+
+                  {/* Họa tiết kính kẻ sọc kỹ thuật cho khu vực bò bệnh */}
+                  <pattern id="redGlassStripe" width="20" height="20" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
+                    <line x1="0" y1="0" x2="0" y2="20" stroke="rgba(239, 68, 68, 0.35)" strokeWidth="3" />
+                  </pattern>
 
                   {/* Boundary clip path so optical beams are sliced flush at barn exterior walls */}
                   <clipPath id="barnBoundsClip">
@@ -574,7 +775,7 @@ export default function BarnOverview({ initialType = 'housing', lockType = false
                 {barnType === 'housing' && (
                   <g>
                     {/* NỀN TOÀN NHÀ CHUỒNG (1660 x 333) */}
-                    <rect x="20" y="18" width="1660" height="333" rx="8" fill="#0c0c0c" stroke="rgba(255,255,255,0.25)" strokeWidth="1.8" />
+                    <rect x="20" y="18" width="1660" height="333" rx="8" fill={isLight ? "#f8fafc" : "#0c0c0c"} stroke={isLight ? "#cbd5e1" : "rgba(255,255,255,0.25)"} strokeWidth="1.8" />
                     <rect x="20" y="18" width="1660" height="333" fill="url(#cadGrid)" />
 
                     {/* KÍCH THƯỚC KỸ THUẬT CAD BÊN TRÊN (166.0 METERS) */}
@@ -826,16 +1027,16 @@ export default function BarnOverview({ initialType = 'housing', lockType = false
 
                     {/* Robot AGV vun cỏ tự động (DeLaval OptiDuo / Lely Juno) */}
                     <g transform="translate(780, 184.5)">
-                      <circle r="12" fill="#181818" stroke="#ffffff" strokeWidth="1.2" />
-                      <circle r="6" fill="#262626" />
-                      <circle cx="0" cy="0" r="2.2" fill="#ffffff" />
-                      <rect x="-24" y="14" width="48" height="11" rx="3" fill="#101010" stroke="rgba(255,255,255,0.2)" strokeWidth="0.6" />
-                      <text x="0" y="22" textAnchor="middle" fill="#d4d4d4" fontSize="6" fontWeight="800" fontFamily="monospace">AGV OPTIDUO</text>
+                      <circle r="12" fill={isLight ? "#f1f5f9" : "#181818"} stroke={isLight ? "#475569" : "#ffffff"} strokeWidth="1.2" />
+                      <circle r="6" fill={isLight ? "#cbd5e1" : "#262626"} />
+                      <circle cx="0" cy="0" r="2.2" fill={isLight ? "#0f172a" : "#ffffff"} />
+                      <rect x="-24" y="14" width="48" height="11" rx="3" fill={isLight ? "#ffffff" : "#101010"} stroke={isLight ? "#cbd5e1" : "rgba(255,255,255,0.2)"} strokeWidth="0.6" />
+                      <text x="0" y="22" textAnchor="middle" fill={isLight ? "#0f172a" : "#d4d4d4"} fontSize="6" fontWeight="800" fontFamily="monospace">AGV OPTIDUO</text>
                     </g>
 
                     {/* Nhãn trục giữa máng ăn TMR */}
-                    <rect x="520" y="177" width="105" height="15" rx="3" fill="#1e1e1e" stroke="rgba(255,255,255,0.18)" strokeWidth="0.7" />
-                    <text x="572" y="187.5" textAnchor="middle" fill="#ffffff" fontSize="7.5" fontWeight="800">TRỤC MÁNG ĂN TMR</text>
+                    <rect x="520" y="177" width="105" height="15" rx="3" fill={isLight ? "#ffffff" : "#1e1e1e"} stroke={isLight ? "#cbd5e1" : "rgba(255,255,255,0.18)"} strokeWidth="0.7" />
+                    <text x="572" y="187.5" textAnchor="middle" fill={isLight ? "#0f172a" : "#ffffff"} fontSize="7.5" fontWeight="800">TRỤC MÁNG ĂN TMR</text>
 
                     {/* ================================================= */}
                     {/* DÃY NAM (14.1M = 141PX · Y: 210 - 351)            */}
@@ -1033,6 +1234,96 @@ export default function BarnOverview({ initialType = 'housing', lockType = false
                       onMouseLeave={() => setHoveredZone(null)}
                     />
 
+                    {/* ==================================================== */}
+                    {/* RED GLASS LAYER: CHỈ HIỆN ĐỎ TẠI ĐÚNG PHÂN ĐOẠN/KHOANG CỦA CAMERA CÓ BÒ BỆNH */}
+                    {/* Không hiện đỏ nguyên cả dãy 166m; mỗi camera chỉ bao quát phân đoạn của nó */}
+                    {/* ==================================================== */}
+                    {activeCameras.map((cam) => {
+                      const cCows = getCowsForCamera(cam.id, cam.code);
+                      const critCow = cCows.find(c => c.severity === 'critical');
+                      const warnCow = !critCow ? cCows.find(c => c.severity === 'warning') : null;
+                      const sickCow = critCow || warnCow;
+
+                      if (!sickCow || !cam.installSpecs?.floorRect) return null;
+
+                      const { x, y, width, height } = cam.installSpecs.floorRect;
+                      const isCamSelected = selectedCam?.id === cam.id;
+                      const badgeX = cam.installSpecs?.alertBadgePos?.x ?? (x + width / 2);
+                      const badgeY = cam.installSpecs?.alertBadgePos?.y ?? (y + height / 2);
+
+                      const shortCondition = sickCow.conditionType === 'lameness'
+                        ? 'QUÈ MÓNG'
+                        : sickCow.conditionType === 'mastitis'
+                        ? 'VIÊM VÚ'
+                        : sickCow.conditionType === 'fever'
+                        ? 'SỐT CAO'
+                        : 'BỆNH';
+
+                      return (
+                        <g
+                          key={`sick-seg-${cam.id}`}
+                          className="cursor-pointer transition-all duration-200"
+                          onClick={() => {
+                            setSelectedCam(cam);
+                            handleSelectCow(sickCow);
+                          }}
+                        >
+                          {/* 1. Nền Đỏ Glass bao phủ ĐÚNG phân đoạn camera quản lý */}
+                          <rect
+                            x={x}
+                            y={y}
+                            width={width}
+                            height={height}
+                            rx={height > 60 ? 6 : 4}
+                            fill={critCow ? "rgba(239, 68, 68, 0.22)" : "rgba(245, 158, 11, 0.18)"}
+                            stroke={critCow ? "#ef4444" : "#f59e0b"}
+                            strokeWidth={isCamSelected ? 2.5 : 1.5}
+                            strokeDasharray={isCamSelected ? "none" : "6 3"}
+                            filter={isCamSelected ? "url(#redGlassGlowActive)" : "url(#redGlassGlow)"}
+                            className={isCamSelected ? "animate-pulse" : ""}
+                          />
+                          <rect
+                            x={x}
+                            y={y}
+                            width={width}
+                            height={height}
+                            rx={height > 60 ? 6 : 4}
+                            fill="url(#redGlassStripe)"
+                            opacity={isCamSelected ? 0.35 : 0.2}
+                          />
+
+                          {/* 2. Thẻ Tag Cảnh Báo Nhỏ Gọn nằm gọn trong phân đoạn của camera */}
+                          <g transform={`translate(${badgeX}, ${badgeY})`}>
+                            <rect
+                              x="-90"
+                              y="-11"
+                              width="180"
+                              height="22"
+                              rx="11"
+                              fill={critCow ? "rgba(220, 38, 38, 0.94)" : "rgba(217, 119, 6, 0.94)"}
+                              stroke={critCow ? "#fca5a5" : "#fde68a"}
+                              strokeWidth="1.2"
+                              filter="drop-shadow(0 3px 8px rgba(0,0,0,0.7))"
+                            />
+                            <circle cx="-76" cy="0" r={isCamSelected ? 3.5 : 2.5} fill="#ffffff" className={isCamSelected ? "animate-ping" : ""} />
+                            <circle cx="-76" cy="0" r="2" fill="#ffffff" />
+                            <text
+                              x="6"
+                              y="3"
+                              textAnchor="middle"
+                              fill="#ffffff"
+                              fontSize="8.5"
+                              fontWeight="800"
+                              fontFamily="monospace"
+                              letterSpacing="0.3px"
+                            >
+                              ⚠️ BÒ #{sickCow.id} ({shortCondition})
+                            </text>
+                          </g>
+                        </g>
+                      );
+                    })}
+
                     {/* ================================================= */}
                     {/* GLASS HIGHLIGHT NỔI KHỐI KHI RÊ CHUỘT VÀO KHU VỰC  */}
                     {/* ================================================= */}
@@ -1214,7 +1505,7 @@ export default function BarnOverview({ initialType = 'housing', lockType = false
                 {barnType === 'milking' && (
                   <g>
                     {/* NỀN TOÀN NHÀ TRUNG TÂM VẮT SỮA */}
-                    <rect x="20" y="18" width="1645" height="333" rx="8" fill="#080a0f" stroke="rgba(255,255,255,0.22)" strokeWidth="1.8" />
+                    <rect x="20" y="18" width="1645" height="333" rx="8" fill={isLight ? "#f8fafc" : "#080a0f"} stroke={isLight ? "#cbd5e1" : "rgba(255,255,255,0.22)"} strokeWidth="1.8" />
                     <rect x="20" y="18" width="1645" height="333" fill="url(#cadGrid)" />
 
                     {/* KÍCH THƯỚC KỸ THUẬT CAD BÊN TRÊN */}
@@ -1266,11 +1557,11 @@ export default function BarnOverview({ initialType = 'housing', lockType = false
                     {/* KHU 1: SÂN CHỜ VẮT SỮA & CỔNG DỒN BÒ TỰ ĐỘNG     */}
                     {/* ================================================= */}
                     <g>
-                      <rect x="25" y="22" width="460" height="325" rx="6" fill="#0d1017" stroke="rgba(255,255,255,0.14)" strokeWidth="1.2" />
+                      <rect x="25" y="22" width="460" height="325" rx="6" fill={isLight ? "#f8fafc" : "#0d1017"} stroke={isLight ? "#cbd5e1" : "rgba(255,255,255,0.14)"} strokeWidth="1.2" />
                       
                       {/* Badge Tên Khu Vực */}
-                      <rect x="35" y="28" width="280" height="18" rx="4" fill="#181d28" stroke="rgba(255,255,255,0.18)" strokeWidth="0.8" />
-                      <text x="45" y="41" fill="#ffffff" fontSize="9" fontWeight="800">SÂN CHỜ VẮT SỮA (24M × 18M) · 280 BÒ</text>
+                      <rect x="35" y="28" width="280" height="18" rx="4" fill={isLight ? "#f1f5f9" : "#181d28"} stroke={isLight ? "#cbd5e1" : "rgba(255,255,255,0.18)"} strokeWidth="0.8" />
+                      <text x="45" y="41" fill={isLight ? "#0f172a" : "#ffffff"} fontSize="9" fontWeight="800">SÂN CHỜ VẮT SỮA (24M × 18M) · 280 BÒ</text>
 
                       {/* Rãnh khía sàn bê tông ma sát */}
                       {Array.from({ length: 9 }).map((_, i) => (
@@ -1341,28 +1632,28 @@ export default function BarnOverview({ initialType = 'housing', lockType = false
                     {/* KHU 2: LỐI VÀO MÂM XOAY & CỬA QUÉT THẺ TAI RFID   */}
                     {/* ================================================= */}
                     <g>
-                      <rect x="495" y="145" width="160" height="110" rx="6" fill="#10141d" stroke="rgba(255,255,255,0.16)" strokeWidth="1" />
+                      <rect x="495" y="145" width="160" height="110" rx="6" fill={isLight ? "#f8fafc" : "#10141d"} stroke={isLight ? "#cbd5e1" : "rgba(255,255,255,0.16)"} strokeWidth="1" />
                       
-                      <rect x="505" y="152" width="140" height="16" rx="4" fill="#1c212d" stroke="rgba(255,255,255,0.18)" strokeWidth="0.8" />
-                      <text x="515" y="163" fill="#ffffff" fontSize="8" fontWeight="800">LỐI VÀO & ĂNG-TEN RFID</text>
+                      <rect x="505" y="152" width="140" height="16" rx="4" fill={isLight ? "#f1f5f9" : "#1c212d"} stroke={isLight ? "#cbd5e1" : "rgba(255,255,255,0.18)"} strokeWidth="0.8" />
+                      <text x="515" y="163" fill={isLight ? "#0f172a" : "#ffffff"} fontSize="8" fontWeight="800">LỐI VÀO & ĂNG-TEN RFID</text>
 
                       {/* Rào dẫn hướng thép mạ kẽm */}
-                      <path d="M 495 178 L 655 178" stroke="#6b7280" strokeWidth="2.5" />
-                      <path d="M 495 222 L 655 222" stroke="#6b7280" strokeWidth="2.5" />
+                      <path d="M 495 178 L 655 178" stroke={isLight ? "#94a3b8" : "#6b7280"} strokeWidth="2.5" />
+                      <path d="M 495 222 L 655 222" stroke={isLight ? "#94a3b8" : "#6b7280"} strokeWidth="2.5" />
 
                       {/* Đệm cao su chống trượt */}
-                      <rect x="500" y="180" width="150" height="40" fill="#181b24" stroke="rgba(255,255,255,0.06)" strokeWidth="0.8" />
+                      <rect x="500" y="180" width="150" height="40" fill={isLight ? "#ffffff" : "#181b24"} stroke={isLight ? "#cbd5e1" : "rgba(255,255,255,0.06)"} strokeWidth="0.8" />
 
                       {/* Cổng quét RFID Allflex & Cảm biến quang học */}
-                      <rect x="555" y="168" width="8" height="64" rx="2" fill="#1e1e1e" stroke="#ffffff" strokeWidth="1.2" />
-                      <line x1="559" y1="178" x2="559" y2="222" stroke="#ffffff" strokeWidth="1.5" strokeDasharray="3 2" />
-                      <circle cx="559" cy="172" r="2.5" fill="#ffffff" />
+                      <rect x="555" y="168" width="8" height="64" rx="2" fill={isLight ? "#f1f5f9" : "#1e1e1e"} stroke={isLight ? "#475569" : "#ffffff"} strokeWidth="1.2" />
+                      <line x1="559" y1="178" x2="559" y2="222" stroke={isLight ? "#64748b" : "#ffffff"} strokeWidth="1.5" strokeDasharray="3 2" />
+                      <circle cx="559" cy="172" r="2.5" fill={isLight ? "#0f172a" : "#ffffff"} />
                       
-                      <text x="572" y="196" fill="#ffffff" fontSize="7.5" fontWeight="700" fontFamily="monospace">RFID: 0.8s/con</text>
-                      <text x="572" y="208" fill="#a3a3a3" fontSize="7" fontFamily="monospace">1 con / 8.5s</text>
+                      <text x="572" y="196" fill={isLight ? "#0f172a" : "#ffffff"} fontSize="7.5" fontWeight="700" fontFamily="monospace">RFID: 0.8s/con</text>
+                      <text x="572" y="208" fill={isLight ? "#475569" : "#a3a3a3"} fontSize="7" fontFamily="monospace">1 con / 8.5s</text>
 
                       {/* Cửa hãm nhịp bước (Pacing Flapper) */}
-                      <line x1="640" y1="178" x2="628" y2="198" stroke="#737373" strokeWidth="2.5" strokeLinecap="round" />
+                      <line x1="640" y1="178" x2="628" y2="198" stroke={isLight ? "#94a3b8" : "#737373"} strokeWidth="2.5" strokeLinecap="round" />
                     </g>
 
                     {/* ================================================= */}
@@ -1371,10 +1662,10 @@ export default function BarnOverview({ initialType = 'housing', lockType = false
                     {/* ================================================= */}
                     <g id="rotary-parlor-center">
                       {/* Vành móng bê tông mâm xoay */}
-                      <circle cx="920" cy="184" r="156" fill="#0d1017" stroke="rgba(255,255,255,0.2)" strokeWidth="1.5" />
+                      <circle cx="920" cy="184" r="156" fill={isLight ? "#f1f5f9" : "#0d1017"} stroke={isLight ? "#cbd5e1" : "rgba(255,255,255,0.2)"} strokeWidth="1.5" />
                       
                       {/* Sàn xoay bê tông 72 buồng DeLaval PR3100HD */}
-                      <circle cx="920" cy="184" r="152" fill="#141822" stroke="rgba(255,255,255,0.3)" strokeWidth="2" />
+                      <circle cx="920" cy="184" r="152" fill={isLight ? "#ffffff" : "#141822"} stroke={isLight ? "#94a3b8" : "rgba(255,255,255,0.3)"} strokeWidth="2" />
                       
                       {/* Vành ray răng bánh lăn chuyển động (Gear Track) */}
                       <circle cx="920" cy="184" r="153.5" fill="none" stroke="#64748b" strokeWidth="1" strokeDasharray="3 3" />
@@ -1396,7 +1687,7 @@ export default function BarnOverview({ initialType = 'housing', lockType = false
                               y1={y1}
                               x2={x2}
                               y2={y2}
-                              stroke={isMainStall ? "rgba(255,255,255,0.45)" : "rgba(255,255,255,0.18)"}
+                              stroke={isMainStall ? (isLight ? "rgba(0,0,0,0.3)" : "rgba(255,255,255,0.45)") : (isLight ? "rgba(0,0,0,0.12)" : "rgba(255,255,255,0.18)")}
                               strokeWidth={isMainStall ? "1.4" : "0.8"}
                             />
                             {/* Máng đựng thức ăn tinh & Khóa cổ buồng */}
@@ -1404,7 +1695,7 @@ export default function BarnOverview({ initialType = 'housing', lockType = false
                               cx={920 + 104 * Math.cos(rad)}
                               cy={184 + 104 * Math.sin(rad)}
                               r="1.8"
-                              fill="#334155"
+                              fill={isLight ? "#94a3b8" : "#334155"}
                             />
                             {/* Số buồng vắt hiển thị mỗi 6 buồng */}
                             {isMainStall && (
@@ -1412,7 +1703,7 @@ export default function BarnOverview({ initialType = 'housing', lockType = false
                                 x={920 + 137 * Math.cos(rad)}
                                 y={184 + 137 * Math.sin(rad) + 2}
                                 textAnchor="middle"
-                                fill="#94a3b8"
+                                fill={isLight ? "#475569" : "#94a3b8"}
                                 fontSize="6"
                                 fontFamily="monospace"
                                 fontWeight="700"
@@ -1428,59 +1719,59 @@ export default function BarnOverview({ initialType = 'housing', lockType = false
                       <path
                         d="M 920 38 A 146 146 0 0 1 1066 184"
                         fill="none"
-                        stroke="rgba(255,255,255,0.7)"
+                        stroke={isLight ? "rgba(0,0,0,0.4)" : "rgba(255,255,255,0.7)"}
                         strokeWidth="1.8"
                         strokeDasharray="6 4"
                       />
-                      <polygon points="1066,184 1061,173 1071,173" fill="#ffffff" />
-                      <text x="1005" y="100" fill="#ffffff" fontSize="7.5" fontWeight="700" fontFamily="monospace">
+                      <polygon points="1066,184 1061,173 1071,173" fill={isLight ? "#334155" : "#ffffff"} />
+                      <text x="1005" y="100" fill={isLight ? "#334155" : "#ffffff"} fontSize="7.5" fontWeight="700" fontFamily="monospace">
                         ⟳ QUAY THUẬN (10.5P/VÒNG)
                       </text>
 
                       {/* Badge Tên Mâm Xoay */}
-                      <rect x="780" y="24" width="280" height="18" rx="4" fill="#181d28" stroke="rgba(255,255,255,0.2)" strokeWidth="0.8" />
-                      <text x="790" y="37" fill="#ffffff" fontSize="9" fontWeight="800">
-                        MÂM XOAY 72 CHỖ · DELAVAL PR3100HD (450 CON/GIỜ)
+                      <rect x="665" y="24" width="235" height="18" rx="4" fill={isLight ? "#f1f5f9" : "#181d28"} stroke={isLight ? "#cbd5e1" : "rgba(255,255,255,0.2)"} strokeWidth="0.8" />
+                      <text x="675" y="37" fill={isLight ? "#0f172a" : "#ffffff"} fontSize="8" fontWeight="800">
+                        MÂM XOAY 72 CHỖ · DELAVAL PR3100HD
                       </text>
 
                       {/* =============================================== */}
                       {/* KHU 4: HỐ THAO TÁC TRUNG TÂM (OPERATOR PIT SÂU -1.2M) */}
                       {/* =============================================== */}
                       {/* Lòng hố nhân công */}
-                      <circle cx="920" cy="184" r="94" fill="#090c12" stroke="rgba(255,255,255,0.22)" strokeWidth="1.5" />
+                      <circle cx="920" cy="184" r="94" fill={isLight ? "#f8fafc" : "#090c12"} stroke={isLight ? "#cbd5e1" : "rgba(255,255,255,0.22)"} strokeWidth="1.5" />
                       
                       {/* Vòng ống thu hồi sữa chân không Inox 316L */}
-                      <circle cx="920" cy="184" r="76" fill="none" stroke="rgba(255,255,255,0.4)" strokeWidth="1.4" strokeDasharray="6 3" />
+                      <circle cx="920" cy="184" r="76" fill="none" stroke={isLight ? "rgba(0,0,0,0.25)" : "rgba(255,255,255,0.4)"} strokeWidth="1.4" strokeDasharray="6 3" />
                       
-                      <text x="920" y="125" textAnchor="middle" fill="#64748b" fontSize="7.5" fontWeight="700" fontFamily="monospace">
+                      <text x="920" y="125" textAnchor="middle" fill={isLight ? "#475569" : "#64748b"} fontSize="7.5" fontWeight="700" fontFamily="monospace">
                         HỐ THAO TÁC TRUNG TÂM (SÂU -1.2M)
                       </text>
 
                       {/* Trạm 1: Kỹ thuật viên chuẩn bị bầu vú (Teat Prep) */}
                       <g transform="translate(805, 172)">
-                        <rect width="28" height="24" rx="3" fill="#1e2430" stroke="#64748b" strokeWidth="1" />
-                        <text x="14" y="11" textAnchor="middle" fill="#f1f5f9" fontSize="6.5" fontWeight="700">PREP</text>
-                        <text x="14" y="20" textAnchor="middle" fill="#94a3b8" fontSize="5.5">VỆ SINH VÚ</text>
+                        <rect width="28" height="24" rx="3" fill={isLight ? "#f1f5f9" : "#1e2430"} stroke={isLight ? "#cbd5e1" : "#64748b"} strokeWidth="1" />
+                        <text x="14" y="11" textAnchor="middle" fill={isLight ? "#0f172a" : "#f1f5f9"} fontSize="6.5" fontWeight="700">PREP</text>
+                        <text x="14" y="20" textAnchor="middle" fill={isLight ? "#475569" : "#94a3b8"} fontSize="5.5">VỆ SINH VÚ</text>
                       </g>
 
                       {/* Trạm 2: Kỹ thuật viên gắn giác hút (Cluster Attachment) */}
                       {/* Cụm thiết bị gắn giác hút */}
                       <g transform="translate(845, 172)">
-                        <rect width="28" height="24" rx="3" fill="#141822" stroke="rgba(255,255,255,0.25)" strokeWidth="1" />
-                        <text x="14" y="11" textAnchor="middle" fill="#ffffff" fontSize="6.5" fontWeight="700">ATTACH</text>
-                        <text x="14" y="20" textAnchor="middle" fill="#94a3b8" fontSize="5.5">GẮN CỐC</text>
+                        <rect width="28" height="24" rx="3" fill={isLight ? "#f1f5f9" : "#141822"} stroke={isLight ? "#cbd5e1" : "rgba(255,255,255,0.25)"} strokeWidth="1" />
+                        <text x="14" y="11" textAnchor="middle" fill={isLight ? "#0f172a" : "#ffffff"} fontSize="6.5" fontWeight="700">ATTACH</text>
+                        <text x="14" y="20" textAnchor="middle" fill={isLight ? "#475569" : "#94a3b8"} fontSize="5.5">GẮN CỐC</text>
                       </g>
 
                       {/* Màn hình cảm ứng giám sát vắt sữa */}
-                      <rect x="895" y="174" width="24" height="20" rx="3" fill="#141822" stroke="rgba(255,255,255,0.3)" strokeWidth="1.2" />
-                      <circle cx="907" cy="181" r="2.5" fill="#ffffff" />
-                      <text x="907" y="191" textAnchor="middle" fill="#cbd5e1" fontSize="5.5" fontWeight="800">TOUCH</text>
+                      <rect x="895" y="174" width="24" height="20" rx="3" fill={isLight ? "#f1f5f9" : "#141822"} stroke={isLight ? "#cbd5e1" : "rgba(255,255,255,0.3)"} strokeWidth="1.2" />
+                      <circle cx="907" cy="181" r="2.5" fill={isLight ? "#0f172a" : "#ffffff"} />
+                      <text x="907" y="191" textAnchor="middle" fill={isLight ? "#475569" : "#cbd5e1"} fontSize="5.5" fontWeight="800">TOUCH</text>
 
                       {/* Đầu vòi xịt sát trùng sau vắt (Post-Dipping) */}
                       <g transform="translate(980, 215)">
-                        <path d="M 0 0 L 15 10" stroke="rgba(255,255,255,0.4)" strokeWidth="2.5" strokeLinecap="round" />
-                        <circle cx="15" cy="10" r="3.5" fill="#ffffff" />
-                        <text x="22" y="13" fill="#ffffff" fontSize="6.5" fontWeight="700">POST-DIP</text>
+                        <path d="M 0 0 L 15 10" fill="none" stroke={isLight ? "rgba(0,0,0,0.4)" : "rgba(255,255,255,0.4)"} strokeWidth="2.5" strokeLinecap="round" />
+                        <circle cx="15" cy="10" r="3.5" fill={isLight ? "#334155" : "#ffffff"} />
+                        <text x="22" y="13" fill={isLight ? "#0f172a" : "#ffffff"} fontSize="6.5" fontWeight="700">POST-DIP</text>
                       </g>
                     </g>
 
@@ -1488,37 +1779,37 @@ export default function BarnOverview({ initialType = 'housing', lockType = false
                     {/* KHU 5: HÀNH LANG LỐI RA & SOI DÁNG ĐI AI (POSE)   */}
                     {/* ================================================= */}
                     <g>
-                      <rect x="1100" y="150" width="540" height="195" rx="6" fill="#0d1017" stroke="rgba(255,255,255,0.14)" strokeWidth="1" />
+                      <rect x="1100" y="150" width="540" height="195" rx="6" fill={isLight ? "#f8fafc" : "#0d1017"} stroke={isLight ? "#cbd5e1" : "rgba(255,255,255,0.14)"} strokeWidth="1" />
                       
                       {/* Header Badge */}
-                      <rect x="1110" y="156" width="320" height="18" rx="4" fill="#181c26" stroke="rgba(255,255,255,0.18)" strokeWidth="0.8" />
-                      <text x="1120" y="168" fill="#ffffff" fontSize="8.5" fontWeight="800">
+                      <rect x="1175" y="156" width="330" height="18" rx="4" fill={isLight ? "#f1f5f9" : "#181c26"} stroke={isLight ? "#cbd5e1" : "rgba(255,255,255,0.18)"} strokeWidth="0.8" />
+                      <text x="1185" y="168" fill={isLight ? "#0f172a" : "#ffffff"} fontSize="8.5" fontWeight="800">
                         HÀNH LANG LỐI RA · SOI DÁNG ĐI AI (POSE GAIT 18-KEYPOINTS)
                       </text>
 
                       {/* Cầu dốc bước xuống từ mâm xoay */}
-                      <path d="M 1065 195 L 1105 195 L 1105 240 L 1065 240 Z" fill="#141722" stroke="rgba(255,255,255,0.2)" strokeWidth="1" />
-                      <text x="1085" y="220" textAnchor="middle" fill="#94a3b8" fontSize="6.5" fontWeight="700">RAMP RA</text>
+                      <path d="M 1065 195 L 1105 195 L 1105 240 L 1065 240 Z" fill={isLight ? "#e2e8f0" : "#141722"} stroke={isLight ? "#cbd5e1" : "rgba(255,255,255,0.2)"} strokeWidth="1" />
+                      <text x="1085" y="220" textAnchor="middle" fill={isLight ? "#475569" : "#94a3b8"} fontSize="6.5" fontWeight="700">RAMP RA</text>
 
                       {/* Vị trí Camera AI Soi Dáng Đi */}
-                      <rect x="1118" y="202" width="55" height="36" rx="3" fill="#181d2a" stroke="rgba(255,255,255,0.3)" strokeWidth="1" />
-                      <text x="1145" y="218" textAnchor="middle" fill="#ffffff" fontSize="7" fontWeight="800" fontFamily="monospace">AI GAIT</text>
-                      <text x="1145" y="228" textAnchor="middle" fill="#94a3b8" fontSize="6">POSE 18-KP</text>
+                      <rect x="1118" y="202" width="55" height="36" rx="3" fill={isLight ? "#f1f5f9" : "#181d2a"} stroke={isLight ? "#cbd5e1" : "rgba(255,255,255,0.3)"} strokeWidth="1" />
+                      <text x="1145" y="218" textAnchor="middle" fill={isLight ? "#0f172a" : "#ffffff"} fontSize="7" fontWeight="800" fontFamily="monospace">AI GAIT</text>
+                      <text x="1145" y="228" textAnchor="middle" fill={isLight ? "#475569" : "#94a3b8"} fontSize="6">POSE 18-KP</text>
 
                       {/* Trục chính: Bò khỏe đi qua Hố nhúng móng về Chuồng Nuôi */}
-                      <line x1="1175" y1="220" x2="1620" y2="220" stroke="rgba(255,255,255,0.25)" strokeWidth="2.5" />
+                      <line x1="1175" y1="220" x2="1620" y2="220" stroke={isLight ? "#94a3b8" : "rgba(255,255,255,0.25)"} strokeWidth="2.5" />
                       
                       {/* Hố nhúng móng khử trùng chăm sóc chân */}
-                      <rect x="1225" y="205" width="180" height="30" rx="4" fill="#121622" stroke="rgba(255,255,255,0.2)" strokeWidth="1" />
-                      <text x="1315" y="223" textAnchor="middle" fill="#cbd5e1" fontSize="7.5" fontWeight="700">
+                      <rect x="1225" y="205" width="180" height="30" rx="4" fill={isLight ? "#f1f5f9" : "#121622"} stroke={isLight ? "#cbd5e1" : "rgba(255,255,255,0.2)"} strokeWidth="1" />
+                      <text x="1315" y="223" textAnchor="middle" fill={isLight ? "#1e293b" : "#cbd5e1"} fontSize="7.5" fontWeight="700">
                         HỐ NHÚNG MÓNG KHỬ TRÙNG (CHĂM SÓC GUỐC)
                       </text>
-                      <text x="1510" y="224" fill="#ffffff" fontSize="8" fontWeight="800">▶ VỀ CHUỒNG NUÔI</text>
+                      <text x="1510" y="224" fill={isLight ? "#0f172a" : "#ffffff"} fontSize="8" fontWeight="800">▶ VỀ CHUỒNG NUÔI</text>
 
                       {/* Lối rẽ riêng vào Khu Khám Thú Y & Chăm Sóc Móng T-02 */}
-                      <path d="M 1195 205 L 1235 178 L 1400 178" stroke="rgba(255,255,255,0.4)" strokeWidth="1.5" strokeDasharray="4 2" />
-                      <rect x="1255" y="168" width="220" height="18" rx="3" fill="#1a1e28" stroke="rgba(255,255,255,0.25)" strokeWidth="0.8" />
-                      <text x="1265" y="180" fill="#ffffff" fontSize="7.5" fontWeight="700">
+                      <path d="M 1195 205 L 1235 178 L 1400 178" fill="none" stroke={isLight ? "#64748b" : "rgba(255,255,255,0.4)"} strokeWidth="1.5" strokeDasharray="4 2" />
+                      <rect x="1255" y="168" width="220" height="18" rx="3" fill={isLight ? "#f1f5f9" : "#1a1e28"} stroke={isLight ? "#cbd5e1" : "rgba(255,255,255,0.25)"} strokeWidth="0.8" />
+                      <text x="1265" y="180" fill={isLight ? "#0f172a" : "#ffffff"} fontSize="7.5" fontWeight="700">
                         ▶ LỐI RẼ: KHU KHÁM THÚ Y & GỌT MÓNG T-02
                       </text>
                     </g>
@@ -1527,42 +1818,41 @@ export default function BarnOverview({ initialType = 'housing', lockType = false
                     {/* KHU 6: KHU VỰC CÁCH LY THÚ Y & KIỂM TRA MÓNG T-02 */}
                     {/* ================================================= */}
                     <g>
-                      <rect x="1100" y="22" width="540" height="120" rx="6" fill="#0b0e14" stroke="rgba(255,255,255,0.18)" strokeWidth="1.2" />
+                      <rect x="1100" y="22" width="540" height="120" rx="6" fill={isLight ? "#f8fafc" : "#0b0e14"} stroke={isLight ? "#cbd5e1" : "rgba(255,255,255,0.18)"} strokeWidth="1.2" />
                       
                       {/* Header Badge */}
-                      <rect x="1110" y="28" width="310" height="18" rx="4" fill="#181d28" stroke="rgba(255,255,255,0.2)" strokeWidth="0.8" />
-                      <text x="1120" y="41" fill="#ffffff" fontSize="8.5" fontWeight="800">
+                      <rect x="1110" y="26" width="260" height="18" rx="4" fill={isLight ? "#f1f5f9" : "#181d28"} stroke={isLight ? "#cbd5e1" : "rgba(255,255,255,0.2)"} strokeWidth="0.8" />
+                      <text x="1120" y="38" fill={isLight ? "#0f172a" : "#ffffff"} fontSize="8" fontWeight="800">
                         KHU CÁCH LY THÚ Y & KIỂM TRA MÓNG T-02
                       </text>
 
                       {/* Ô Khám Thú Y #1 (Chuyên gọt móng & điều trị chân) */}
                       <g transform="translate(1130, 52)">
-                        <rect width="180" height="68" rx="6" fill="#141822" stroke="rgba(255,255,255,0.18)" strokeWidth="1" />
-                        <rect x="10" y="8" width="90" height="18" rx="3" fill="#1c2230" stroke="rgba(255,255,255,0.2)" strokeWidth="0.8" />
-                        <text x="55" y="20" textAnchor="middle" fill="#ffffff" fontSize="7" fontWeight="700">Ô KHÁM #1 · GỌT MÓNG</text>
-                        <text x="15" y="42" fill="#cbd5e1" fontSize="7.5" fontWeight="600">Bò #VN-8842 (Gait 3.8)</text>
-                        <text x="15" y="55" fill="#94a3b8" fontSize="6.5" fontFamily="monospace">Đang chờ xử lý chân sau phải</text>
+                        <rect width="180" height="68" rx="6" fill={isLight ? "#ffffff" : "#141822"} stroke={isLight ? "#cbd5e1" : "rgba(255,255,255,0.18)"} strokeWidth="1" />
+                        <rect x="10" y="8" width="90" height="18" rx="3" fill={isLight ? "#f1f5f9" : "#1c2230"} stroke={isLight ? "#cbd5e1" : "rgba(255,255,255,0.2)"} strokeWidth="0.8" />
+                        <text x="55" y="20" textAnchor="middle" fill={isLight ? "#0f172a" : "#ffffff"} fontSize="7" fontWeight="700">Ô KHÁM #1 · GỌT MÓNG</text>
+                        <text x="15" y="42" fill={isLight ? "#1e293b" : "#cbd5e1"} fontSize="7.5" fontWeight="600">Bò #VN-8842 (Gait 3.8)</text>
+                        <text x="15" y="55" fill={isLight ? "#475569" : "#94a3b8"} fontSize="6.5" fontFamily="monospace">Đang chờ xử lý chân sau phải</text>
                       </g>
 
                       {/* Ô Khám Thú Y #2 (Theo dõi thể trạng & phục hồi) */}
                       <g transform="translate(1330, 52)">
-                        <rect width="180" height="68" rx="6" fill="#141822" stroke="rgba(255,255,255,0.18)" strokeWidth="1" />
-                        <rect x="10" y="8" width="105" height="18" rx="3" fill="#1c2230" stroke="rgba(255,255,255,0.2)" strokeWidth="0.8" />
-                        <text x="62" y="20" textAnchor="middle" fill="#ffffff" fontSize="7" fontWeight="700">Ô KHÁM #2 · PHỤC HỒI</text>
-                        <text x="15" y="42" fill="#cbd5e1" fontSize="7.5" fontWeight="600">Đệm cát dưỡng chân</text>
-                        <text x="15" y="55" fill="#94a3b8" fontSize="6.5" fontFamily="monospace">Giám sát camera 24/7</text>
+                        <rect width="180" height="68" rx="6" fill={isLight ? "#ffffff" : "#141822"} stroke={isLight ? "#cbd5e1" : "rgba(255,255,255,0.18)"} strokeWidth="1" />
+                        <rect x="10" y="8" width="105" height="18" rx="3" fill={isLight ? "#f1f5f9" : "#1c2230"} stroke={isLight ? "#cbd5e1" : "rgba(255,255,255,0.2)"} strokeWidth="0.8" />
+                        <text x="62" y="20" textAnchor="middle" fill={isLight ? "#0f172a" : "#ffffff"} fontSize="7" fontWeight="700">Ô KHÁM #2 · PHỤC HỒI</text>
+                        <text x="15" y="42" fill={isLight ? "#1e293b" : "#cbd5e1"} fontSize="7.5" fontWeight="600">Đệm cát dưỡng chân</text>
+                        <text x="15" y="55" fill={isLight ? "#475569" : "#94a3b8"} fontSize="6.5" fontFamily="monospace">Giám sát camera 24/7</text>
                       </g>
 
                       {/* Trạm dụng cụ & Bàn gióng cố định thú y */}
                       <g transform="translate(1530, 52)">
-                        <rect width="90" height="68" rx="6" fill="#141822" stroke="rgba(255,255,255,0.18)" strokeWidth="1" />
-                        <text x="45" y="25" textAnchor="middle" fill="#cbd5e1" fontSize="7" fontWeight="700">BÀN GIÓNG</text>
-                        <text x="45" y="38" textAnchor="middle" fill="#94a3b8" fontSize="6.5">CỐ ĐỊNH BÒ</text>
-                        <text x="45" y="54" textAnchor="middle" fill="#64748b" fontSize="6">THÚ Y CA 1</text>
+                        <rect width="90" height="68" rx="6" fill={isLight ? "#ffffff" : "#141822"} stroke={isLight ? "#cbd5e1" : "rgba(255,255,255,0.18)"} strokeWidth="1" />
+                        <text x="45" y="25" textAnchor="middle" fill={isLight ? "#1e293b" : "#cbd5e1"} fontSize="7" fontWeight="700">BÀN GIÓNG</text>
+                        <text x="45" y="38" textAnchor="middle" fill={isLight ? "#475569" : "#94a3b8"} fontSize="6.5">CỐ ĐỊNH BÒ</text>
+                        <text x="45" y="54" textAnchor="middle" fill={isLight ? "#64748b" : "#64748b"} fontSize="6">THÚ Y CA 1</text>
                       </g>
                     </g>
-
-                    {/* ================================================= */}
+{/* ================================================= */}
                     {/* KHU VỰC TƯƠNG TÁC RÊ CHUỘT (HITBOXES CHUỒNG VẮT)   */}
                     {/* ================================================= */}
                     {/* Hitbox 1: Sân chờ & Cổng dồn đàn */}
@@ -1629,6 +1919,109 @@ export default function BarnOverview({ initialType = 'housing', lockType = false
                       onMouseEnter={() => setHoveredZone(MILKING_BARN_ZONES[5])}
                       onMouseLeave={() => setHoveredZone(null)}
                     />
+
+                    {/* ==================================================== */}
+                    {/* RED GLASS LAYER: PHÂN TÁCH LÀM 2 LỚP - NỀN SÀN Ở DƯỚI, THẺ BADGE Ở TRÊN CÙNG */}
+                    {/* Triệt tiêu 100% hiện tượng khối đỏ/cam đè lên thẻ cảnh báo vàng */}
+                    {/* ==================================================== */}
+                    {/* LỚP 1: CÁC KHỐI PHỦ SÀN (NẰM DƯỚI, TỰ BO CUNG MÂM XOAY, CÁCH NHAU KHE HỞ 35PX) */}
+                    <g id="milking-sick-floor-blocks">
+                      {activeCameras.map((cam) => {
+                        const cCows = getCowsForCamera(cam.id, cam.code);
+                        const critCow = cCows.find(c => c.severity === 'critical');
+                        const warnCow = !critCow ? cCows.find(c => c.severity === 'warning') : null;
+                        const sickCow = critCow || warnCow;
+
+                        if (!sickCow || !cam.installSpecs?.floorRect) return null;
+
+                        const { x, y, width, height } = cam.installSpecs.floorRect;
+                        const isCamSelected = selectedCam?.id === cam.id;
+                        const isRotary = cam.id === 'm-cam-3' || cam.id === 'm-cam-4';
+
+                        return (
+                          <rect
+                            key={`sick-floor-rect-${cam.id}`}
+                            x={x}
+                            y={y}
+                            width={width}
+                            height={height}
+                            rx={6}
+                            fill={critCow ? "rgba(239, 68, 68, 0.16)" : "rgba(245, 158, 11, 0.13)"}
+                            stroke={critCow ? "#ef4444" : "#f59e0b"}
+                            strokeWidth={isCamSelected ? 2 : 1.2}
+                            strokeDasharray={isCamSelected ? "none" : "6 3"}
+                            filter={isCamSelected ? (critCow ? "url(#redGlassGlowActive)" : "url(#orangeGlassGlowActive)") : "none"}
+                            className={isCamSelected ? "animate-pulse" : ""}
+                            clipPath={isRotary ? "url(#rotaryPlatformClip)" : undefined}
+                            style={{ cursor: 'pointer' }}
+                            onClick={() => {
+                              setSelectedCam(cam);
+                              handleSelectCow(sickCow);
+                            }}
+                          />
+                        );
+                      })}
+                    </g>
+
+                    {/* LỚP 2: THẺ CẢNH BÁO BÒ BỆNH (NẰM TRÊN CÙNG, KHÔNG BAO GIỜ BỊ KHỐI NÀO ĐÈ LÊN) */}
+                    <g id="milking-sick-badges">
+                      {activeCameras.map((cam) => {
+                        const cCows = getCowsForCamera(cam.id, cam.code);
+                        const critCow = cCows.find(c => c.severity === 'critical');
+                        const warnCow = !critCow ? cCows.find(c => c.severity === 'warning') : null;
+                        const sickCow = critCow || warnCow;
+
+                        if (!sickCow || !cam.installSpecs?.floorRect) return null;
+
+                        const isCamSelected = selectedCam?.id === cam.id;
+                        const fixedPos = MILKING_ALERT_BADGE_POS[cam.id];
+                        const badgeX = fixedPos?.x ?? cam.installSpecs?.alertBadgePos?.x ?? (cam.installSpecs.floorRect.x + cam.installSpecs.floorRect.width / 2);
+                        const badgeY = fixedPos?.y ?? cam.installSpecs?.alertBadgePos?.y ?? (cam.installSpecs.floorRect.y + cam.installSpecs.floorRect.height / 2);
+
+                        const shortCondition = sickCow.conditionType === 'mastitis'
+                          ? 'VIÊM VÚ'
+                          : sickCow.conditionType === 'lameness'
+                          ? 'MÓNG GUỐC'
+                          : 'BỆNH';
+
+                        return (
+                          <g
+                            key={`sick-badge-${cam.id}`}
+                            transform={`translate(${badgeX}, ${badgeY})`}
+                            className="cursor-pointer transition-all duration-200"
+                            onClick={() => {
+                              setSelectedCam(cam);
+                              handleSelectCow(sickCow);
+                            }}
+                          >
+                            <rect
+                              x="-73"
+                              y="-10"
+                              width="146"
+                              height="20"
+                              rx="10"
+                              fill={critCow ? "rgba(220, 38, 38, 0.96)" : "rgba(217, 119, 6, 0.96)"}
+                              stroke={critCow ? "#fca5a5" : "#fde68a"}
+                              strokeWidth="1.2"
+                              filter="drop-shadow(0 3px 8px rgba(0,0,0,0.85))"
+                            />
+                            <circle cx="-59" cy="0" r={isCamSelected ? 3 : 2.2} fill="#ffffff" className={isCamSelected ? "animate-ping" : ""} />
+                            <circle cx="-59" cy="0" r="1.8" fill="#ffffff" />
+                            <text
+                              x="6"
+                              y="3"
+                              textAnchor="middle"
+                              fill="#ffffff"
+                              fontSize="8"
+                              fontWeight="800"
+                              fontFamily="monospace"
+                            >
+                              ⚠️ BÒ #${sickCow.id} (${shortCondition})
+                            </text>
+                          </g>
+                        );
+                      })}
+                    </g>
 
                     {/* ================================================= */}
                     {/* GLASS HIGHLIGHT NỔI KHỐI KHI RÊ CHUỘT (MILKING)  */}
@@ -1862,17 +2255,17 @@ export default function BarnOverview({ initialType = 'housing', lockType = false
                       {/* 1. Chân đế gắn cột thép / dầm nóc */}
                       <circle
                         r="6.5"
-                        fill="#1a1a1a"
-                        stroke="#525252"
+                        fill={isLight ? "#e2e8f0" : "#1a1a1a"}
+                        stroke={isLight ? "#94a3b8" : "#525252"}
                         strokeWidth="1.4"
                       />
-                      <circle cx="-3" cy="-3" r="0.8" fill="#888888" />
-                      <circle cx="3" cy="-3" r="0.8" fill="#888888" />
-                      <circle cx="0" cy="3.5" r="0.8" fill="#888888" />
+                      <circle cx="-3" cy="-3" r="0.8" fill={isLight ? "#64748b" : "#888888"} />
+                      <circle cx="3" cy="-3" r="0.8" fill={isLight ? "#64748b" : "#888888"} />
+                      <circle cx="0" cy="3.5" r="0.8" fill={isLight ? "#64748b" : "#888888"} />
                       <circle
                         r="2.8"
-                        fill="#2c2c2c"
-                        stroke="#999999"
+                        fill={isLight ? "#cbd5e1" : "#2c2c2c"}
+                        stroke={isLight ? "#64748b" : "#999999"}
                         strokeWidth="0.8"
                       />
 
@@ -1885,7 +2278,7 @@ export default function BarnOverview({ initialType = 'housing', lockType = false
                           width="6"
                           height="4"
                           rx="1"
-                          fill="#4a4a4a"
+                          fill={isLight ? "#cbd5e1" : "#4a4a4a"}
                         />
 
                         {/* Thân camera hình trụ bo viền kỹ thuật (Đối xứng qua trục Y=0) */}
@@ -1895,10 +2288,10 @@ export default function BarnOverview({ initialType = 'housing', lockType = false
                           width="22"
                           height="13"
                           rx="2"
-                          fill={isHovered ? "#2b2b2b" : "#171717"}
-                          stroke={isHovered ? "#ffffff" : "#6e6e6e"}
+                          fill={isHovered ? (isLight ? "#ffffff" : "#2b2b2b") : (isLight ? "#f8fafc" : "#171717")}
+                          stroke={isHovered ? (isLight ? "#0f172a" : "#ffffff") : (isLight ? "#94a3b8" : "#6e6e6e")}
                           strokeWidth="1.2"
-                          filter="drop-shadow(0 3px 6px rgba(0,0,0,0.9))"
+                          filter={isLight ? "drop-shadow(0 2px 4px rgba(0,0,0,0.15))" : "drop-shadow(0 3px 6px rgba(0,0,0,0.9))"}
                         />
 
                         {/* Vành bảo vệ phía ngoài đối xứng */}
@@ -1909,7 +2302,7 @@ export default function BarnOverview({ initialType = 'housing', lockType = false
                           height="15"
                           rx="1.5"
                           fill="none"
-                          stroke={isHovered ? "#ffffff" : "#444444"}
+                          stroke={isHovered ? (isLight ? "#0f172a" : "#ffffff") : (isLight ? "#cbd5e1" : "#444444")}
                           strokeWidth="0.8"
                         />
 
@@ -1920,8 +2313,8 @@ export default function BarnOverview({ initialType = 'housing', lockType = false
                           width="3.5"
                           height="11"
                           rx="1.2"
-                          fill="#0a0a0a"
-                          stroke={isHovered ? "#ffffff" : "#555555"}
+                          fill={isLight ? "#334155" : "#0a0a0a"}
+                          stroke={isHovered ? (isLight ? "#0f172a" : "#ffffff") : (isLight ? "#64748b" : "#555555")}
                           strokeWidth="0.9"
                         />
 
@@ -1930,31 +2323,32 @@ export default function BarnOverview({ initialType = 'housing', lockType = false
                           cx="33.5"
                           cy="0"
                           r="2.6"
-                          fill="#080808"
-                          stroke="#333333"
+                          fill={isLight ? "#0f172a" : "#080808"}
+                          stroke={isLight ? "#475569" : "#333333"}
                           strokeWidth="0.7"
                         />
                         <circle
                           cx="33.5"
                           cy="0"
                           r="1.4"
-                          fill="#181818"
+                          fill={isLight ? "#1e293b" : "#181818"}
                         />
 
                         {/* Đèn LED hồng ngoại nhìn đêm đối xứng */}
-                        <circle cx="32.5" cy="-3.5" r="0.6" fill="#888888" opacity="0.9" />
-                        <circle cx="32.5" cy="3.5" r="0.6" fill="#888888" opacity="0.9" />
+                        <circle cx="32.5" cy="-3.5" r="0.6" fill={isLight ? "#64748b" : "#888888"} opacity="0.9" />
+                        <circle cx="32.5" cy="3.5" r="0.6" fill={isLight ? "#64748b" : "#888888"} opacity="0.9" />
 
-                        {/* Đèn LED báo trạng thái nguồn */}
+                        {/* Đèn LED báo trạng thái nguồn & kết nối */}
                         <circle
                           cx="13"
                           cy="0"
-                          r="1.2"
-                          fill="#ffffff"
+                          r="1.4"
+                          fill={cam.status === 'offline' || cam.status === 'error' ? "#ef4444" : "#10b981"}
+                          filter={cam.status === 'offline' || cam.status === 'error' ? "url(#redLedGlow)" : "url(#greenLedGlow)"}
                         />
                       </g>
 
-                      {/* 3. Tag nhãn Camera gọn gàng, căn theo thân cam, KHÔNG CHE CHỮ KHU VỰC */}
+                      {/* 3. Tag nhãn Camera gọn gàng: Chấm Xanh khi kết nối ổn định, Chấm Đỏ khi mất kết nối/lỗi */}
                       {(() => {
                         const isVertical = cam.pos2d.dirAngle === 90 || cam.pos2d.dirAngle === 270;
                         let tagOffsetX = 0;
@@ -1962,11 +2356,20 @@ export default function BarnOverview({ initialType = 'housing', lockType = false
                         if (isVertical) {
                           tagOffsetX = 24;
                           tagOffsetY = 0;
+                        } else if (cam.code === 'CAM V-05' || cam.id === 'm-cam-5') {
+                          tagOffsetX = 12;
+                          tagOffsetY = -18;
+                        } else if (cam.code === 'CAM V-02' || cam.id === 'm-cam-2') {
+                          tagOffsetX = 0;
+                          tagOffsetY = -18;
                         } else {
                           const isPointingWest = cam.pos2d.dirAngle > 90 && cam.pos2d.dirAngle < 270;
                           tagOffsetX = isPointingWest ? 20 : -20;
                           tagOffsetY = cam.pos2d.y < 50 ? 18 : -18;
                         }
+                        const isCamError = cam.status === 'offline' || cam.status === 'error';
+                        const dotColor = isCamError ? "#ef4444" : "#10b981";
+
                         return (
                           <g transform={`translate(${tagOffsetX}, ${tagOffsetY})`}>
                             <rect
@@ -1975,23 +2378,32 @@ export default function BarnOverview({ initialType = 'housing', lockType = false
                               width="46"
                               height="17"
                               rx="8.5"
-                              fill={isSelected ? "#ffffff" : isHovered ? "#2b2b2b" : "#141414"}
-                              stroke={isSelected ? "#ffffff" : isHovered ? "rgba(255,255,255,0.8)" : "rgba(255,255,255,0.25)"}
+                              fill={isSelected ? (isLight ? "#e2e8f0" : "#38383e") : isHovered ? (isLight ? "#f1f5f9" : "#25262c") : (isLight ? "#ffffff" : "#131418")}
+                              stroke={isSelected ? (isLight ? "#475569" : "#71717a") : isHovered ? (isLight ? "#94a3b8" : "rgba(255,255,255,0.4)") : (isLight ? "#cbd5e1" : "rgba(255,255,255,0.2)")}
                               strokeWidth={isSelected ? 2 : isHovered ? 1.5 : 1.1}
                               filter="drop-shadow(0 3px 6px rgba(0,0,0,0.9))"
                             />
+                            {/* Vòng hào quang phát sáng của chấm trạng thái kết nối */}
                             <circle
                               cx="-14"
                               cy="0"
-                              r="2.2"
-                              fill={isSelected ? "#000000" : isHovered ? "#ffffff" : "#a3a3a3"}
-                              className={isHovered || isSelected ? "animate-pulse" : ""}
+                              r={isCamError ? "5" : "4"}
+                              fill={dotColor}
+                              opacity={isCamError ? "0.45" : "0.25"}
+                              className={isCamError ? "animate-ping" : "animate-pulse"}
+                            />
+                            {/* Chấm tròn trạng thái kết nối: XANH nếu ổn định, ĐỎ nếu mất kết nối/lỗi */}
+                            <circle
+                              cx="-14"
+                              cy="0"
+                              r="2.3"
+                              fill={dotColor}
                             />
                             <text
                               x="3.5"
                               y="3"
                               textAnchor="middle"
-                              fill={isSelected ? "#000000" : "#ffffff"}
+                              fill={isSelected ? (isLight ? "#0f172a" : "#ffffff") : (isLight ? "#1e293b" : "#f1f5f9")}
                               fontSize="9"
                               fontWeight="800"
                               fontFamily="monospace"
@@ -2009,7 +2421,7 @@ export default function BarnOverview({ initialType = 'housing', lockType = false
             </div>
 
           {/* Thanh trạng thái nhỏ ở đáy sơ đồ 2D */}
-          <div className="px-3 py-1 bg-[#0a0a0d] border-t border-white/[0.05] flex items-center justify-between text-[11px] font-mono text-neutral-400 shrink-0">
+          <div className={`px-3 py-1 ${isLight ? "bg-slate-50 border-t border-slate-200 text-slate-600" : "bg-[#131418] border-t border-[#24252a] text-neutral-400"} flex items-center justify-between text-[11px] font-mono shrink-0`}>
             <div className="flex items-center gap-2 truncate">
               {hoveredZone ? (
                 <>
@@ -2020,8 +2432,11 @@ export default function BarnOverview({ initialType = 'housing', lockType = false
                 </>
               ) : hoveredCam ? (
                 <>
-                  <span className="w-1.5 h-1.5 rounded-full bg-white animate-pulse shrink-0" />
+                  <span className={`w-1.5 h-1.5 rounded-full shrink-0 ${hoveredCam.status === 'offline' || hoveredCam.status === 'error' ? 'bg-rose-500 animate-ping' : 'bg-emerald-400 animate-pulse'}`} />
                   <span className="text-white font-bold">{hoveredCam.code}</span>
+                  <span className={`text-[10px] font-bold px-1.5 py-0.2 rounded font-mono ${hoveredCam.status === 'offline' ? 'bg-rose-500/20 text-rose-300 border border-rose-500/40' : hoveredCam.status === 'error' ? 'bg-rose-500/20 text-rose-300 border border-rose-500/40' : 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/40'}`}>
+                    {hoveredCam.status === 'offline' ? 'MẤT KẾT NỐI (OFFLINE)' : hoveredCam.status === 'error' ? 'LỖI RTSP TIMEOUT' : 'KẾT NỐI ỔN ĐỊNH'}
+                  </span>
                   <span className="text-neutral-500">·</span>
                   <span className="text-white font-sans">{hoveredCam.name}</span>
                   <span className="text-neutral-500">|</span>
@@ -2029,15 +2444,18 @@ export default function BarnOverview({ initialType = 'housing', lockType = false
                 </>
               ) : selectedCam ? (
                 <>
-                  <span className="w-1.5 h-1.5 rounded-full bg-white shrink-0" />
+                  <span className={`w-1.5 h-1.5 rounded-full shrink-0 ${selectedCam.status === 'offline' || selectedCam.status === 'error' ? 'bg-rose-500 animate-ping' : 'bg-emerald-400'}`} />
                   <span className="text-neutral-300">Đang chọn: <strong className="text-white font-mono">{selectedCam.code}</strong> ({selectedCam.name})</span>
+                  <span className={`text-[10px] font-bold px-1.5 py-0.2 rounded ml-1 font-mono ${selectedCam.status === 'offline' ? 'bg-rose-500/20 text-rose-300 border border-rose-500/40' : selectedCam.status === 'error' ? 'bg-rose-500/20 text-rose-300 border border-rose-500/40' : 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/40'}`}>
+                    {selectedCam.status === 'offline' ? 'OFFLINE' : selectedCam.status === 'error' ? 'LỖI RTSP' : 'ONLINE 100%'}
+                  </span>
                   <span className="text-neutral-600 hidden sm:inline">|</span>
                   <span className="text-neutral-500 text-[10.5px] hidden sm:inline">Click vào camera khác trên sơ đồ để chuyển góc quan sát</span>
                 </>
               ) : null}
             </div>
             <span className="text-neutral-500 text-[10px] hidden md:inline shrink-0">
-              {activeCameras.length} CAMERA AI · HÀNH LANG CỰ LY 27M & MÁNG NƯỚC CROSSOVER
+              {activeCameras.length} CAMERA AI · HÀNH LANG ĂN & MÁNG NƯỚC CROSSOVER
             </span>
           </div>
 
@@ -2049,16 +2467,29 @@ export default function BarnOverview({ initialType = 'housing', lockType = false
         <div className="w-full grid grid-cols-12 gap-2.5 pb-2 shrink-0">
           
           {/* CỘT 1: DƯỚI TRÁI - CAMERA TRỰC TIẾP (4 COLS) */}
-          <div className="col-span-12 lg:col-span-4 h-[440px] bg-[#101014] rounded-xl border border-white/[0.08] flex flex-col overflow-hidden shadow-lg">
+          <div className={`col-span-12 lg:col-span-4 h-[460px] ${isLight ? "bg-white border-slate-200" : "bg-[#111215] border-[#24252a]"} rounded-xl border shadow-lg flex flex-col overflow-hidden`}>
             {/* Header Cột Trái */}
-            <div className="px-3 py-2 bg-[#141418] border-b border-white/[0.06] flex items-center justify-between shrink-0">
+            <div className={`px-3 py-2 ${isLight ? "bg-slate-50 border-b border-slate-200 text-slate-900" : "bg-[#141519] border-b border-[#24252a] text-white"} flex items-center justify-between shrink-0`}>
               <div className="flex items-center gap-2 min-w-0">
-                <span className="w-2 h-2 rounded-full bg-white animate-pulse shrink-0" />
-                <span className="text-xs font-bold text-white font-mono uppercase truncate">
+                <span className={`w-2 h-2 rounded-full shrink-0 ${selectedCam.status === 'offline' || selectedCam.status === 'error' ? 'bg-rose-500 animate-ping' : 'bg-emerald-400 animate-pulse'}`} />
+                <span className={`text-xs font-bold font-mono uppercase truncate ${isLight ? "text-slate-900" : "text-white"}`}>
                   {selectedCam.code}: {selectedCam.name}
                 </span>
+                {(selectedCam.status === 'offline' || selectedCam.status === 'error') && (
+                  <span className="px-1.5 py-0.5 rounded bg-rose-500/20 text-rose-300 border border-rose-500/40 text-[9.5px] font-mono font-bold">
+                    {selectedCam.status === 'offline' ? 'OFFLINE' : 'LỖI RTSP'}
+                  </span>
+                )}
               </div>
-              <div className="flex items-center gap-2 shrink-0">
+              <div className="flex items-center gap-1.5 shrink-0">
+                <button
+                  onClick={() => setShowAiSettingsModal(true)}
+                  className="px-2 py-0.5 rounded bg-emerald-500/10 hover:bg-emerald-500/20 text-emerald-400 border border-emerald-500/30 text-[10px] font-mono font-bold flex items-center gap-1 cursor-pointer transition-colors shadow-sm"
+                  title="Cài đặt AI: Chế độ 4-in-1 / Detect / Pose & Tùy chọn hiển thị"
+                >
+                  <Sliders className="w-3 h-3 text-emerald-400" />
+                  <span className="hidden sm:inline">CÀI ĐẶT AI</span>
+                </button>
                 <button
                   onClick={() => setIsMuted(!isMuted)}
                   className="p-1 rounded bg-[#1e1e24] text-neutral-400 hover:text-white cursor-pointer transition-colors"
@@ -2067,58 +2498,93 @@ export default function BarnOverview({ initialType = 'housing', lockType = false
                   {isMuted ? <VolumeX className="w-3.5 h-3.5" /> : <Volume2 className="w-3.5 h-3.5" />}
                 </button>
                 <span className="text-[10px] font-mono px-1.5 py-0.5 rounded bg-white/10 text-neutral-200">
-                  1080P · 30FPS
+                  {aiConfig.imgsz}P · {aiConfig.turboMode ? '60FPS' : '30FPS'}
                 </span>
               </div>
             </div>
 
-            {/* Video Player chuẩn CCTV công nghiệp */}
-            <div className="relative flex-1 bg-black flex items-center justify-center overflow-hidden min-h-[200px]">
-              <video
-                key={selectedCam.id + selectedCam.streamUrl}
-                src={selectedCam.streamUrl}
-                autoPlay
-                loop
-                muted={isMuted}
-                playsInline
-                className="w-full h-full object-cover"
-              />
+              {/* Video Player chuẩn CCTV công nghiệp với Overlay Bounding Box tương tác */}
+              <div className="relative flex-1 bg-black flex items-center justify-center overflow-hidden min-h-[220px]">
+                <video
+                  ref={mainCamVideoRef}
+                  key={selectedCam.id + selectedCam.streamUrl}
+                  src={selectedCam.streamUrl}
+                  autoPlay
+                  loop
+                  muted={isMuted}
+                  playsInline
+                  onTimeUpdate={(e) => {
+                    const t = e.currentTarget.currentTime;
+                    setAiVideoTime(t);
+                    // Đồng bộ thời gian phát chuẩn khung hình với luồng AI ở Cột 3
+                    if (aiVideoRef.current && Math.abs(aiVideoRef.current.currentTime - t) > 0.3) {
+                      aiVideoRef.current.currentTime = t;
+                    }
+                  }}
+                  className={`w-full h-full object-cover transition-opacity duration-300 ${
+                    aiConfig.viewMode === 'black_canvas' ? 'filter contrast-125 brightness-90' : 'opacity-100'
+                  }`}
+                />
+
+              {/* Offline Overlay if Camera Disconnected */}
+              {(selectedCam.status === 'offline' || selectedCam.status === 'error') && (
+                <div className="absolute inset-0 z-30 bg-[#0d0e12]/92 backdrop-blur-md flex flex-col items-center justify-center p-6 text-center">
+                  <div className="w-14 h-14 rounded-2xl bg-rose-500/10 border border-rose-500/40 flex items-center justify-center mb-3">
+                    <span className="w-4 h-4 rounded-full bg-rose-500 animate-ping" />
+                  </div>
+                  <span className="text-rose-400 font-mono font-bold text-sm tracking-wider uppercase mb-1">
+                    {selectedCam.status === 'offline' ? 'MẤT KẾT NỐI CAMERA (OFFLINE)' : 'LỖI TÍN HIỆU RTSP TIMEOUT'}
+                  </span>
+                  <span className="text-neutral-400 text-xs max-w-sm font-sans mb-4">
+                    {selectedCam.status === 'offline' 
+                      ? `Camera ${selectedCam.code} mất tín hiệu cấp nguồn PoE. Vui lòng kiểm tra switch hoặc cáp mạng Cat6.`
+                      : `Camera ${selectedCam.code} không phản hồi gói tin luồng video. Vui lòng thử khởi động lại kết nối.`}
+                  </span>
+                  <button
+                    onClick={() => showActionToast(`Đang gửi tín hiệu Ping kiểm tra lại Camera ${selectedCam.code}...`)}
+                    className="px-4 py-1.5 rounded-lg bg-[#25262c] hover:bg-[#34353c] border border-[#71717a] text-white text-xs font-mono font-bold transition-all shadow cursor-pointer"
+                  >
+                    🔄 THỬ KẾT NỐI LẠI (PING RECONNECT)
+                  </button>
+                </div>
+              )}
 
               {/* HUD Header Overlay */}
               <div className="absolute top-2 left-2 right-2 flex items-center justify-between pointer-events-none z-10">
-                <div className="px-2 py-0.5 rounded bg-black/80 backdrop-blur border border-white/10 text-[10px] font-mono text-white flex items-center gap-1.5 shadow-sm">
-                  <span className="w-1.5 h-1.5 rounded-full bg-white animate-pulse" />
-                  <span>RTSP LIVE · CAMERA AI</span>
+                <div className={`px-2 py-0.5 rounded backdrop-blur border text-[10px] font-mono flex items-center gap-1.5 shadow-sm ${
+                  isLight ? "bg-white/95 border-slate-300 text-slate-800 font-bold" : "bg-black/80 border-white/10 text-white"
+                }`}>
+                  <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse" />
+                  <span>RTSP LIVE · LUỒNG CAMERA GỐC (RAW FEED)</span>
                 </div>
-                <div className="px-2 py-0.5 rounded bg-black/80 backdrop-blur border border-white/10 text-[10px] font-mono text-neutral-300">
-                  ORIN NPU: 12ms · 94.8%
+                <div className={`px-2 py-0.5 rounded backdrop-blur border text-[10px] font-mono ${
+                  isLight ? "bg-white/95 border-slate-300 text-slate-700 font-semibold" : "bg-black/80 border-white/10 text-neutral-300"
+                }`}>
+                  CAMERA THỰC TẾ · KHÔNG VẼ AI
                 </div>
               </div>
 
-              {/* Target info bar at bottom of camera feed */}
-              {activeCow && (
-                <div className="absolute bottom-2 left-2 right-2 p-2 rounded bg-black/85 backdrop-blur border border-white/10 flex items-center justify-between text-xs font-mono pointer-events-none z-10 shadow-md">
-                  <div className="flex items-center gap-2 truncate">
-                    <span className="px-1.5 py-0.5 rounded bg-white text-black font-extrabold text-[10px]">
-                      #{activeCow.id}
-                    </span>
-                    <span className="text-white text-[11px] font-bold truncate">
-                      {activeCow.conditionTitle}
-                    </span>
-                  </div>
-                  <span className={`px-2 py-0.5 rounded text-[9px] font-bold uppercase shrink-0 ${
-                    activeCow.severity === 'critical' ? 'bg-rose-500/20 text-rose-300 border border-rose-500/40' :
-                    activeCow.severity === 'warning' ? 'bg-amber-500/20 text-amber-300 border border-amber-500/40' :
-                    'bg-emerald-500/20 text-emerald-300 border border-emerald-500/40'
-                  }`}>
-                    {activeCow.severity === 'critical' ? 'BỆNH' : activeCow.severity === 'warning' ? 'NGHI NGỜ' : 'ỔN ĐỊNH'}
-                  </span>
-                </div>
-              )}
+              {/* Clean Camera View: AI bounding boxes are rendered directly by YOLO on video stream */}
+              {/* Invisible click targets so user can click on any cow directly to zoom Column 3 */}
+              {cowsInCam.map((cow) => (
+                <div
+                  key={cow.id}
+                  onClick={() => handleSelectCow(cow)}
+                  style={{
+                    left: `${cow.boxCoords.x}%`,
+                    top: `${cow.boxCoords.y}%`,
+                    width: `${cow.boxCoords.w}%`,
+                    height: `${cow.boxCoords.h}%`,
+                  }}
+                  className="absolute cursor-pointer z-10 hover:ring-1 hover:ring-emerald-400/50 rounded"
+                  title={`Click để soi phóng to Bò #${cow.id} (${cow.conditionTitle})`}
+                />
+              ))}
+
             </div>
 
             {/* Dải chuyển nhanh 16 Camera (Loại bỏ hoàn toàn scrollbar ngang thô) */}
-            <div className="p-2 bg-[#0a0a0d] border-t border-white/[0.06] flex items-center gap-1.5 overflow-x-auto no-scrollbar shrink-0">
+            <div className={`p-2 ${isLight ? "bg-slate-50 border-t border-slate-200" : "bg-[#131418] border-t border-[#24252a]"} flex items-center gap-1.5 overflow-x-auto no-scrollbar shrink-0`}>
               <span className="text-[10px] font-mono text-neutral-400 shrink-0 font-bold mr-0.5">
                 CAM:
               </span>
@@ -2136,24 +2602,26 @@ export default function BarnOverview({ initialType = 'housing', lockType = false
                       const cows = getCowsForCamera(c.id, c.code);
                       if (cows.length > 0) {
                         const priority = cows.find(cow => cow.severity === 'critical') || cows.find(cow => cow.severity === 'warning') || cows[0];
-                        setSelectedCowId(priority.id);
+                        handleSelectCow(priority);
                       }
                     }}
                     className={`px-2 py-1 rounded text-[11px] font-mono font-bold transition-all cursor-pointer border flex items-center gap-1 shrink-0 ${
                       isCurrent
-                        ? 'bg-white/20 text-white border-white/50 shadow-sm'
-                        : 'bg-[#141418] hover:bg-[#1e1e24] text-neutral-300 border-white/[0.08]'
+                        ? (isLight ? 'bg-white text-emerald-800 font-bold border-2 border-emerald-600 shadow-md ring-1 ring-emerald-500/20' : 'bg-[#45454a] text-white font-bold border-2 border-[#71717a] shadow-md')
+                        : (isLight ? 'bg-white hover:bg-slate-100 text-slate-700 border border-slate-300 shadow-2xs' : 'bg-[#18191d] hover:bg-[#25262c] text-neutral-400 hover:text-white border border-[#28292f] shadow-xs')
                     }`}
                     title={`${c.code}: ${c.name}`}
                   >
-                    {hasCrit ? (
-                      <span className="w-1.5 h-1.5 rounded-full bg-rose-500 animate-pulse" />
-                    ) : hasWarn ? (
-                      <span className="w-1.5 h-1.5 rounded-full bg-amber-400" />
-                    ) : (
-                      <span className="w-1.5 h-1.5 rounded-full bg-neutral-600" />
-                    )}
+                    {/* Chấm kết nối camera: XANH nếu ổn định, ĐỎ nếu mất kết nối/lỗi */}
+                    <span className={`w-1.5 h-1.5 rounded-full shrink-0 ${
+                      c.status === 'offline' || c.status === 'error'
+                        ? 'bg-rose-500 animate-ping'
+                        : 'bg-emerald-500 shadow-[0_0_5px_#10b981]'
+                    }`} />
                     <span>{c.code}</span>
+                    {hasCrit && (
+                      <span className="w-1.5 h-1.5 rounded-full bg-rose-500 animate-pulse ml-0.5" title="Có bò bệnh" />
+                    )}
                   </button>
                 );
               })}
@@ -2161,14 +2629,16 @@ export default function BarnOverview({ initialType = 'housing', lockType = false
           </div>
 
           {/* CỘT 2: DƯỚI GIỮA - THỐNG KÊ & DANH SÁCH BÒ TRONG CAM (4 COLS) */}
-          <div className="col-span-12 lg:col-span-4 h-[440px] bg-[#101014] rounded-xl border border-white/[0.08] flex flex-col overflow-hidden shadow-lg">
+          <div className={`col-span-12 lg:col-span-4 h-[460px] ${isLight ? "bg-white border-slate-200" : "bg-[#111215] border-[#24252a]"} rounded-xl border shadow-lg flex flex-col overflow-hidden`}>
             {/* Header Cột Giữa */}
-            <div className="px-3 py-2 bg-[#141418] border-b border-white/[0.06] flex items-center justify-between shrink-0">
+            <div className={`px-3 py-2 border-b flex items-center justify-between shrink-0 shadow-xs ${
+              isLight ? "bg-slate-50 border-slate-200 text-slate-900" : "border-[#24252a] bg-[#141519] text-white"
+            }`}>
               <div className="flex items-center gap-2">
-                <span className="text-xs font-bold text-white font-mono uppercase">
+                <span className={`text-xs font-bold font-mono uppercase ${isLight ? "text-slate-900" : "text-white"}`}>
                   BÒ TRONG TẦM QUÉT
                 </span>
-                <span className="text-[10px] font-mono px-1.5 py-0.5 rounded bg-white/10 text-neutral-300">
+                <span className={`text-[10px] font-mono px-1.5 py-0.5 rounded ${isLight ? "bg-slate-200 text-slate-700" : "bg-white/10 text-neutral-300"}`}>
                   {cowsInCam.length} CON
                 </span>
               </div>
@@ -2178,22 +2648,22 @@ export default function BarnOverview({ initialType = 'housing', lockType = false
             </div>
 
             {/* Dải tổng hợp thông số sức khỏe trong camera */}
-            <div className="px-3 py-2 bg-[#0c0c10] border-b border-white/[0.04] grid grid-cols-3 gap-2 shrink-0 text-center font-mono text-[11px]">
-              <div className="p-1.5 rounded bg-rose-950/20 border border-rose-500/25">
-                <div className="text-[9.5px] text-rose-400 uppercase font-bold">BỆNH</div>
-                <div className="text-base font-bold text-rose-300 mt-0.5">
+            <div className={`px-3 py-2 ${isLight ? "bg-slate-50/80 border-b border-slate-200" : "bg-[#0e0f12] border-b border-[#24252a]"} grid grid-cols-3 gap-2 shrink-0 text-center font-mono text-[11px]`}>
+              <div className={`p-1.5 rounded ${isLight ? "bg-rose-50 border border-rose-200 text-rose-800" : "bg-rose-950/20 border border-rose-500/25"}`}>
+                <div className={`text-[9.5px] uppercase font-bold ${isLight ? "text-rose-600" : "text-rose-400"}`}>BỆNH</div>
+                <div className={`text-base font-bold mt-0.5 ${isLight ? "text-rose-700" : "text-rose-300"}`}>
                   {cowsInCam.filter(c => c.severity === 'critical').length}
                 </div>
               </div>
-              <div className="p-1.5 rounded bg-amber-950/20 border border-amber-500/25">
-                <div className="text-[9.5px] text-amber-400 uppercase font-bold">NGHI NGỜ</div>
-                <div className="text-base font-bold text-amber-300 mt-0.5">
+              <div className={`p-1.5 rounded ${isLight ? "bg-amber-50 border border-amber-200 text-amber-800" : "bg-amber-950/20 border border-amber-500/25"}`}>
+                <div className={`text-[9.5px] uppercase font-bold ${isLight ? "text-amber-600" : "text-amber-400"}`}>NGHI NGỜ</div>
+                <div className={`text-base font-bold mt-0.5 ${isLight ? "text-amber-700" : "text-amber-300"}`}>
                   {cowsInCam.filter(c => c.severity === 'warning').length}
                 </div>
               </div>
-              <div className="p-1.5 rounded bg-emerald-950/20 border border-emerald-500/25">
-                <div className="text-[9.5px] text-emerald-400 uppercase font-bold">ỔN ĐỊNH</div>
-                <div className="text-base font-bold text-emerald-300 mt-0.5">
+              <div className={`p-1.5 rounded ${isLight ? "bg-emerald-50 border border-emerald-200 text-emerald-800" : "bg-emerald-950/20 border border-emerald-500/25"}`}>
+                <div className={`text-[9.5px] uppercase font-bold ${isLight ? "text-emerald-600" : "text-emerald-400"}`}>ỔN ĐỊNH</div>
+                <div className={`text-base font-bold mt-0.5 ${isLight ? "text-emerald-700" : "text-emerald-300"}`}>
                   {cowsInCam.filter(c => c.severity === 'normal').length}
                 </div>
               </div>
@@ -2201,26 +2671,40 @@ export default function BarnOverview({ initialType = 'housing', lockType = false
 
             {/* Danh sách cá thể bò tinh gọn, không bị cắt đứt thẻ */}
             <div className="flex-1 p-2 space-y-1.5 overflow-y-auto no-scrollbar min-h-0">
-              {cowsInCam.map((cow) => {
+              {cowsInCam.map((cow, idx) => {
                 const isTarget = activeCow?.id === cow.id;
+                const codeNum = cow.codeIndex || (idx + 1);
                 return (
                   <div
                     key={cow.id}
-                    onClick={() => setSelectedCowId(cow.id)}
+                    onClick={() => handleSelectCow(cow)}
                     className={`p-2 rounded-lg border cursor-pointer transition-all ${
                       isTarget
-                        ? 'bg-[#1e1e28] border-white/50 shadow-md translate-x-0.5'
+                        ? (isLight
+                            ? 'bg-emerald-50 border-emerald-500 shadow-md translate-x-0.5 ring-2 ring-emerald-500/30 text-slate-900'
+                            : 'bg-[#2a2b30] border-2 border-[#71717a] shadow-md translate-x-0.5 ring-1 ring-white/10 text-white')
                         : cow.severity === 'critical'
-                        ? 'bg-[#161214] border-rose-500/30 hover:bg-[#1e1418] hover:border-rose-400/50'
+                        ? (isLight
+                            ? 'bg-rose-50 border-rose-200 hover:bg-rose-100/60 hover:border-rose-300 text-slate-900'
+                            : 'bg-[#161214] border-rose-500/30 hover:bg-[#1e1418] hover:border-rose-400/50 text-white')
                         : cow.severity === 'warning'
-                        ? 'bg-[#161410] border-amber-500/30 hover:bg-[#1e1a12] hover:border-amber-400/50'
-                        : 'bg-[#121216] border-white/[0.06] hover:bg-[#181820] hover:border-white/20'
+                        ? (isLight
+                            ? 'bg-amber-50 border-amber-200 hover:bg-amber-100/60 hover:border-amber-300 text-slate-900'
+                            : 'bg-[#161410] border-amber-500/30 hover:bg-[#1e1a12] hover:border-amber-400/50 text-white')
+                        : (isLight
+                            ? 'bg-white border-slate-200 hover:bg-slate-50 hover:border-slate-300 text-slate-900'
+                            : 'bg-[#121216] border-white/[0.06] hover:bg-[#181820] hover:border-white/20 text-white')
                     }`}
                   >
-                    {/* Hàng 1: Mã bò + RFID + Badge phân loại */}
+                    {/* Hàng 1: Mã thứ tự (Mã 01, Mã 02...) + Mã bò + RFID + Badge phân loại */}
                     <div className="flex items-center justify-between gap-1 mb-1">
                       <div className="flex items-center gap-1.5">
-                        <span className="font-mono font-bold text-xs text-white">
+                        <span className={`px-1.5 py-0.2 rounded text-[10px] font-mono font-extrabold uppercase ${
+                          isTarget ? (isLight ? 'bg-emerald-600 text-white font-bold shadow-xs' : 'bg-[#52525b] text-white font-bold border border-[#71717a]') : (isLight ? 'bg-slate-200 text-slate-800 font-bold' : 'bg-[#18191d] text-neutral-400 border border-[#28292f]')
+                        }`}>
+                          MÃ {codeNum < 10 ? `0${codeNum}` : codeNum}
+                        </span>
+                        <span className={`font-mono font-bold text-xs ${isLight ? "text-slate-900" : "text-white"}`}>
                           #{cow.id}
                         </span>
                         <span className="text-[9.5px] font-mono text-neutral-500">
@@ -2241,27 +2725,28 @@ export default function BarnOverview({ initialType = 'housing', lockType = false
 
                     {/* Hàng 2: Triệu chứng & thông số cốt lõi */}
                     <div className="flex items-center justify-between text-xs">
-                      <span className="font-semibold text-neutral-200 truncate pr-2">
+                      <span className={`font-semibold text-xs truncate pr-2 ${isLight ? "text-slate-800" : "text-neutral-200"}`}>
                         {cow.conditionTitle}
                       </span>
                       <div className="flex items-center gap-1.5 text-[10.5px] font-mono shrink-0">
                         <span className={cow.bodyTemp > 39.5 ? 'text-rose-400 font-bold' : 'text-neutral-300'}>{cow.bodyTemp}°C</span>
                         <span className="text-neutral-600">·</span>
-                        <span className={cow.locomotionScore > 2.5 ? 'text-amber-400 font-bold' : 'text-neutral-300'}>Điểm {cow.locomotionScore}</span>
+                        <span className={cow.locomotionScore > 2.5 ? 'text-rose-400 font-bold' : 'text-neutral-300'}>Điểm {cow.locomotionScore}</span>
                       </div>
                     </div>
 
-                    {/* Hàng 3: Chi tiết rút gọn & Trạng thái soi */}
+                    {/* Hàng 3: Chi tiết rút gọn & Trạng thái phóng to soi */}
                     <div className="mt-1 pt-1 border-t border-white/[0.04] flex items-center justify-between text-[10px] text-neutral-400">
                       <span className="truncate pr-2">{cow.affectedPartLabel}</span>
                       {isTarget ? (
-                        <span className="text-white font-bold font-mono text-[9.5px] flex items-center gap-0.5 shrink-0">
-                          <span>ĐANG SOI</span>
-                          <ArrowRight className="w-2.5 h-2.5 text-emerald-400" />
+                        <span className="text-neutral-200 font-bold font-mono text-[9.5px] flex items-center gap-1 shrink-0">
+                          <span>ĐANG XEM CHI TIẾT</span>
+                          <Maximize2 className="w-2.5 h-2.5" />
                         </span>
                       ) : (
-                        <span className="text-neutral-500 hover:text-neutral-300 text-[9.5px] shrink-0 font-mono">
-                          Soi AI ↗
+                        <span className="text-neutral-400 hover:text-white text-[9.5px] shrink-0 font-mono flex items-center gap-0.5">
+                          <span>Chi tiết bệnh</span>
+                          <ArrowRight className="w-2.5 h-2.5" />
                         </span>
                       )}
                     </div>
@@ -2271,131 +2756,224 @@ export default function BarnOverview({ initialType = 'housing', lockType = false
             </div>
           </div>
 
-          {/* CỘT 3: DƯỚI PHẢI - AI CHẨN ĐOÁN LÂM SÀNG & HÀNH ĐỘNG (4 COLS - KHÔNG CUỘN) */}
-          <div className="col-span-12 lg:col-span-4 h-[440px] bg-[#101014] rounded-xl border border-white/[0.08] flex flex-col overflow-hidden shadow-lg">
+          {/* CỘT 3: DƯỚI PHẢI - AI CHẨN ĐOÁN LÂM SÀNG & HÀNH ĐỘNG (4 COLS - HÌNH CHỮ NHẬT ĐỒNG BỘ CỘT 1) */}
+          <div className={`col-span-12 lg:col-span-4 h-[460px] ${isLight ? "bg-white border-slate-200" : "bg-[#111215] border-[#24252a]"} rounded-xl border shadow-lg flex flex-col overflow-hidden`}>
             {/* Header Cột Phải */}
-            <div className="px-3 py-2 bg-[#141418] border-b border-white/[0.06] flex items-center justify-between shrink-0">
+            <div className={`px-3 py-2 border-b flex items-center justify-between shrink-0 shadow-xs ${
+              isLight ? "bg-slate-50 border-slate-200 text-slate-900" : "border-[#24252a] bg-[#141519] text-white"
+            }`}>
               <div className="flex items-center gap-2 min-w-0">
-                <span className="text-xs font-bold text-white font-mono uppercase truncate">
-                  AI CHẨN ĐOÁN: BÒ #{activeCow?.id}
+                <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse shrink-0" />
+                <span className={`text-xs font-bold font-mono uppercase truncate ${isLight ? "text-slate-900" : "text-white"}`}>
+                  AI CHẨN ĐOÁN: MÃ {activeCow?.codeIndex ? (activeCow.codeIndex < 10 ? `0${activeCow.codeIndex}` : activeCow.codeIndex) : '01'} · BÒ #{activeCow?.id}
                 </span>
               </div>
               {activeCow && (
-                <span className={`px-2 py-0.5 rounded text-[9.5px] font-mono font-bold uppercase shrink-0 ${
-                  activeCow.severity === 'critical'
-                    ? 'bg-rose-500/20 text-rose-300 border border-rose-500/40'
-                    : activeCow.severity === 'warning'
-                    ? 'bg-amber-500/20 text-amber-300 border border-amber-500/40'
-                    : 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/40'
-                }`}>
-                  {activeCow.conditionType === 'mastitis' ? 'CĂNG VÚ' : activeCow.conditionType === 'lameness' ? 'QUÈ MÓNG' : activeCow.conditionType === 'fever' ? 'SỐT CAO' : 'THEO DÕI'}
-                </span>
+                <div className="flex items-center gap-1.5 shrink-0">
+                  <span className={`px-2 py-0.5 rounded text-[9.5px] font-mono font-bold uppercase ${
+                    activeCow.severity === 'critical'
+                      ? 'bg-rose-500/20 text-rose-300 border border-rose-500/40'
+                      : activeCow.severity === 'warning'
+                      ? 'bg-amber-500/20 text-amber-300 border border-amber-500/40'
+                      : 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/40'
+                  }`}>
+                    {activeCow.conditionType === 'mastitis' ? 'CĂNG VÚ' : activeCow.conditionType === 'lameness' ? 'QUÈ MÓNG' : activeCow.conditionType === 'fever' ? 'SỐT CAO' : 'THEO DÕI'}
+                  </span>
+                  <span className="text-[10px] font-mono px-1.5 py-0.5 rounded bg-emerald-500/10 text-emerald-300 border border-emerald-500/30">
+                    AI DETECT · ZOOM {aiZoomLevel}x
+                  </span>
+                </div>
               )}
             </div>
 
             {activeCow ? (
-              <div className="flex-1 flex flex-col justify-between p-2.5 overflow-hidden min-h-0 gap-2">
-                {/* Khung Video Phân tích AI bám sát cá thể */}
-                <div className="relative h-[145px] bg-black rounded-lg overflow-hidden border border-white/10 shrink-0">
+              <>
+                {/* Khung Video Phóng to Bounding Box hình chữ nhật tỷ lệ chuẩn (Khớp 100% với khung Video Cột 1) */}
+                <div className="relative flex-1 bg-black flex items-center justify-center overflow-hidden min-h-[220px]">
                   <video
-                    key={activeCow.id + activeCow.cropVideoUrl}
-                    src={activeCow.cropVideoUrl}
+                    ref={aiVideoRef}
+                    key={activeCow.id + (activeCow.cropVideoUrl || selectedCam.aiStreamUrl || selectedCam.streamUrl)}
+                    src={activeCow.cropVideoUrl || selectedCam.aiStreamUrl || selectedCam.streamUrl}
                     autoPlay
                     loop
                     muted
                     playsInline
-                    className="w-full h-full object-cover"
+                    onTimeUpdate={(e) => setAiVideoTime(e.currentTarget.currentTime)}
+                    style={{
+                      width: '100%',
+                      height: '100%',
+                      objectFit: 'cover',
+                      transformOrigin: `${focal.x}% ${focal.y}%`,
+                      transform: `scale(${aiZoomLevel})`,
+                      transition: 'transform 0.4s cubic-bezier(0.16, 1, 0.3, 1), transform-origin 0.25s ease-out',
+                      willChange: 'transform, transform-origin'
+                    }}
                   />
 
-                  {/* Khung ngắm CAD 4 góc technical */}
-                  <div className="absolute inset-2 border border-white/20 rounded pointer-events-none">
-                    <div className="absolute top-0 left-0 w-2.5 h-2.5 border-t-2 border-l-2 border-white" />
-                    <div className="absolute top-0 right-0 w-2.5 h-2.5 border-t-2 border-r-2 border-white" />
-                    <div className="absolute bottom-0 left-0 w-2.5 h-2.5 border-b-2 border-l-2 border-white" />
-                    <div className="absolute bottom-0 right-0 w-2.5 h-2.5 border-b-2 border-r-2 border-white" />
+                  {/* Khung ngắm CAD 4 góc technical & Crosshair định vị tâm con bò */}
+                  {aiZoomLevel > 1.05 && (
+                    <div className="absolute inset-4 border border-emerald-400/40 rounded pointer-events-none transition-all">
+                      <div className="absolute -top-1 -left-1 w-3.5 h-3.5 border-t-2 border-l-2 border-emerald-400" />
+                      <div className="absolute -top-1 -right-1 w-3.5 h-3.5 border-t-2 border-r-2 border-emerald-400" />
+                      <div className="absolute -bottom-1 -left-1 w-3.5 h-3.5 border-b-2 border-l-2 border-emerald-400" />
+                      <div className="absolute -bottom-1 -right-1 w-3.5 h-3.5 border-b-2 border-r-2 border-emerald-400" />
+                      
+                      {/* Reticle center crosshair */}
+                      <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-5 h-5 opacity-70">
+                        <div className="absolute top-1/2 left-0 right-0 h-[1px] bg-emerald-400" />
+                        <div className="absolute left-1/2 top-0 bottom-0 w-[1px] bg-emerald-400" />
+                      </div>
+                    </div>
+                  )}
+
+                  {/* Top HUD Controls: Zoom Level & Play/Pause */}
+                  <div className="absolute top-2 left-2 right-2 flex items-center justify-between z-10 pointer-events-auto">
+                    <div className={`px-2 py-0.5 rounded backdrop-blur border text-[10px] font-mono flex items-center gap-1.5 shadow-sm ${
+                      isLight ? "bg-white/95 border-emerald-400 text-emerald-800 font-semibold" : "bg-black/80 border-emerald-500/30 text-emerald-300"
+                    }`}>
+                      <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-ping" />
+                      <span className="font-bold">AI DETECT BBOX: {aiZoomLevel}x</span>
+                      <span className={isLight ? "text-slate-400" : "text-neutral-500"}>|</span>
+                      <span className={isLight ? "text-slate-900 font-bold" : "text-white font-bold"}>{aiConfig.mode === 'all_in_one' ? '4-IN-1' : aiConfig.mode.toUpperCase()}</span>
+                      <span className={isLight ? "text-slate-400" : "text-neutral-500"}>|</span>
+                      <span>{activeCow.detectionTag || `Cow #${activeCow.id}`}</span>
+                    </div>
+
+                    <div className={`flex items-center gap-1 backdrop-blur p-0.5 rounded border ${
+                      isLight ? "bg-white/95 border-slate-300 shadow-xs" : "bg-black/80 border-white/10"
+                    }`}>
+                      <button
+                        onClick={() => setAiZoomLevel(activeCow.zoomScale || 3.8)}
+                        className={`px-2 py-0.5 rounded text-[9px] font-mono font-bold transition-all cursor-pointer ${
+                          aiZoomLevel >= 3.0 && aiZoomLevel <= 4.5
+                            ? (isLight ? 'bg-emerald-600 text-white font-bold shadow-xs' : 'bg-[#45454a] text-white font-bold border border-[#71717a] shadow-sm')
+                            : (isLight ? 'bg-slate-100 hover:bg-slate-200 text-slate-700 border border-slate-200' : 'bg-[#18191d] hover:bg-[#25262c] text-neutral-400 hover:text-white border border-[#28292f]')
+                        }`}
+                        title="Phóng to theo Bounding Box (3.5x - 3.8x)"
+                      >
+                        BOX {activeCow.zoomScale || 3.8}x
+                      </button>
+                      <button
+                        onClick={() => setAiZoomLevel(5.2)}
+                        className={`px-2 py-0.5 rounded text-[9px] font-mono font-bold transition-all cursor-pointer ${
+                          aiZoomLevel === 5.2
+                            ? (isLight ? 'bg-emerald-600 text-white font-bold shadow-xs' : 'bg-[#45454a] text-white font-bold border border-[#71717a] shadow-sm')
+                            : (isLight ? 'bg-slate-100 hover:bg-slate-200 text-slate-700 border border-slate-200' : 'bg-[#18191d] hover:bg-[#25262c] text-neutral-400 hover:text-white border border-[#28292f]')
+                        }`}
+                        title="Siêu cận cảnh dáng đi/khớp chân (5.2x)"
+                      >
+                        5.2x
+                      </button>
+                      <button
+                        onClick={() => setAiZoomLevel(1.0)}
+                        className={`px-2 py-0.5 rounded text-[9px] font-mono font-bold transition-all cursor-pointer ${
+                          aiZoomLevel === 1.0
+                            ? (isLight ? 'bg-emerald-600 text-white font-bold shadow-xs' : 'bg-[#45454a] text-white font-bold border border-[#71717a] shadow-sm')
+                            : (isLight ? 'bg-slate-100 hover:bg-slate-200 text-slate-700 border border-slate-200' : 'bg-[#18191d] hover:bg-[#25262c] text-neutral-400 hover:text-white border border-[#28292f]')
+                        }`}
+                        title="Xem toàn cảnh camera không zoom (1.0x)"
+                      >
+                        1.0x
+                      </button>
+                      <button
+                        onClick={() => {
+                          if (!aiVideoRef.current) return;
+                          if (isAiVideoPlaying) {
+                            aiVideoRef.current.pause();
+                            mainCamVideoRef.current?.pause();
+                            setIsAiVideoPlaying(false);
+                          } else {
+                            aiVideoRef.current.play().catch(() => {});
+                            mainCamVideoRef.current?.play().catch(() => {});
+                            setIsAiVideoPlaying(true);
+                          }
+                        }}
+                        className={`p-1 rounded cursor-pointer ${
+                          isLight ? "text-slate-600 hover:text-slate-900 hover:bg-slate-100" : "text-neutral-300 hover:text-white hover:bg-white/10"
+                        }`}
+                        title={isAiVideoPlaying ? "Tạm dừng video" : "Tiếp tục phát"}
+                      >
+                        {isAiVideoPlaying ? <Pause className="w-3 h-3" /> : <Play className="w-3 h-3" />}
+                      </button>
+                    </div>
                   </div>
 
-                  {/* Tag chỉ điểm thông số phân tích thị giác máy */}
-                  <div className="absolute bottom-1.5 left-2 right-2 p-1 rounded bg-black/85 backdrop-blur border border-white/10 text-[10px] font-mono text-white flex items-center justify-between pointer-events-none">
-                    <span className="font-bold truncate text-rose-300">
-                      {activeCow.reticleCoords.label}
+                </div>
+
+                {/* Dải thông tin Chẩn đoán lâm sàng & Khuyến nghị thú y (Ngoài video, KHÔNG che chân móng bò) */}
+                <div className={`px-2.5 py-1.5 border-t text-xs font-mono shrink-0 space-y-1 ${
+                  isLight ? "border-slate-200 bg-slate-50 text-slate-800" : "border-[#24252a] bg-[#101217] text-neutral-200"
+                }`}>
+                  <div className="flex items-center justify-between text-[11px] gap-2">
+                    <div className="flex items-center gap-1.5 min-w-0">
+                      <span className="text-emerald-600 font-bold shrink-0">LÂM SÀNG:</span>
+                      <span className={`font-medium truncate ${isLight ? "text-slate-800" : "text-neutral-100"}`}>
+                        {activeCow.conditionDetail}
+                      </span>
+                    </div>
+                    <span className={`text-[10px] font-semibold shrink-0 px-1.5 py-0.2 rounded border ${
+                      isLight ? "bg-amber-100 text-amber-900 border-amber-300" : "bg-amber-500/20 text-amber-300 border-amber-500/40"
+                    }`}>
+                      {activeCow.affectedPartLabel}
                     </span>
-                    <span className="text-[9px] text-neutral-400 shrink-0 bg-white/10 px-1 py-0.2 rounded">
-                      YOLO-VISION
+                  </div>
+                  <div className={`flex items-center justify-between text-[10px] pt-0.5 border-t ${isLight ? "border-slate-200" : "border-white/[0.08]"}`}>
+                    <span className={`truncate font-medium ${isLight ? "text-amber-700" : "text-amber-300"}`}>
+                      ⚡ {activeCow.suggestedAction}
+                    </span>
+                    <span className={`font-mono text-[9px] shrink-0 font-bold ${isLight ? "text-emerald-700" : "text-emerald-400"}`}>
+                      {aiConfig.engineType.toUpperCase()} · {aiConfig.imgsz}P · {(aiConfig.conf * 100).toFixed(0)}% CONF
                     </span>
                   </div>
                 </div>
 
-                {/* Chi tiết bệnh án lâm sàng & Khuyến nghị thú y */}
-                <div className="p-2 rounded-lg bg-[#0e0e12] border border-white/[0.06] space-y-1.5 text-xs shrink-0">
-                  <div className="leading-snug">
-                    <span className="text-[9.5px] font-mono text-neutral-400 uppercase font-bold block">
-                      CHẨN ĐOÁN LÂM SÀNG:
-                    </span>
-                    <p className="text-neutral-200 font-medium text-[11px] line-clamp-2">
-                      {activeCow.conditionDetail}
-                    </p>
+                {/* Dải điều khiển chân Cột 3 (Chiều cao ~ 40px, khớp 100% với Dải chuyển camera của Cột 1): 4 Chỉ số & 2 Nút bấm */}
+                <div className={`p-2 border-t flex items-center justify-between gap-2 shrink-0 ${
+                  isLight ? "border-slate-200 bg-slate-50 text-slate-800" : "border-[#24252a] bg-[#141519] text-white"
+                }`}>
+                  {/* 4 Chỉ số cốt lõi thu gọn */}
+                  <div className="flex items-center gap-1.5 font-mono text-[10px]">
+                    <div className={`px-1.5 py-1 rounded ${isLight ? "bg-white border-slate-200 text-slate-800 shadow-xs" : "bg-[#16161c] border-white/[0.06] text-white"} flex items-center gap-1`}>
+                      <span className="text-neutral-500 text-[9px]">ĐI:</span>
+                      <span className={`font-bold ${activeCow.locomotionScore > 2.5 ? 'text-rose-500' : (isLight ? 'text-slate-900' : 'text-white')}`}>
+                        {activeCow.locomotionScore}/5
+                      </span>
+                    </div>
+                    <div className={`px-1.5 py-1 rounded ${isLight ? "bg-white border-slate-200 text-slate-800 shadow-xs" : "bg-[#16161c] border-white/[0.06] text-white"} flex items-center gap-1`}>
+                      <span className="text-neutral-500 text-[9px]">T:</span>
+                      <span className={`font-bold ${activeCow.bodyTemp > 39.5 ? 'text-rose-500' : (isLight ? 'text-slate-900' : 'text-white')}`}>
+                        {activeCow.bodyTemp}°C
+                      </span>
+                    </div>
+                    <div className={`px-1.5 py-1 rounded ${isLight ? "bg-white border-slate-200 text-slate-800 shadow-xs" : "bg-[#16161c] border-white/[0.06] text-white"} flex items-center gap-1`}>
+                      <span className="text-neutral-500 text-[9px]">NHAI:</span>
+                      <span className={`font-bold ${isLight ? "text-slate-900" : "text-white"}`}>{activeCow.ruminationMin}p</span>
+                    </div>
+                    <div className={`px-1.5 py-1 rounded ${isLight ? "bg-white border-slate-200 text-slate-800 shadow-xs" : "bg-[#16161c] border-white/[0.06] text-white"} flex items-center gap-1`}>
+                      <span className="text-neutral-500 text-[9px]">SỮA:</span>
+                      <span className={`font-bold ${isLight ? "text-slate-900" : "text-white"}`}>{activeCow.dailyMilkKg}L</span>
+                    </div>
                   </div>
 
-                  <div className="pt-1 border-t border-white/[0.05] text-[10.5px] font-mono flex items-center justify-between">
-                    <span className="text-neutral-400">Vị trí:</span>
-                    <strong className="text-white truncate max-w-[220px]">{activeCow.affectedPartLabel}</strong>
-                  </div>
-
-                  <div className="pt-1 border-t border-white/[0.05] leading-snug">
-                    <span className="text-[9.5px] font-mono text-amber-400 uppercase font-bold block">
-                      KHUYẾN NGHỊ THÚ Y:
-                    </span>
-                    <p className="text-neutral-300 text-[10.5px] line-clamp-1">
-                      {activeCow.suggestedAction}
-                    </p>
+                  {/* 2 Nút thực thi tức thời */}
+                  <div className="flex items-center gap-1.5 shrink-0">
+                    <button
+                      onClick={() => showActionToast(`Đã gửi yêu cầu thú y khám Bò #${activeCow.id}!`)}
+                      className={`py-1 px-2.5 rounded ${isLight ? "bg-emerald-600 hover:bg-emerald-700 text-white font-bold shadow-sm" : "bg-[#45454a] hover:bg-[#525258] text-white border border-[#71717a] font-bold"} text-[10.5px] font-mono transition-all shadow cursor-pointer whitespace-nowrap`}
+                    >
+                      KHÁM THÚ Y
+                    </button>
+                    <button
+                      onClick={() => showActionToast(`Đã chuyển Bò #${activeCow.id} vào ô T-02!`)}
+                      className={`py-1 px-2.5 rounded font-mono font-bold text-[10.5px] border shadow-sm transition-all cursor-pointer whitespace-nowrap ${
+                        isLight ? "bg-white hover:bg-slate-100 text-slate-700 border-slate-300 shadow-sm" : "bg-[#222328] hover:bg-[#32333a] text-neutral-200 hover:text-white border-[#32333a]"
+                      }`}
+                    >
+                      Ô T-02
+                    </button>
                   </div>
                 </div>
-
-                {/* 4 Chỉ số sinh lý cốt lõi */}
-                <div className="grid grid-cols-4 gap-1.5 text-center font-mono text-[10px] shrink-0">
-                  <div className="p-1 rounded bg-[#16161c] border border-white/[0.04]">
-                    <div className="text-neutral-500 text-[9px]">DÁNG ĐI</div>
-                    <div className={`font-bold text-xs mt-0.5 ${activeCow.locomotionScore > 2.5 ? 'text-rose-400' : 'text-white'}`}>
-                      {activeCow.locomotionScore}/5
-                    </div>
-                  </div>
-                  <div className="p-1 rounded bg-[#16161c] border border-white/[0.04]">
-                    <div className="text-neutral-500 text-[9px]">NHIỆT ĐỘ</div>
-                    <div className={`font-bold text-xs mt-0.5 ${activeCow.bodyTemp > 39.5 ? 'text-rose-400' : 'text-white'}`}>
-                      {activeCow.bodyTemp}°C
-                    </div>
-                  </div>
-                  <div className="p-1 rounded bg-[#16161c] border border-white/[0.04]">
-                    <div className="text-neutral-500 text-[9px]">NHAI LẠI</div>
-                    <div className="font-bold text-xs mt-0.5 text-white">
-                      {activeCow.ruminationMin}p
-                    </div>
-                  </div>
-                  <div className="p-1 rounded bg-[#16161c] border border-white/[0.04]">
-                    <div className="text-neutral-500 text-[9px]">SỮA/NGÀY</div>
-                    <div className="font-bold text-xs mt-0.5 text-white">
-                      {activeCow.dailyMilkKg}L
-                    </div>
-                  </div>
-                </div>
-
-                {/* 2 Nút hành động thực thi tức thời (Monochrome tối giản) */}
-                <div className="grid grid-cols-2 gap-2 shrink-0">
-                  <button
-                    onClick={() => showActionToast(`Đã ghi nhận yêu cầu khám thú y cho Bò #${activeCow.id}!`)}
-                    className="py-2 px-2 rounded bg-white hover:bg-neutral-200 text-black text-[11px] font-mono font-bold transition-all shadow cursor-pointer text-center"
-                  >
-                    YÊU CẦU THÚ Y KHÁM
-                  </button>
-                  <button
-                    onClick={() => showActionToast(`Đã chuyển Bò #${activeCow.id} vào danh sách theo dõi ô T-02!`)}
-                    className="py-2 px-2 rounded bg-white/[0.08] hover:bg-white/[0.15] text-white border border-white/20 text-[11px] font-mono font-bold transition-all shadow cursor-pointer text-center"
-                  >
-                    CHUYỂN Ô BỆNH XÁ T-02
-                  </button>
-                </div>
-              </div>
+              </>
             ) : (
               <div className="flex-1 flex items-center justify-center text-xs font-mono text-neutral-500">
                 Chưa chọn cá thể bò nào
@@ -2406,6 +2984,21 @@ export default function BarnOverview({ initialType = 'housing', lockType = false
         </div>
 
       </div>
+
+      {/* 3D Walkthrough & Real Barn Video Modal */}
+      <Barn3dWalkthroughModal
+        isOpen={show3dModal}
+        onClose={() => setShow3dModal(false)}
+      />
+
+      {/* AI Vision & Pipeline Settings Modal */}
+      <AiVisionSettingsModal
+        theme={theme}
+        isOpen={showAiSettingsModal}
+        onClose={() => setShowAiSettingsModal(false)}
+        config={aiConfig}
+        onUpdateConfig={(newCfg) => setAiConfig(newCfg)}
+      />
 
       {/* Floating Action Toast Notification */}
       {toastMsg && (

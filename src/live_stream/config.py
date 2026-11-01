@@ -115,15 +115,15 @@ class LiveConfig:
     use_half: bool = True
     
     # Detection & Inference Thresholds (Optimized for High Recall & Accuracy)
-    conf: float = 0.22          # Detection Box Confidence Threshold (Ultra-high recall)
-    conf_kpt: float = 0.28      # Keypoint Confidence Threshold (Clean Skeleton)
-    iou: float = 0.45           # NMS IoU Threshold
-    imgsz: int = 896            # Default Frame Inference Size (896px Studio Ultra-Sharp, 58-60 FPS on RTX 5060 Ti)
+    conf: float = 0.25          # Detection Box Confidence Threshold (Ultra-high recall)
+    conf_kpt: float = 0.20      # Keypoint Confidence Threshold (Clean Skeleton)
+    iou: float = 0.55           # NMS IoU Threshold
+    imgsz: int = 1080            # Default Frame Inference Size (896px Studio Ultra-Sharp, 58-60 FPS on RTX 5060 Ti)
     
     # Herd-Aware Filtering & Anti-Duplicate Parameters
     enable_anti_duplicate: bool = True
     enable_4in1_fusion: bool = True   # Multi-branch fusion between Detect, Seg, Pose, and Depth
-    iou_filter_thresh: float = 0.65  # Duplicate Box Overlap Threshold (Avoid merging adjacent cows)
+    iou_filter_thresh: float = 0.55  # Duplicate Box Overlap Threshold (Avoid merging adjacent cows)
     ios_filter_thresh: float = 0.80  # Containment Overlap Threshold
     center_ratio_thresh: float = 0.25 # Center proximity for duplicate suppression
     
@@ -146,8 +146,8 @@ class LiveConfig:
     mastitis_model_path: str = ""
     layer_behavior: bool = True   # Layer 10: Realtime Cow Behavior & Posture HUD (Ăn cỏ / Đứng / Nằm / Đi lại)
     show_hud_banner: bool = False # Layer 11: Top HUD and In-Frame Cow Counter Banner on video (Default False for clean view)
-    crop_zoom_pose: bool = False  # False: 60+ FPS Full-Frame Dual Mode (Detect + Pose), True: 2-stage per-cow crop zoom
-    crop_imgsz: int = 640         # Per-Cow Crop Pose Inference Size (320, 384, 480, 640, 800, 1024)
+    crop_zoom_pose: bool = True  # False: 60+ FPS Full-Frame Dual Mode (Detect + Pose), True: 2-stage per-cow crop zoom
+    crop_imgsz: int = 600         # Per-Cow Crop Pose Inference Size (320, 384, 480, 640, 800, 1024)
     engine_type: str = "pytorch"  # "pytorch", "tensorrt", "openvino"
     enable_tta: bool = False      # Test-Time Augmentation
     focused_cow_id: int | None = None # Target Cow Inspector Focus Mode (None = Show all)
