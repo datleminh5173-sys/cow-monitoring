@@ -371,15 +371,20 @@ export default function OverviewView({ alerts: _alerts, devices: _devices, onNav
     { id: 'EV-105', time: '06:50:20', camId: 'CAM 07', model: 'Bunk-Volume', cowId: '#VN-5519', text: 'Lượng thức ăn TMR tiêu thụ giảm 70%, thời gian tiếp cận máng < 45 phút.', level: 'warn' }
   ]);
 
-  // External sync
+  // External sync từ Sumo Admin
   useEffect(() => {
     const handleSelectCameraEvent = (e: any) => {
-      if (e.detail?.cowId) {
-        const found = healthAlerts.find(a => a.cowId.includes(e.detail.cowId) || e.detail.cowId.includes(a.cowId));
+      const detail = e.detail;
+      if (!detail) return;
+      if (detail.cowId) {
+        const found = healthAlerts.find(a => a.cowId.includes(detail.cowId) || detail.cowId.includes(a.cowId));
         if (found) {
           setSelectedAlertId(found.id);
           setSelectedCamId(found.camId);
         }
+      }
+      if (detail.camId) {
+        setSelectedCamId(detail.camId);
       }
     };
     window.addEventListener('cow_select_camera', handleSelectCameraEvent);
@@ -430,7 +435,19 @@ export default function OverviewView({ alerts: _alerts, devices: _devices, onNav
   }, [healthAlerts, selectedAlertId]);
 
   const currentCamera = useMemo(() => {
-    return CAMERA_FEEDS.find(c => c.id === selectedCamId) || CAMERA_FEEDS[0];
+    const norm = (s: string) => (s || '').toLowerCase().replace(/[^a-z0-9]/g, '');
+    const found = CAMERA_FEEDS.find(c => c.id === selectedCamId || norm(c.id) === norm(selectedCamId));
+    if (found) return found;
+    return {
+      id: selectedCamId,
+      title: `Camera Quản Trị Ép Chiếu: ${selectedCamId}`,
+      streamUrl: 'http://localhost:8090/video_feed',
+      posterUrl: '/media/demo_pose_cow.jpg',
+      resolution: '2688×1520',
+      fps: '30.0 FPS',
+      latency: '15ms',
+      aiBadge: 'Admin Master Stream'
+    };
   }, [selectedCamId]);
 
   // Real Camera Live Ingestion (:8090)
@@ -919,23 +936,23 @@ export default function OverviewView({ alerts: _alerts, devices: _devices, onNav
 
             {/* Khung Video Camera Kỹ thuật số */}
             <div className="relative rounded-lg overflow-hidden bg-black aspect-video border border-white/10 shadow-inner flex items-center justify-center">
-              {realCamInfo?.is_real_camera ? (
+              {(realCamInfo?.is_real_camera || currentCamera.streamUrl.includes('8090') || currentCamera.streamUrl.includes('video_feed')) ? (
                 <>
                   <img
                     src="http://localhost:8090/video_feed"
                     alt="Live AI Camera Feed"
                     className="w-full h-full object-cover"
                   />
-                  <div className="absolute top-2 left-2 px-2.5 py-1 rounded bg-black/85 backdrop-blur-xs border border-rose-500/50 text-[10px] font-mono text-white flex items-center gap-1.5 shadow">
-                    <span className="w-2 h-2 rounded-full bg-rose-500 animate-ping" />
-                    <span className="font-bold text-rose-400">LIVE CAMERA THẬT // {realCamInfo.code}</span>
+                  <div className="absolute top-2 left-2 px-2.5 py-1 rounded bg-black/85 backdrop-blur-xs border border-amber-500/50 text-[10px] font-mono text-white flex items-center gap-1.5 shadow">
+                    <span className="w-2 h-2 rounded-full bg-amber-400 animate-ping" />
+                    <span className="font-bold text-amber-300">ADMIN LIVE STREAM // {currentCamera.id}</span>
                   </div>
                   <div className="absolute top-2 right-2 px-2 py-0.5 rounded bg-black/75 border border-white/10 text-[10px] font-mono text-emerald-400">
-                    GPU AI: {realCamInfo.current_fps ? `${realCamInfo.current_fps.toFixed(1)} FPS` : '30 FPS'}
+                    GPU AI: {realCamInfo?.current_fps ? `${realCamInfo.current_fps.toFixed(1)} FPS` : '30 FPS'}
                   </div>
                   <div className="absolute bottom-2 left-2 right-2 px-2.5 py-1.5 rounded bg-black/85 backdrop-blur-xs border border-white/10 flex items-center justify-between text-xs text-white">
-                    <span className="font-mono text-xs">{realCamInfo.name}</span>
-                    <span className="text-emerald-400 font-mono text-[10.5px]">AI REALTIME // YOLO + POSE + OCR</span>
+                    <span className="font-mono text-xs">{currentCamera.title}</span>
+                    <span className="text-emerald-400 font-mono text-[10.5px]">AI REALTIME // TRỰC TIẾP TỪ ADMIN</span>
                   </div>
                 </>
               ) : (

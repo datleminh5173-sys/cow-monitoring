@@ -10,7 +10,7 @@ import AdminPortalView from './components/AdminPortalView';
 import AdminLiveStudioView from './components/AdminLiveStudioView';
 import AddDeviceModal from './components/AddDeviceModal';
 import IntroScreen from './components/IntroScreen';
-import PlcTicker from './components/PlcTicker';
+
 import { initialDevices, initialAlerts } from './data/mockData';
 import { Device, CowAlert } from './types';
 import { CheckCircle2 } from 'lucide-react';
@@ -128,7 +128,7 @@ export default function App() {
 
 
 
-  // Toast notification state for live PLC / dispatch actions
+  // Toast notification state for automated dispatch actions
   const [toastMessage, setToastMessage] = useState<string | null>(null);
   const toastTimeoutRef = useRef<number | null>(null);
 
@@ -168,7 +168,22 @@ export default function App() {
         showToast('🎬 Lệnh Admin: Phát phim Intro giới thiệu');
       } else if (cmd.type === 'NAVIGATE' && cmd.payload?.view) {
         handleSelectView(cmd.payload.view);
-        showToast(`🔄 Lệnh Admin: Chuyển màn hình sang [${cmd.payload.view}]`);
+        if (cmd.payload.camId && typeof window !== 'undefined') {
+          window.dispatchEvent(new CustomEvent('cow_select_camera', { detail: cmd.payload }));
+        }
+        showToast(`🔄 Lệnh Admin: Chuyển trạm sang [${cmd.payload.title || cmd.payload.view}]`);
+      } else if (cmd.type === 'SELECT_CAMERA' && cmd.payload?.camId) {
+        if (cmd.payload.barnType === 'milking') {
+          handleSelectView('milking_barn');
+        } else if (cmd.payload.barnType === 'housing') {
+          handleSelectView('housing_barn');
+        }
+        if (typeof window !== 'undefined') {
+          window.dispatchEvent(new CustomEvent('cow_select_camera', {
+            detail: cmd.payload
+          }));
+        }
+        showToast(`📡 Lệnh Admin: Ép phát trực tiếp [${cmd.payload.camId}]${cmd.payload.zone ? ` · ${cmd.payload.zone}` : ''}`);
       } else if (cmd.type === 'SELECT_COW' && cmd.payload?.cowId) {
         setSelectedCowId(cmd.payload.cowId);
         if (typeof window !== 'undefined') {

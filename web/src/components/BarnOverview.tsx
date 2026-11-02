@@ -391,7 +391,13 @@ export default function BarnOverview({ initialType = 'housing', lockType = false
         handleBarnTypeChange(targetType);
       }
       if (camId) {
-        const found = allCameras.find(c => c.id === camId || c.code === camId);
+        const norm = (s: string) => (s || '').toLowerCase().replace(/[^a-z0-9]/g, '');
+        const found = allCameras.find(c => 
+          c.id === camId || 
+          c.code === camId || 
+          norm(c.id) === norm(camId) || 
+          norm(c.code) === norm(camId)
+        );
         if (found) {
           if (found.barnNumber && found.barnNumber !== barnNumber) {
             setBarnNumber(found.barnNumber);
@@ -2682,6 +2688,13 @@ export default function BarnOverview({ initialType = 'housing', lockType = false
 
               {/* Video Player chuẩn CCTV công nghiệp với Overlay Bounding Box tương tác */}
               <div className="relative flex-1 bg-black flex items-center justify-center overflow-hidden min-h-[220px]">
+                {(selectedCam.streamUrl?.includes(':8090') || selectedCam.id === 'real-broadcast-cam') ? (
+                  <img
+                    src="http://localhost:8090/video_feed"
+                    alt="Live AI Stream"
+                    className="w-full h-full object-contain"
+                  />
+                ) : (
                 <video
                   ref={mainCamVideoRef}
                   key={selectedCam.id + selectedCam.streamUrl}
@@ -2702,6 +2715,7 @@ export default function BarnOverview({ initialType = 'housing', lockType = false
                     aiConfig.viewMode === 'black_canvas' ? 'filter contrast-125 brightness-90' : 'opacity-100'
                   }`}
                 />
+                )}
 
               {/* Offline Overlay if Camera Disconnected */}
               {(selectedCam.status === 'offline' || selectedCam.status === 'error') && (

@@ -337,6 +337,11 @@ export default function AdminLiveStudioView({ onBackToClientWeb, onDispatchActio
       });
       if (onDispatchAction) onDispatchAction(`Đã chuyển luồng AI sang ${targetCam.code}`);
     } catch {}
+
+    // Tự động đồng bộ sang Web Khách nếu đang bật chế độ auto-sync
+    if (autoSyncToClient) {
+      handleBroadcastCamToClient(targetCam);
+    }
   };
 
   // Toggle Power: ON / OFF
@@ -457,16 +462,37 @@ export default function AdminLiveStudioView({ onBackToClientWeb, onDispatchActio
     handleSelectCamera(allCameras[nextIdx].id);
   };
 
-  // Broadcast this camera to Client Web
-  const handleBroadcastCamToClient = () => {
-    const isReal = selectedCam.id === 'real-broadcast-cam' || !!realCamInfo?.is_real_camera;
-    syncService.sendCommand('SELECT_CAMERA', {
-      camId: selectedCam.code,
-      isReal,
-      streamUrl: 'http://localhost:8090/video_feed'
+  // Tự động đồng bộ camera sang Web Khách khi chọn
+  const [autoSyncToClient, setAutoSyncToClient] = useState<boolean>(true);
+
+  // Điều khiển đổi trạm / khu vực trên Web Khách
+  const handleRemoteNavigateStation = (view: string, barnType?: string, barnNumber?: string, stationTitle?: string) => {
+    syncService.sendCommand('NAVIGATE', {
+      view,
+      barnType,
+      barnNumber: barnNumber || '01',
+      title: stationTitle || view
     });
     if (onDispatchAction) {
-      onDispatchAction(`Đã ép phát ${selectedCam.code} sang Web Khách (TH True Milk)!`);
+      onDispatchAction(`🔄 Đã ép chuyển Web Khách sang: [${stationTitle || view}]`);
+    }
+  };
+
+  // Broadcast this camera to Client Web
+  const handleBroadcastCamToClient = (targetCamParam?: CameraDef | any) => {
+    const target = (targetCamParam && 'code' in targetCamParam) ? targetCamParam : selectedCam;
+    const isReal = target.id === 'real-broadcast-cam' || !!realCamInfo?.is_real_camera;
+    syncService.sendCommand('SELECT_CAMERA', {
+      camId: target.code,
+      id: target.id,
+      barnType: target.barnType, // 'housing' | 'milking'
+      barnNumber: target.barnNumber || '01',
+      zone: target.zone,
+      isReal,
+      streamUrl: isReal ? 'http://localhost:8090/video_feed' : (target.aiStreamUrl || target.streamUrl || 'http://localhost:8090/video_feed')
+    });
+    if (onDispatchAction) {
+      onDispatchAction(`📡 Đã ép phát [${target.code}] sang Web Khách (${target.barnType === 'milking' ? 'Khu Vắt Sữa' : 'Chuồng Nuôi 166m'})`);
     }
   };
 
@@ -564,7 +590,7 @@ export default function AdminLiveStudioView({ onBackToClientWeb, onDispatchActio
         {/* Right Action Buttons */}
         <div className="flex items-center gap-2">
           <button
-            onClick={handleBroadcastCamToClient}
+            onClick={() => handleBroadcastCamToClient()}
             className="px-2.5 py-1 rounded bg-sky-500 hover:bg-sky-400 text-black font-mono font-bold text-xs flex items-center gap-1.5 shadow cursor-pointer"
             title="Chiếu luồng camera này sang toàn bộ màn hình Web Khách"
           >
@@ -622,6 +648,99 @@ export default function AdminLiveStudioView({ onBackToClientWeb, onDispatchActio
           <span className="text-neutral-400 text-[10.5px]">
             Đang xem: <b className="text-white">{selectedCam.code}</b> ({backendState.cowCount} bò phát hiện)
           </span>
+        </div>
+      </div>
+
+      {/* 🎮 TRẠM CHỈ HUY TRỰC TIẾP WEB KHÁCH (MASTER CLIENT CONTROLLER) */}
+      <div className="h-10 bg-[#10131c] border-b border-amber-500/25 px-4 flex items-center justify-between text-xs font-mono shrink-0 shadow-sm overflow-x-auto">
+        <div className="flex items-center gap-2 shrink-0">
+          <div className="flex items-center gap-1.5 text-amber-400 font-bold shrink-0">
+            <Radio className="w-3.5 h-3.5 text-amber-400 animate-pulse" />
+            <span className="text-[11px] uppercase tracking-wider">ĐIỀU KHIỂN WEB KHÁCH:</span>
+          </div>
+
+          <span className="text-neutral-600">|</span>
+
+          {/* Nút bấm chuyển nhanh trạm / chuồng sang Web Khách */}
+          <div className="flex items-center gap-1 shrink-0">
+            <button
+              onClick={() => handleRemoteNavigateStation('overview', undefined, undefined, 'Tổng Quan Điều Hành')}
+              className="px-2.5 py-1 rounded bg-[#181d2a] hover:bg-neutral-800 border border-white/10 hover:border-amber-400/50 text-neutral-200 text-[11px] font-bold flex items-center gap-1 transition cursor-pointer"
+              title="Ép Web Khách nhảy sang màn hình Tổng Quan Điều Hành Trang Trại"
+            >
+              <span>🏛️ Tổng Quan</span>
+            </button>
+
+            <button
+              onClick={() => {
+                handleRemoteNavigateStation('housing_barn', 'housing', '01', 'Chuồng Nuôi 166m');
+                if (selectedCam.barnType === 'housing') handleBroadcastCamToClient();
+              }}
+              className={`px-2.5 py-1 rounded border text-[11px] font-bold flex items-center gap-1 transition cursor-pointer ${
+                selectedCam.barnType === 'housing'
+                  ? 'bg-amber-400/15 border-amber-400/60 text-amber-300'
+                  : 'bg-[#181d2a] hover:bg-neutral-800 border-white/10 text-neutral-200'
+              }`}
+              title="Ép Web Khách nhảy sang Trạm Chuồng Nuôi 166m (24 Camera)"
+            >
+              <span>🐄 Trạm Chuồng 166m (24 Cam)</span>
+            </button>
+
+            <button
+              onClick={() => {
+                handleRemoteNavigateStation('milking_barn', 'milking', '01', 'Khu Vắt Sữa Rotary');
+                if (selectedCam.barnType === 'milking') handleBroadcastCamToClient();
+              }}
+              className={`px-2.5 py-1 rounded border text-[11px] font-bold flex items-center gap-1 transition cursor-pointer ${
+                selectedCam.barnType === 'milking'
+                  ? 'bg-sky-400/15 border-sky-400/60 text-sky-300'
+                  : 'bg-[#181d2a] hover:bg-neutral-800 border-white/10 text-neutral-200'
+              }`}
+              title="Ép Web Khách nhảy sang Trạm Khu Vắt Sữa & Mâm Xoay Rotary 72 Chỗ"
+            >
+              <span>🥛 Trạm Vắt Sữa Rotary (6 Cam)</span>
+            </button>
+
+            <button
+              onClick={() => handleRemoteNavigateStation('video_wall', undefined, undefined, 'Tường Video Đa Kênh')}
+              className="px-2.5 py-1 rounded bg-[#181d2a] hover:bg-neutral-800 border border-white/10 hover:border-amber-400/50 text-neutral-200 text-[11px] font-bold flex items-center gap-1 transition cursor-pointer"
+              title="Ép Web Khách nhảy sang Tường Video Ma Trận Đa Kênh"
+            >
+              <span>📺 Tường Video Đa Kênh</span>
+            </button>
+
+            <button
+              onClick={() => handleRemoteNavigateStation('cow_health', undefined, undefined, 'Sổ Khám Bệnh Đàn Bò')}
+              className="px-2.5 py-1 rounded bg-[#181d2a] hover:bg-neutral-800 border border-white/10 hover:border-amber-400/50 text-neutral-200 text-[11px] font-bold flex items-center gap-1 transition cursor-pointer"
+              title="Ép Web Khách nhảy sang Sổ Khám Bệnh Bò & Tra Cứu Thẻ Tai"
+            >
+              <span>📋 Sổ Khám Bệnh Bò</span>
+            </button>
+          </div>
+        </div>
+
+        {/* Right side: Auto Sync Toggle & Fast Force Button */}
+        <div className="flex items-center gap-3 shrink-0">
+          <label className="flex items-center gap-1.5 cursor-pointer text-[11px] text-neutral-300 hover:text-white select-none">
+            <input
+              type="checkbox"
+              checked={autoSyncToClient}
+              onChange={(e) => setAutoSyncToClient(e.target.checked)}
+              className="rounded accent-amber-400 w-3.5 h-3.5 cursor-pointer"
+            />
+            <span className={autoSyncToClient ? 'text-amber-300 font-bold' : 'text-neutral-400'}>
+              Tự Động Đồng Bộ Cam Sang Web Khách
+            </span>
+          </label>
+
+          <button
+            onClick={() => handleBroadcastCamToClient()}
+            className="px-2.5 py-1 rounded bg-amber-400 hover:bg-amber-300 text-black font-bold text-[11px] flex items-center gap-1 shadow cursor-pointer"
+            title="Ép Web Khách hiển thị camera đang chọn ngay lập tức"
+          >
+            <Zap className="w-3 h-3 text-black fill-black" />
+            <span>ÉP PHÁT [{selectedCam.code}]</span>
+          </button>
         </div>
       </div>
 
@@ -1255,6 +1374,19 @@ export default function AdminLiveStudioView({ onBackToClientWeb, onDispatchActio
                             className="px-2 py-0.5 rounded bg-white/10 hover:bg-white/20 text-white text-[10px] cursor-pointer"
                           >
                             Soi ↗
+                          </button>
+
+                          <button
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              handleSelectCamera(cam.id);
+                              handleBroadcastCamToClient(cam);
+                            }}
+                            className="px-2 py-0.5 rounded bg-sky-500/20 hover:bg-sky-500/30 border border-sky-400/50 text-sky-300 text-[10px] font-bold flex items-center gap-1 cursor-pointer"
+                            title="Ép Web Khách chiếu ngay camera này"
+                          >
+                            <Zap className="w-2.5 h-2.5" />
+                            <span>Ép Khách</span>
                           </button>
                         </div>
                       </div>
