@@ -91,7 +91,22 @@ export default function AdminLiveStudioView({ onBackToClientWeb, onDispatchActio
   const [pythonServerAvailable, setPythonServerAvailable] = useState<boolean>(false);
   const [usePythonLive, setUsePythonLive] = useState<boolean>(false);
 
-  // Check Python Server on port 8090
+  // Real Camera Tool & Broadcaster State (:8554 & :8090)
+  interface RealCamStatus {
+    code: string;
+    name: string;
+    url: string;
+    is_real_camera: boolean;
+    source_type: string;
+    connected_at?: string;
+    current_fps?: number;
+    active_cows?: number;
+  }
+  const [realCamInfo, setRealCamInfo] = useState<RealCamStatus | null>(null);
+  const [pairCodeInput, setPairCodeInput] = useState<string>('CAM-REAL-8821');
+  const [isConnectingCam, setIsConnectingCam] = useState<boolean>(false);
+
+  // Check Python Server on port 8090 & Real Camera Status
   useEffect(() => {
     let active = true;
     const checkPythonServer = async () => {
@@ -107,14 +122,69 @@ export default function AdminLiveStudioView({ onBackToClientWeb, onDispatchActio
       } catch {
         if (active) setPythonServerAvailable(false);
       }
+
+      // Check real camera status
+      try {
+        const cRes = await fetch('http://localhost:8090/api/camera/status', {
+          signal: AbortSignal.timeout(1200)
+        });
+        if (cRes.ok && active) {
+          const cData = await cRes.json();
+          setRealCamInfo(cData);
+          if (cData.is_real_camera) {
+            setUsePythonLive(true);
+          }
+        }
+      } catch {}
     };
     checkPythonServer();
-    const interval = setInterval(checkPythonServer, 4000);
+    const interval = setInterval(checkPythonServer, 2500);
     return () => {
       active = false;
       clearInterval(interval);
     };
   }, []);
+
+  const handleConnectCameraTool = async () => {
+    setIsConnectingCam(true);
+    try {
+      let targetUrl = pairCodeInput.trim();
+      if (!targetUrl.startsWith('http') && !targetUrl.startsWith('rtsp') && !targetUrl.startsWith('webcam')) {
+        targetUrl = 'http://127.0.0.1:8554/video_feed';
+      }
+      const res = await fetch('http://localhost:8090/api/camera/connect_tool', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          cam_code: pairCodeInput.trim() || 'CAM-REAL-8821',
+          stream_url: targetUrl,
+          location: 'Chuồng Nuôi 01 (Camera Thật)'
+        })
+      });
+      const data = await res.json();
+      if (res.ok) {
+        setUsePythonLive(true);
+        if (onDispatchAction) onDispatchAction(`Đã kết nối Camera thật [${pairCodeInput}] thành công! AI đang xử lý.`);
+      } else {
+        if (onDispatchAction) onDispatchAction(`Lỗi kết nối: ${data.message || 'Không thể mở luồng'}`);
+      }
+    } catch {
+      if (onDispatchAction) onDispatchAction('Không thể kết nối Backend port 8090. Hãy đảm bảo webbo.bat đang chạy!');
+    } finally {
+      setIsConnectingCam(false);
+    }
+  };
+
+  const handleDisconnectCameraTool = async () => {
+    try {
+      await fetch('http://localhost:8090/api/camera/disconnect', { method: 'POST' });
+      setUsePythonLive(false);
+      setRealCamInfo(null);
+      if (onDispatchAction) onDispatchAction('Đã ngắt kết nối Camera thật, chuyển về video mẫu.');
+    } catch {
+      setUsePythonLive(false);
+    }
+  };
 
   // Realtime Live Telemetry values
   const [liveFps, setLiveFps] = useState<number>(59.8);
@@ -384,7 +454,99 @@ export default function AdminLiveStudioView({ onBackToClientWeb, onDispatchActio
         </div>
       </header>
 
-      {/* 🎮 2. MASTER REMOTE DISPATCH DOCK (ÉP ĐIỀU KHIỂN & SOI CÁ THỂ WEB KHÁCH) */}
+      {/* 📡 2. TRẠM KẾT NỐI CAMERA THẬT & LUỒNG LIVE AI REALTIME (SUMO BROADCASTER) */}
+      <div className="border-b border-[#555] bg-[#222222] px-3.5 py-2 flex flex-wrap items-center justify-between text-xs font-mono gap-3 shrink-0">
+        <div className="flex items-center gap-2.5 flex-wrap">
+          <div className="flex items-center gap-1.5">
+            <span className={`w-2.5 h-2.5 rounded-full ${realCamInfo?.is_real_camera ? 'bg-rose-500 animate-ping' : 'bg-neutral-500'}`} />
+            <span className="font-bold text-white text-[11.5px] flex items-center gap-1">
+              <Camera className="w-3.5 h-3.5 text-amber-400" />
+              <span>TRẠM CAMERA THẬT:</span>
+            </span>
+          </div>
+
+          {realCamInfo?.is_real_camera ? (
+            <div className="flex items-center gap-2 bg-emerald-950/70 border border-emerald-500/60 px-2.5 py-0.5 rounded text-emerald-300">
+              <span className="font-extrabold text-[11px] text-emerald-400">🔴 LIVE: {realCamInfo.code}</span>
+              <span className="text-white/40 text-[10px]">|</span>
+              <span className="text-white/80 text-[10.5px] truncate max-w-[200px]" title={realCamInfo.url}>
+                {realCamInfo.url}
+              </span>
+              <span className="px-1.5 py-0.2 rounded bg-emerald-500/20 text-emerald-300 text-[9.5px] font-bold">
+                AI ACTIVE (30 FPS)
+              </span>
+            </div>
+          ) : (
+            <span className="px-2 py-0.5 rounded bg-black/50 border border-white/10 text-neutral-400 text-[10.5px]">
+              Chưa kết nối Camera thật (Đang dùng video mẫu)
+            </span>
+          )}
+        </div>
+
+        {/* Pairing Input & Action Buttons */}
+        <div className="flex items-center gap-2 flex-wrap">
+          {realCamInfo?.is_real_camera ? (
+            <>
+              <button
+                onClick={() => {
+                  syncService.sendCommand('SELECT_CAMERA', {
+                    camId: 'CAM 05',
+                    isReal: true,
+                    streamUrl: 'http://localhost:8090/video_feed'
+                  });
+                  if (onDispatchAction) onDispatchAction('Đã ép luồng Camera thật sang Web Khách!');
+                }}
+                className="px-2.5 py-1 rounded bg-sky-500 text-black hover:bg-sky-400 font-extrabold text-[10.5px] flex items-center gap-1 shadow cursor-pointer"
+                title="Chiếu luồng camera thật này sang toàn bộ màn hình Web Khách"
+              >
+                <Zap className="w-3 h-3" />
+                <span>ÉP PHÁT SANG WEB KHÁCH</span>
+              </button>
+
+              <button
+                onClick={handleDisconnectCameraTool}
+                className="px-2.5 py-1 rounded bg-rose-900/60 hover:bg-rose-800 border border-rose-500/50 text-rose-200 text-[10.5px] font-bold cursor-pointer"
+              >
+                NGẮT KẾT NỐI CAM
+              </button>
+            </>
+          ) : (
+            <div className="flex items-center gap-1.5">
+              <div className="flex items-center bg-black/60 border border-white/15 rounded px-2 py-0.5">
+                <span className="text-neutral-500 text-[10px] mr-1.5 font-bold">MÃ CAM / URL:</span>
+                <input
+                  type="text"
+                  value={pairCodeInput}
+                  onChange={(e) => setPairCodeInput(e.target.value)}
+                  placeholder="CAM-REAL-8821 hoặc http://localhost:8554/video_feed"
+                  className="bg-transparent text-white text-[11px] font-mono outline-hidden w-48 sm:w-60"
+                />
+              </div>
+
+              <button
+                onClick={handleConnectCameraTool}
+                disabled={isConnectingCam}
+                className="px-2.5 py-1 rounded bg-amber-400 hover:bg-amber-300 text-black font-extrabold text-[10.5px] flex items-center gap-1 shadow-[0_0_12px_rgba(251,191,36,0.3)] cursor-pointer"
+              >
+                <Zap className="w-3 h-3" />
+                <span>{isConnectingCam ? 'ĐANG KẾT NỐI...' : 'KẾT NỐI CAMERA THẬT'}</span>
+              </button>
+            </div>
+          )}
+
+          {/* Quick open broadcaster tool */}
+          <button
+            onClick={() => window.open('http://localhost:8554', '_blank')}
+            className="px-2.5 py-1 rounded bg-neutral-800 hover:bg-neutral-700 border border-white/10 text-neutral-200 text-[10.5px] flex items-center gap-1 cursor-pointer"
+            title="Mở Giao diện Sumo Video Broadcaster (Port 8554) để chọn Webcam hoặc RTSP"
+          >
+            <ExternalLink className="w-3 h-3 text-amber-400" />
+            <span>MỞ TOOL PHÁT CAM (:8554)</span>
+          </button>
+        </div>
+      </div>
+
+      {/* 🎮 3. MASTER REMOTE DISPATCH DOCK (ÉP ĐIỀU KHIỂN & SOI CÁ THỂ WEB KHÁCH) */}
       <div className="h-10 border-b border-[#666666] bg-[#363636] px-3 flex items-center justify-between text-xs font-mono shrink-0 overflow-x-auto no-scrollbar gap-2">
         {/* Quick Camera Selector */}
         <div className="flex items-center gap-1.5 shrink-0">
@@ -1122,11 +1284,11 @@ export default function AdminLiveStudioView({ onBackToClientWeb, onDispatchActio
               <div className="space-y-2">
                 <div className="font-bold text-neutral-200">MÔ HÌNH HỌC SÂU THỰC ĐỊA</div>
                 {[
-                  { name: 'Stage 3 Pose YOLO26m (16 Khớp Sinh Học)', ver: 'v8.4-pose', acc: '98.6%', active: true },
+                  { name: 'Stage 3 Pose (18 Khớp Vận Động Dáng Đi)', ver: 'v8.4-pose', acc: '98.6%', active: true },
                   { name: 'Optical 3D AI-GOKE Đo Máng Ăn TMR', ver: 'v3.2-tmr', acc: '97.4%', active: true },
                   { name: 'Sprecher Locomotion Lameness Engine', ver: 'v4.1-lam', acc: '95.8%', active: true },
-                  { name: 'YOLO26s Segmentation Instance Mask', ver: 'v6.3-seg', acc: '89.6%', active: false },
-                  { name: 'OCR Thẻ Tai Chống Rung (CRNN + CTC)', ver: 'v2.1-ocr', acc: '98.2%', active: true },
+                  { name: 'Phân Vùng Thân Bò & Định Vị Ô Đệm (Instance Mask)', ver: 'v6.3-seg', acc: '89.6%', active: false },
+                  { name: 'Nhận Diện Thẻ Tai Tự Động Chống Rung (Neural Vision)', ver: 'v2.1-ocr', acc: '98.2%', active: true },
                 ].map((m, idx) => (
                   <div key={idx} className="p-2.5 rounded bg-black/50 border border-white/10 flex items-center justify-between">
                     <div>

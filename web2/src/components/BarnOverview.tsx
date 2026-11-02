@@ -2649,7 +2649,7 @@ export default function BarnOverview({ initialType = 'housing', lockType = false
         <div className="w-full grid grid-cols-12 gap-2.5 pb-2 shrink-0">
           
           {/* CỘT 1: DƯỚI TRÁI - CAMERA TRỰC TIẾP (4 COLS) */}
-          <div className={`col-span-12 lg:col-span-4 h-[460px] ${isLight ? "bg-white border-slate-200" : "bg-[#111215] border-[#24252a]"} rounded-xl border shadow-lg flex flex-col overflow-hidden`}>
+          <div className={`col-span-12 lg:col-span-4 min-h-[460px] h-auto ${isLight ? "bg-white border-slate-200" : "bg-[#111215] border-[#24252a]"} rounded-xl border shadow-lg flex flex-col overflow-hidden`}>
             {/* Header Cột Trái */}
             <div className={`px-3 py-2 ${isLight ? "bg-slate-50 border-b border-slate-200 text-slate-900" : "bg-[#141519] border-b border-[#24252a] text-white"} flex items-center justify-between shrink-0`}>
               <div className="flex items-center gap-2 min-w-0">
@@ -2807,7 +2807,7 @@ export default function BarnOverview({ initialType = 'housing', lockType = false
           </div>
 
           {/* CỘT 2: DƯỚI GIỮA - THỐNG KÊ & DANH SÁCH BÒ TRONG CAM (4 COLS) */}
-          <div className={`col-span-12 lg:col-span-4 h-[460px] ${isLight ? "bg-white border-slate-200" : "bg-[#111215] border-[#24252a]"} rounded-xl border shadow-lg flex flex-col overflow-hidden`}>
+          <div className={`col-span-12 lg:col-span-4 min-h-[460px] h-auto ${isLight ? "bg-white border-slate-200" : "bg-[#111215] border-[#24252a]"} rounded-xl border shadow-lg flex flex-col overflow-hidden`}>
             {/* Header Cột Giữa */}
             <div className={`px-3 py-2 border-b flex items-center justify-between shrink-0 shadow-xs ${
               isLight ? "bg-slate-50 border-slate-200 text-slate-900" : "border-[#24252a] bg-[#141519] text-white"
@@ -2935,7 +2935,7 @@ export default function BarnOverview({ initialType = 'housing', lockType = false
           </div>
 
           {/* CỘT 3: DƯỚI PHẢI - CHÍNH CAMERA ĐÃ QUA XỬ LÝ AI FULL TÍNH NĂNG & THÔNG SỐ LIVE */}
-          <div className={`col-span-12 lg:col-span-4 h-[460px] ${isLight ? "bg-white border-slate-200" : "bg-[#111215] border-[#24252a]"} rounded-xl border shadow-lg flex flex-col overflow-hidden`}>
+          <div className={`col-span-12 lg:col-span-4 min-h-[460px] h-auto ${isLight ? "bg-white border-slate-200" : "bg-[#111215] border-[#24252a]"} rounded-xl border shadow-lg flex flex-col overflow-hidden`}>
             {/* Header Cột Phải */}
             <div className={`px-3 py-2 border-b flex items-center justify-between shrink-0 shadow-xs ${
               isLight ? "bg-slate-50 border-slate-200 text-slate-900" : "border-[#24252a] bg-[#141519] text-white"
@@ -2998,7 +2998,7 @@ export default function BarnOverview({ initialType = 'housing', lockType = false
             </div>
 
             {/* Khung Video AI Toàn Cảnh (Chính Camera đó đã qua AI) */}
-            <div className="relative flex-1 bg-black flex items-center justify-center overflow-hidden min-h-[220px]">
+            <div className="relative flex-1 bg-black flex items-center justify-center overflow-hidden min-h-[180px]">
               <video
                 ref={aiVideoRef}
                 key={selectedCam.id + selectedCam.streamUrl}
@@ -3356,173 +3356,6 @@ export default function BarnOverview({ initialType = 'housing', lockType = false
                 </div>
               </div>
 
-              {/* BẢNG ĐIỀU KHIỂN THÔNG SỐ AI THỜI GIAN THỰC (GIỐNG TOOL LIVE) - Dạng Drawer / Floating Card trong Viewport */}
-              {showLiveToolPanel && (
-                <div className={`absolute bottom-2 left-2 right-2 z-30 p-2.5 rounded-lg border text-xs font-mono space-y-2 shadow-2xl backdrop-blur-md animate-in fade-in slide-in-from-bottom-2 ${
-                  isLight ? "bg-white/95 border-slate-300 text-slate-800" : "bg-[#101116]/95 border-[#2e303a] text-neutral-200"
-                }`}>
-                  {/* Tiêu đề thanh công cụ & nút đóng */}
-                  <div className="flex items-center justify-between pb-1 border-b border-white/[0.08]">
-                    <div className="flex items-center gap-1.5 font-bold text-[11px] text-emerald-400">
-                      <Sliders className="w-3.5 h-3.5" />
-                      <span>THÔNG SỐ THỊ GIÁC AI (LIVE VISION CONTROLS)</span>
-                    </div>
-                    <button
-                      onClick={() => setShowLiveToolPanel(false)}
-                      className="text-neutral-400 hover:text-white text-xs px-1.5 py-0.2 rounded hover:bg-white/10 cursor-pointer"
-                    >
-                      ✕ Đóng
-                    </button>
-                  </div>
-
-                  {/* 1. Chế độ AI Mode */}
-                  <div className="flex items-center justify-between gap-1 flex-wrap">
-                    <span className="text-[10px] text-neutral-400 font-bold uppercase">Chế độ AI:</span>
-                    <div className="flex items-center gap-1">
-                      {[
-                        { id: 'all_in_one', label: '4-in-1 Tổng Hợp' },
-                        { id: 'detect', label: 'Khung Box' },
-                        { id: 'pose', label: 'Khung Xương 18 Khớp' },
-                        { id: 'health', label: 'Khám Thú Y' }
-                      ].map(m => (
-                        <button
-                          key={m.id}
-                          onClick={() => updateAiConfigParam({ mode: m.id as any })}
-                          className={`px-1.5 py-0.5 rounded text-[9.5px] font-mono font-bold transition-all cursor-pointer ${
-                            aiConfig.mode === m.id
-                              ? (isLight ? 'bg-emerald-600 text-white' : 'bg-emerald-500 text-black font-extrabold shadow-sm')
-                              : (isLight ? 'bg-white hover:bg-slate-200 text-slate-700 border border-slate-300' : 'bg-[#1e1f26] hover:bg-[#282932] text-neutral-300 border border-white/10')
-                          }`}
-                        >
-                          {m.label}
-                        </button>
-                      ))}
-                    </div>
-                  </div>
-
-                  {/* 2. Bật / Tắt Lớp (Layer Toggles) */}
-                  <div className="flex items-center justify-between gap-1 flex-wrap">
-                    <span className="text-[10px] text-neutral-400 font-bold uppercase">Lớp Hiển Thị:</span>
-                    <div className="flex items-center gap-1 flex-wrap">
-                      <button
-                        onClick={() => updateAiConfigParam({ layerBox: !aiConfig.layerBox })}
-                        className={`px-1.5 py-0.5 rounded text-[9.5px] font-mono font-bold border transition-all cursor-pointer ${
-                          aiConfig.layerBox
-                            ? (isLight ? 'bg-emerald-100 text-emerald-800 border-emerald-300' : 'bg-emerald-500/20 text-emerald-300 border-emerald-500/40')
-                            : 'bg-white/5 text-neutral-400 border-white/10'
-                        }`}
-                      >
-                        🟩 Khung Box: {aiConfig.layerBox ? 'BẬT' : 'TẮT'}
-                      </button>
-                      <button
-                        onClick={() => updateAiConfigParam({ layerSkeleton: !aiConfig.layerSkeleton })}
-                        className={`px-1.5 py-0.5 rounded text-[9.5px] font-mono font-bold border transition-all cursor-pointer ${
-                          aiConfig.layerSkeleton
-                            ? (isLight ? 'bg-emerald-100 text-emerald-800 border-emerald-300' : 'bg-emerald-500/20 text-emerald-300 border-emerald-500/40')
-                            : 'bg-white/5 text-neutral-400 border-white/10'
-                        }`}
-                      >
-                        🦴 Khung Xương: {aiConfig.layerSkeleton ? 'BẬT' : 'TẮT'}
-                      </button>
-                      <button
-                        onClick={() => updateAiConfigParam({ layerHealth: !aiConfig.layerHealth })}
-                        className={`px-1.5 py-0.5 rounded text-[9.5px] font-mono font-bold border transition-all cursor-pointer ${
-                          aiConfig.layerHealth
-                            ? (isLight ? 'bg-emerald-100 text-emerald-800 border-emerald-300' : 'bg-emerald-500/20 text-emerald-300 border-emerald-500/40')
-                            : 'bg-white/5 text-neutral-400 border-white/10'
-                        }`}
-                      >
-                        🩺 Sức Khỏe: {aiConfig.layerHealth ? 'BẬT' : 'TẮT'}
-                      </button>
-                      <button
-                        onClick={() => updateAiConfigParam({ layerMask: !aiConfig.layerMask })}
-                        className={`px-1.5 py-0.5 rounded text-[9.5px] font-mono font-bold border transition-all cursor-pointer ${
-                          aiConfig.layerMask
-                            ? (isLight ? 'bg-emerald-100 text-emerald-800 border-emerald-300' : 'bg-emerald-500/20 text-emerald-300 border-emerald-500/40')
-                            : 'bg-white/5 text-neutral-400 border-white/10'
-                        }`}
-                      >
-                        🌾 Máng Cỏ: {aiConfig.layerMask ? 'BẬT' : 'TẮT'}
-                      </button>
-                    </div>
-                  </div>
-
-                  {/* 3. Sliders Conf & IoU */}
-                  <div className="grid grid-cols-2 gap-3 pt-1 border-t border-white/[0.06]">
-                    <div>
-                      <div className="flex justify-between items-center text-[10px] mb-1">
-                        <span className="text-neutral-400 font-bold uppercase">Độ Nhạy (CONF):</span>
-                        <span className="text-amber-400 font-bold font-mono">{(aiConfig.conf * 100).toFixed(0)}%</span>
-                      </div>
-                      <input
-                        type="range"
-                        min="0.10"
-                        max="0.80"
-                        step="0.01"
-                        value={aiConfig.conf}
-                        onChange={(e) => updateAiConfigParam({ conf: parseFloat(e.target.value) })}
-                        className="w-full accent-emerald-500 h-1.5 bg-[#252630] rounded cursor-pointer"
-                      />
-                    </div>
-
-                    <div>
-                      <div className="flex justify-between items-center text-[10px] mb-1">
-                        <span className="text-neutral-400 font-bold uppercase">Lọc Trùng (IOU):</span>
-                        <span className="text-sky-400 font-bold font-mono">{(aiConfig.iou * 100).toFixed(0)}%</span>
-                      </div>
-                      <input
-                        type="range"
-                        min="0.20"
-                        max="0.80"
-                        step="0.05"
-                        value={aiConfig.iou}
-                        onChange={(e) => updateAiConfigParam({ iou: parseFloat(e.target.value) })}
-                        className="w-full accent-sky-500 h-1.5 bg-[#252630] rounded cursor-pointer"
-                      />
-                    </div>
-                  </div>
-
-                  {/* 4. 1-Click Presets & FPS */}
-                  <div className="flex items-center justify-between gap-1 pt-1 border-t border-white/[0.06] flex-wrap">
-                    <div className="flex items-center gap-1 text-[9.5px]">
-                      <span className="text-neutral-400">Preset:</span>
-                      <button
-                        onClick={() => updateAiConfigParam({ conf: 0.25, iou: 0.55 }, 'Preset Cân Bằng (Conf 0.25)')}
-                        className={`px-1.5 py-0.5 rounded font-mono font-bold transition-all cursor-pointer ${
-                          aiConfig.conf === 0.25 ? 'bg-amber-500/20 text-amber-300 border border-amber-500/40' : 'bg-white/5 text-neutral-400 hover:text-white'
-                        }`}
-                      >
-                        ⭐ Cân Bằng (0.25)
-                      </button>
-                      <button
-                        onClick={() => updateAiConfigParam({ conf: 0.15, iou: 0.50 }, 'Preset Bắt Hết Bò (Conf 0.15)')}
-                        className={`px-1.5 py-0.5 rounded font-mono font-bold transition-all cursor-pointer ${
-                          aiConfig.conf === 0.15 ? 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/40' : 'bg-white/5 text-neutral-400 hover:text-white'
-                        }`}
-                      >
-                        🎯 Bắt Hết Bò (0.15)
-                      </button>
-                      <button
-                        onClick={() => updateAiConfigParam({ conf: 0.35, iou: 0.60 }, 'Preset Chống Nhiễu (Conf 0.35)')}
-                        className={`px-1.5 py-0.5 rounded font-mono font-bold transition-all cursor-pointer ${
-                          aiConfig.conf === 0.35 ? 'bg-sky-500/20 text-sky-300 border border-sky-500/40' : 'bg-white/5 text-neutral-400 hover:text-white'
-                        }`}
-                      >
-                        🛡️ Chống Nhiễu (0.35)
-                      </button>
-                    </div>
-
-                    <button
-                      onClick={() => updateAiConfigParam({ turboMode: !aiConfig.turboMode }, `Chế độ xử lý: ${!aiConfig.turboMode ? '60 FPS Turbo' : '30 FPS Chuẩn'}`)}
-                      className={`px-2 py-0.5 rounded font-mono text-[9.5px] font-bold border transition-all cursor-pointer ${
-                        aiConfig.turboMode ? 'bg-amber-500/20 text-amber-300 border-amber-500/40 shadow-xs' : 'bg-white/5 text-neutral-400 border-white/10'
-                      }`}
-                    >
-                      ⚡ {aiConfig.turboMode ? 'TURBO 60 FPS' : '30 FPS'}
-                    </button>
-                  </div>
-                </div>
-              )}
             </div>
 
             {/* Dải thông tin Chẩn đoán lâm sàng & Khuyến nghị thú y của con bò đang chọn */}
@@ -3601,6 +3434,174 @@ export default function BarnOverview({ initialType = 'housing', lockType = false
                   </div>
                 </div>
               </>
+            )}
+
+            {/* BẢNG ĐIỀU KHIỂN THÔNG SỐ AI THỜI GIAN THỰC (ĐÃ CHUYỂN XUỐNG DƯỚI CÙNG CỘT 3 - KHÔNG CÒN CHE VIDEO) */}
+            {showLiveToolPanel && (
+              <div className={`p-2.5 border-t text-xs font-mono space-y-2 shrink-0 animate-in fade-in slide-in-from-bottom-2 ${
+                isLight ? "bg-white border-slate-200 text-slate-800" : "bg-[#101116] border-[#24252a] text-neutral-200"
+              }`}>
+                {/* Tiêu đề thanh công cụ & nút đóng */}
+                <div className="flex items-center justify-between pb-1 border-b border-white/[0.08]">
+                  <div className="flex items-center gap-1.5 font-bold text-[11px] text-emerald-400">
+                    <Sliders className="w-3.5 h-3.5" />
+                    <span>THÔNG SỐ THỊ GIÁC AI (LIVE VISION CONTROLS)</span>
+                  </div>
+                  <button
+                    onClick={() => setShowLiveToolPanel(false)}
+                    className="text-neutral-400 hover:text-white text-xs px-1.5 py-0.2 rounded hover:bg-white/10 cursor-pointer"
+                  >
+                    ✕ Đóng
+                  </button>
+                </div>
+
+                {/* 1. Chế độ AI Mode */}
+                <div className="flex items-center justify-between gap-1 flex-wrap">
+                  <span className="text-[10px] text-neutral-400 font-bold uppercase">Chế độ AI:</span>
+                  <div className="flex items-center gap-1">
+                    {[
+                      { id: 'all_in_one', label: '4-in-1 Tổng Hợp' },
+                      { id: 'detect', label: 'Khung Box' },
+                      { id: 'pose', label: 'Khung Xương 18 Khớp' },
+                      { id: 'health', label: 'Khám Thú Y' }
+                    ].map(m => (
+                      <button
+                        key={m.id}
+                        onClick={() => updateAiConfigParam({ mode: m.id as any })}
+                        className={`px-1.5 py-0.5 rounded text-[9.5px] font-mono font-bold transition-all cursor-pointer ${
+                          aiConfig.mode === m.id
+                            ? (isLight ? 'bg-emerald-600 text-white' : 'bg-emerald-500 text-black font-extrabold shadow-sm')
+                            : (isLight ? 'bg-white hover:bg-slate-200 text-slate-700 border border-slate-300' : 'bg-[#1e1f26] hover:bg-[#282932] text-neutral-300 border border-white/10')
+                        }`}
+                      >
+                        {m.label}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+
+                {/* 2. Bật / Tắt Lớp (Layer Toggles) */}
+                <div className="flex items-center justify-between gap-1 flex-wrap">
+                  <span className="text-[10px] text-neutral-400 font-bold uppercase">Lớp Hiển Thị:</span>
+                  <div className="flex items-center gap-1 flex-wrap">
+                    <button
+                      onClick={() => updateAiConfigParam({ layerBox: !aiConfig.layerBox })}
+                      className={`px-1.5 py-0.5 rounded text-[9.5px] font-mono font-bold border transition-all cursor-pointer ${
+                        aiConfig.layerBox
+                          ? (isLight ? 'bg-emerald-100 text-emerald-800 border-emerald-300' : 'bg-emerald-500/20 text-emerald-300 border-emerald-500/40')
+                          : 'bg-white/5 text-neutral-400 border-white/10'
+                      }`}
+                    >
+                      🟩 Khung Box: {aiConfig.layerBox ? 'BẬT' : 'TẮT'}
+                    </button>
+                    <button
+                      onClick={() => updateAiConfigParam({ layerSkeleton: !aiConfig.layerSkeleton })}
+                      className={`px-1.5 py-0.5 rounded text-[9.5px] font-mono font-bold border transition-all cursor-pointer ${
+                        aiConfig.layerSkeleton
+                          ? (isLight ? 'bg-emerald-100 text-emerald-800 border-emerald-300' : 'bg-emerald-500/20 text-emerald-300 border-emerald-500/40')
+                          : 'bg-white/5 text-neutral-400 border-white/10'
+                      }`}
+                    >
+                      🦴 Khung Xương: {aiConfig.layerSkeleton ? 'BẬT' : 'TẮT'}
+                    </button>
+                    <button
+                      onClick={() => updateAiConfigParam({ layerHealth: !aiConfig.layerHealth })}
+                      className={`px-1.5 py-0.5 rounded text-[9.5px] font-mono font-bold border transition-all cursor-pointer ${
+                        aiConfig.layerHealth
+                          ? (isLight ? 'bg-emerald-100 text-emerald-800 border-emerald-300' : 'bg-emerald-500/20 text-emerald-300 border-emerald-500/40')
+                          : 'bg-white/5 text-neutral-400 border-white/10'
+                      }`}
+                    >
+                      🩺 Sức Khỏe: {aiConfig.layerHealth ? 'BẬT' : 'TẮT'}
+                    </button>
+                    <button
+                      onClick={() => updateAiConfigParam({ layerMask: !aiConfig.layerMask })}
+                      className={`px-1.5 py-0.5 rounded text-[9.5px] font-mono font-bold border transition-all cursor-pointer ${
+                        aiConfig.layerMask
+                          ? (isLight ? 'bg-emerald-100 text-emerald-800 border-emerald-300' : 'bg-emerald-500/20 text-emerald-300 border-emerald-500/40')
+                          : 'bg-white/5 text-neutral-400 border-white/10'
+                      }`}
+                    >
+                      🌾 Máng Cỏ: {aiConfig.layerMask ? 'BẬT' : 'TẮT'}
+                    </button>
+                  </div>
+                </div>
+
+                {/* 3. Sliders Conf & IoU */}
+                <div className="grid grid-cols-2 gap-3 pt-1 border-t border-white/[0.06]">
+                  <div>
+                    <div className="flex justify-between items-center text-[10px] mb-1">
+                      <span className="text-neutral-400 font-bold uppercase">Độ Nhạy (CONF):</span>
+                      <span className="text-amber-400 font-bold font-mono">{(aiConfig.conf * 100).toFixed(0)}%</span>
+                    </div>
+                    <input
+                      type="range"
+                      min="0.10"
+                      max="0.80"
+                      step="0.01"
+                      value={aiConfig.conf}
+                      onChange={(e) => updateAiConfigParam({ conf: parseFloat(e.target.value) })}
+                      className="w-full accent-emerald-500 h-1.5 bg-[#252630] rounded cursor-pointer"
+                    />
+                  </div>
+
+                  <div>
+                    <div className="flex justify-between items-center text-[10px] mb-1">
+                      <span className="text-neutral-400 font-bold uppercase">Lọc Trùng (IOU):</span>
+                      <span className="text-sky-400 font-bold font-mono">{(aiConfig.iou * 100).toFixed(0)}%</span>
+                    </div>
+                    <input
+                      type="range"
+                      min="0.20"
+                      max="0.80"
+                      step="0.05"
+                      value={aiConfig.iou}
+                      onChange={(e) => updateAiConfigParam({ iou: parseFloat(e.target.value) })}
+                      className="w-full accent-sky-500 h-1.5 bg-[#252630] rounded cursor-pointer"
+                    />
+                  </div>
+                </div>
+
+                {/* 4. 1-Click Presets & FPS */}
+                <div className="flex items-center justify-between gap-1 pt-1 border-t border-white/[0.06] flex-wrap">
+                  <div className="flex items-center gap-1 text-[9.5px]">
+                    <span className="text-neutral-400">Preset:</span>
+                    <button
+                      onClick={() => updateAiConfigParam({ conf: 0.25, iou: 0.55 }, 'Preset Cân Bằng (Conf 0.25)')}
+                      className={`px-1.5 py-0.5 rounded font-mono font-bold transition-all cursor-pointer ${
+                        aiConfig.conf === 0.25 ? 'bg-amber-500/20 text-amber-300 border border-amber-500/40' : 'bg-white/5 text-neutral-400 hover:text-white'
+                      }`}
+                    >
+                      ⭐ Cân Bằng (0.25)
+                    </button>
+                    <button
+                      onClick={() => updateAiConfigParam({ conf: 0.15, iou: 0.50 }, 'Preset Bắt Hết Bò (Conf 0.15)')}
+                      className={`px-1.5 py-0.5 rounded font-mono font-bold transition-all cursor-pointer ${
+                        aiConfig.conf === 0.15 ? 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/40' : 'bg-white/5 text-neutral-400 hover:text-white'
+                      }`}
+                    >
+                      🎯 Bắt Hết Bò (0.15)
+                    </button>
+                    <button
+                      onClick={() => updateAiConfigParam({ conf: 0.35, iou: 0.60 }, 'Preset Chống Nhiễu (Conf 0.35)')}
+                      className={`px-1.5 py-0.5 rounded font-mono font-bold transition-all cursor-pointer ${
+                        aiConfig.conf === 0.35 ? 'bg-sky-500/20 text-sky-300 border border-sky-500/40' : 'bg-white/5 text-neutral-400 hover:text-white'
+                      }`}
+                    >
+                      🛡️ Chống Nhiễu (0.35)
+                    </button>
+                  </div>
+
+                  <button
+                    onClick={() => updateAiConfigParam({ turboMode: !aiConfig.turboMode }, `Chế độ xử lý: ${!aiConfig.turboMode ? '60 FPS Turbo' : '30 FPS Chuẩn'}`)}
+                    className={`px-2 py-0.5 rounded font-mono text-[9.5px] font-bold border transition-all cursor-pointer ${
+                      aiConfig.turboMode ? 'bg-amber-500/20 text-amber-300 border-amber-500/40 shadow-xs' : 'bg-white/5 text-neutral-400 border-white/10'
+                    }`}
+                  >
+                    ⚡ {aiConfig.turboMode ? 'TURBO 60 FPS' : '30 FPS'}
+                  </button>
+                </div>
+              </div>
             )}
           </div>
 

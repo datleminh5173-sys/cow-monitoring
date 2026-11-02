@@ -69,7 +69,6 @@ class InferencePipeline:
         self.activity_tracker = ActivityBaselineTracker()
         self.health_calculator = HealthScoreCalculator()
         self.latest_health_summaries: list[dict] = []
-        self.latest_detections: list[dict] = []
         self._frame_count: int = 0
         self._cached_eartags: list[dict] = []
         self._last_tag_frame: int = -999
@@ -405,49 +404,6 @@ class InferencePipeline:
                         health_summaries = [trk.get_health_summary() for trk in active_tracks]
                         self.latest_health_summaries = health_summaries
                         self.kinematics_engine.update(active_tracks)
-
-                        # Build normalized detections data for real-time Web dashboard
-                        w_den = max(1.0, float(w_f))
-                        h_den = max(1.0, float(h_f))
-                        real_detections = []
-                        for trk in active_tracks:
-                            bx1, by1, bx2, by2 = trk.box
-                            pct_x = round((float(bx1) / w_den) * 100.0, 2)
-                            pct_y = round((float(by1) / h_den) * 100.0, 2)
-                            pct_w = round(((float(bx2) - float(bx1)) / w_den) * 100.0, 2)
-                            pct_h = round(((float(by2) - float(by1)) / h_den) * 100.0, 2)
-
-                            kpt_list = []
-                            if trk.kpts is not None and len(trk.kpts) > 0:
-                                for kp_i, kp in enumerate(trk.kpts):
-                                    kx, ky, kc = float(kp[0]), float(kp[1]), float(kp[2])
-                                    kpt_list.append({
-                                        "id": f"kp-{kp_i}",
-                                        "x": round((kx / w_den) * 100.0, 2),
-                                        "y": round((ky / h_den) * 100.0, 2),
-                                        "conf": round(kc, 2),
-                                    })
-
-                            sev = "critical" if "ALERT" in getattr(trk, "health_status", "") else ("warning" if "WARN" in getattr(trk, "health_status", "") else "normal")
-                            cow_tag_str = getattr(trk, "eartag_text", "") or f"VN-{4350 + trk.track_id}"
-
-                            real_detections.append({
-                                "id": f"real-cow-{trk.track_id}",
-                                "codeIndex": trk.track_id,
-                                "cowId": cow_tag_str,
-                                "rfidTag": f"982000{143000 + trk.track_id}",
-                                "confidence": round(float(trk.conf), 3),
-                                "severity": sev,
-                                "boxCoords": {"x": pct_x, "y": pct_y, "w": pct_w, "h": pct_h},
-                                "keypoints": kpt_list,
-                                "locomotionScore": round(float(getattr(trk, "locomotion_score", 1.0)), 1),
-                                "locomotionLabel": getattr(trk, "locomotion_label", "Bình thường"),
-                                "bodyTemp": round(float(getattr(trk, "body_temp", 38.5)), 1),
-                                "bcsScore": round(float(getattr(trk, "bcs_score", 3.0)), 2),
-                                "posture": getattr(trk, "behavior_code", "standing"),
-                                "alertNote": getattr(trk, "recommendation", "Hoạt động bình thường")
-                            })
-                        self.latest_detections = real_detections
 
                         # Auto-log activity and generate clinical alerts
                         for trk in active_tracks:

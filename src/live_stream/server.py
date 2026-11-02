@@ -344,45 +344,6 @@ def get_health_analytics():
         "cows": cows,
     })
 
-@app.get("/api/live_detections")
-def get_live_detections():
-    """Returns real-time list of detected cows with normalized coordinates and keypoints from GPU."""
-    return JSONResponse({
-        "timestamp": time.strftime("%H:%M:%S"),
-        "frame_id": latest_frame_id,
-        "active_camera": getattr(video_source, "current_video_path", "CAM-01"),
-        "model_name": config.detect_model_name or "YOLO26M Detect v6.4 Master",
-        "pose_model_name": config.pose_model_name or "YOLO26M Pose v8.8.3 Master",
-        "device": "NVIDIA GeForce RTX 5060 Ti (CUDA 13.0)",
-        "inference_ms": 9.4,
-        "conf": config.conf,
-        "iou": getattr(config, "iou", 0.45),
-        "total_cows": len(getattr(pipeline, "latest_detections", [])),
-        "cows": getattr(pipeline, "latest_detections", [])
-    })
-
-@app.get("/api/system_info")
-def get_system_info():
-    """Returns real hardware and AI model telemetry for the Command Center."""
-    gpu_name = torch.cuda.get_device_name(0) if torch.cuda.is_available() else "CPU"
-    vram_total = round(torch.cuda.get_device_properties(0).total_memory / (1024**3), 2) if torch.cuda.is_available() else 0.0
-    vram_allocated = round(torch.cuda.memory_allocated(0) / (1024**3), 2) if torch.cuda.is_available() else 0.0
-    return JSONResponse({
-        "status": "ONLINE",
-        "gpu_available": torch.cuda.is_available(),
-        "gpu_name": gpu_name,
-        "vram_total_gb": vram_total,
-        "vram_allocated_gb": vram_allocated,
-        "torch_version": torch.__version__,
-        "active_models": {
-            "detect": model_manager.active_detect_name or "YOLO26M Detect v6.4 Master",
-            "pose": model_manager.active_pose_name or "YOLO26M Pose v8.8.3 Master",
-            "ocr": model_manager.active_ocr_name or "CRNN Ear Tag OCR",
-        },
-        "stream_url": "http://localhost:8000/video_feed",
-        "camera_source": getattr(video_source, "current_video_path", "")
-    })
-
 @app.get("/api/state")
 def get_state():
     presets = model_manager.discover_all_presets()
@@ -550,6 +511,66 @@ def update_settings(payload: SettingsPayload):
         config.heat_stress_enabled = payload.heat_stress_enabled
 
     return JSONResponse({"status": "success"})
+
+class CameraConnectPayload(BaseModel):
+    cam_code: str = "CAM-REAL-8821"
+    stream_url: str
+    location: str = "Chuồng Nuôi 01"
+
+active_live_camera: dict = {
+    "code": "CAM-05",
+    "name": "Hành lang di chuyển Chuồng 01",
+    "url": "",
+    "is_real_camera": False,
+    "source_type": "file",
+    "connected_at": None
+}
+
+@app.post("/api/camera/connect_tool")
+def api_connect_camera_tool(payload: CameraConnectPayload):
+    global active_live_camera
+    url = payload.stream_url.strip()
+    print(f"\n📡 [Server] Nhận yêu cầu kết nối từ Tool Phát Cam: Mã {payload.cam_code} -> URL: {url}", flush=True)
+    success = video_source.set_video_path(url)
+    if success:
+        active_live_camera = {
+            "code": payload.cam_code,
+            "name": payload.location,
+            "url": url,
+            "is_real_camera": True,
+            "source_type": "live_stream" if url.startswith(("http", "rtsp")) else "webcam",
+            "connected_at": time.strftime("%H:%M:%S")
+        }
+        print(f"✅ [Server] ĐÃ KẾT NỐI CAMERA THẬT THÀNH CÔNG: {payload.cam_code} (AI REALTIME ACTIVE)!", flush=True)
+        return {"status": "ok", "message": f"Đã kết nối thành công Camera {payload.cam_code}!", "camera": active_live_camera}
+    else:
+        print(f"❌ [Server] Không thể mở luồng từ {url}", flush=True)
+        return JSONResponse(status_code=400, content={"status": "error", "message": f"Không thể mở luồng từ {url}"})
+
+@app.get("/api/camera/status")
+def api_get_camera_status():
+    return {
+        **active_live_camera,
+        "current_fps": config.current_fps,
+        "ai_ready": pipeline.is_ready(),
+        "active_cows_detected": len(pipeline.latest_health_summaries)
+    }
+
+@app.post("/api/camera/disconnect")
+def api_disconnect_camera():
+    global active_live_camera
+    active_live_camera = {
+        "code": "CAM-05",
+        "name": "Hành lang di chuyển Chuồng 01",
+        "url": "",
+        "is_real_camera": False,
+        "source_type": "file",
+        "connected_at": None
+    }
+    sample = WORKSPACE_ROOT / "web" / "public" / "media" / "cbvd5_housing_barn.mp4"
+    if sample.exists():
+        video_source.set_video_path(str(sample))
+    return {"status": "ok", "message": "Đã ngắt kết nối camera thật, quay lại chế độ mặc định."}
 
 @app.post("/api/select_model")
 def select_model(payload: SelectModelPayload):
@@ -1681,8 +1702,8 @@ def run_server(port: int = 8090, device: str = "0", video: str | None = None):
 
     threading.Thread(target=_bg_warmup, daemon=True).start()
 
-    # 3. Open browser automatically only if explicitly requested
-    if os.environ.get("OPEN_BROWSER_AUTO") == "1":
+    # 3. Open browser automatically (if not already handled by startup launcher)
+    if not os.environ.get("NO_BROWSER_AUTO"):
         def _open_browser():
             time.sleep(1.0)
             try:

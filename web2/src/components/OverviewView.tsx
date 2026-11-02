@@ -28,7 +28,6 @@ import {
   Check
 } from 'lucide-react';
 import { CowAlert, Device } from '../types';
-import { realAiService, RealAiSystemInfo } from '../lib/realAiService';
 
 interface OverviewViewProps {
   alerts: CowAlert[];
@@ -352,24 +351,6 @@ export default function OverviewView({ alerts: _alerts, devices: _devices, onNav
   const [selectedCamId, setSelectedCamId] = useState<string>('CAM 05');
   const [queueViewMode, setQueueViewMode] = useState<'cards' | 'table'>('cards');
 
-  // Real AI Live Backend Connection (RTX 5060 Ti CUDA 13.0)
-  const [isRealAiConnected, setIsRealAiConnected] = useState<boolean>(() => realAiService.getIsConnected());
-  const [realSystemInfo, setRealSystemInfo] = useState<RealAiSystemInfo | null>(() => realAiService.getSystemInfo());
-
-  useEffect(() => {
-    const unsub = realAiService.subscribe(() => {
-      setIsRealAiConnected(realAiService.getIsConnected());
-      setRealSystemInfo(realAiService.getSystemInfo());
-    });
-    return unsub;
-  }, []);
-
-  useEffect(() => {
-    if (selectedCamId) {
-      realAiService.switchVideoSource(selectedCamId);
-    }
-  }, [selectedCamId]);
-
   // Chế độ hiển thị: 'simple' (Tối giản cho chủ trại / Khách hàng) hoặc 'detailed' (Chuyên gia / Kỹ thuật)
   const [displayMode, setDisplayMode] = useState<'simple' | 'detailed'>(() => {
     if (typeof window !== 'undefined') {
@@ -451,6 +432,39 @@ export default function OverviewView({ alerts: _alerts, devices: _devices, onNav
   const currentCamera = useMemo(() => {
     return CAMERA_FEEDS.find(c => c.id === selectedCamId) || CAMERA_FEEDS[0];
   }, [selectedCamId]);
+
+  // Real Camera Live Ingestion (:8090)
+  const [realCamInfo, setRealCamInfo] = useState<{
+    code: string;
+    name: string;
+    url: string;
+    is_real_camera: boolean;
+    current_fps?: number;
+    active_cows?: number;
+  } | null>(null);
+
+  useEffect(() => {
+    let active = true;
+    const checkLiveCam = async () => {
+      try {
+        const res = await fetch('http://localhost:8090/api/camera/status', {
+          signal: AbortSignal.timeout(1200)
+        });
+        if (res.ok && active) {
+          const data = await res.json();
+          setRealCamInfo(data);
+        }
+      } catch {
+        // Backend might not be ready yet
+      }
+    };
+    checkLiveCam();
+    const interval = setInterval(checkLiveCam, 3000);
+    return () => {
+      active = false;
+      clearInterval(interval);
+    };
+  }, []);
 
   // Actions
   const handleResolveAlert = (alertId: string, cowId: string) => {
@@ -905,29 +919,46 @@ export default function OverviewView({ alerts: _alerts, devices: _devices, onNav
 
             {/* Khung Video Camera Kỹ thuật số */}
             <div className="relative rounded-lg overflow-hidden bg-black aspect-video border border-white/10 shadow-inner flex items-center justify-center">
-              <video
-                key={currentCamera.streamUrl + selectedAlertId}
-                src={currentCamera.streamUrl}
-                autoPlay
-                loop
-                muted
-                playsInline
-                className="w-full h-full object-cover"
-              />
-              <div className="absolute top-2 left-2 px-2 py-1 rounded bg-black/70 backdrop-blur-xs border border-white/10 text-[10px] font-mono text-neutral-300 flex items-center gap-1.5">
-                <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse" />
-                {isRealAiConnected ? (
-                  <span className="text-emerald-400 font-bold">⚡ RTX 5060 Ti CUDA // LIVE AI MASTER</span>
-                ) : (
-                  <span>RTSP STREAM // AI VISION ACTIVE</span>
-                )}
-              </div>
-              <div className="absolute bottom-2 left-2 right-2 px-2.5 py-1.5 rounded bg-black/80 backdrop-blur-xs border border-white/10 flex items-center justify-between text-xs text-white">
-                <span className="font-mono text-xs">{currentCamera.title}</span>
-                <span className="text-emerald-400 font-mono text-[10.5px]">
-                  {isRealAiConnected ? 'YOLO26 MASTER // 9.4ms CUDA' : 'AI TRACKING // 9.4ms'}
-                </span>
-              </div>
+              {realCamInfo?.is_real_camera ? (
+                <>
+                  <img
+                    src="http://localhost:8090/video_feed"
+                    alt="Live AI Camera Feed"
+                    className="w-full h-full object-cover"
+                  />
+                  <div className="absolute top-2 left-2 px-2.5 py-1 rounded bg-black/85 backdrop-blur-xs border border-rose-500/50 text-[10px] font-mono text-white flex items-center gap-1.5 shadow">
+                    <span className="w-2 h-2 rounded-full bg-rose-500 animate-ping" />
+                    <span className="font-bold text-rose-400">LIVE CAMERA THẬT // {realCamInfo.code}</span>
+                  </div>
+                  <div className="absolute top-2 right-2 px-2 py-0.5 rounded bg-black/75 border border-white/10 text-[10px] font-mono text-emerald-400">
+                    GPU AI: {realCamInfo.current_fps ? `${realCamInfo.current_fps.toFixed(1)} FPS` : '30 FPS'}
+                  </div>
+                  <div className="absolute bottom-2 left-2 right-2 px-2.5 py-1.5 rounded bg-black/85 backdrop-blur-xs border border-white/10 flex items-center justify-between text-xs text-white">
+                    <span className="font-mono text-xs">{realCamInfo.name}</span>
+                    <span className="text-emerald-400 font-mono text-[10.5px]">AI REALTIME // YOLO + POSE + OCR</span>
+                  </div>
+                </>
+              ) : (
+                <>
+                  <video
+                    key={currentCamera.streamUrl + selectedAlertId}
+                    src={currentCamera.streamUrl}
+                    autoPlay
+                    loop
+                    muted
+                    playsInline
+                    className="w-full h-full object-cover"
+                  />
+                  <div className="absolute top-2 left-2 px-2 py-1 rounded bg-black/70 backdrop-blur-xs border border-white/10 text-[10px] font-mono text-neutral-300 flex items-center gap-1.5">
+                    <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse" />
+                    <span>RTSP STREAM // AI VISION ACTIVE</span>
+                  </div>
+                  <div className="absolute bottom-2 left-2 right-2 px-2.5 py-1.5 rounded bg-black/80 backdrop-blur-xs border border-white/10 flex items-center justify-between text-xs text-white">
+                    <span className="font-mono text-xs">{currentCamera.title}</span>
+                    <span className="text-emerald-400 font-mono text-[10.5px]">AI TRACKING // 9.4ms</span>
+                  </div>
+                </>
+              )}
             </div>
 
             {/* Bàn Phím Ma Trận Chuyển Kênh Camera */}

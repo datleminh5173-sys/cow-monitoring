@@ -1,0 +1,12 @@
+🎬 [VideoSource] Instantly loaded video/stream: pmfeed_4_3_16.mp4 (20.0 FPS, 67760 frames)
+🎬 [VideoSource] VideoSource initialized in synchronous sequential mode.
+🎬 [Server] Inference worker loop started!
+⏳ [Server] Đang nạp mô hình AI chính (Detect + Pose) vào GPU VRAM...
+🎯 [ModelManager] Loading Detection Model: yolo26m-detect-v6.4-master.pt (42.0 MB)
+
+🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀
+ 🐮 ENTERPRISE COW MONITORING LIVE TOOL (3-IN-1)
+ 🌐 ACCESS WEB GUI: http://localhost:8090
+🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀
+
+🦴 [ModelManager] Loading Pose Model: yolo26m-pose-v8.8.3-master.pt (46.5 MB)

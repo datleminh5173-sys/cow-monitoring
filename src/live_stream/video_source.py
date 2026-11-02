@@ -43,6 +43,7 @@ class VideoSource:
         self.playback_speed: float = 1.0
         self.discontinuity_flag: bool = False
         self.needs_frame_process: bool = False
+        self.is_live_stream: bool = False
         self._frame_accum: float = 0.0
         self._last_read_time: float = 0.0
         self._last_advance_time: float = 0.0
@@ -306,21 +307,10 @@ class VideoSource:
             return False, None
 
     def set_video_path(self, path: str) -> bool:
-        """Switches the active video file or network camera stream (HTTP/RTSP)."""
-        is_stream = str(path).startswith(('http://', 'https://', 'rtsp://'))
-        if is_stream:
-            target_path_str = str(path)
-            display_name = target_path_str.split('/')[-1]
-        else:
-            target_path = Path(path)
-            if not target_path.exists():
-                target_path = self.workspace / path
-
-            if not target_path.exists():
-                print(f"❌ [VideoSource] Video path does not exist: {path}")
-                return False
-            target_path_str = str(target_path.resolve())
-            display_name = target_path.name
+        """Switches the active video file, camera stream, or webcam index."""
+        raw_path = str(path).strip()
+        is_url = raw_path.startswith(("rtsp://", "http://", "https://", "udp://", "tcp://"))
+        is_webcam = raw_path.isdigit()
 
         with self.lock:
             if self.cap is not None:
@@ -328,13 +318,42 @@ class VideoSource:
                     self.cap.release()
                 except Exception:
                     pass
-            self.current_video_path = target_path_str
-            self.cap = cv2.VideoCapture(self.current_video_path)
-            if self.cap.isOpened():
-                self.fps = max(10.0, self.cap.get(cv2.CAP_PROP_FPS) or 30.0)
-                self.frame_count = int(self.cap.get(cv2.CAP_PROP_FRAME_COUNT) or 0)
-                if is_stream and self.frame_count <= 0:
-                    self.frame_count = 999999
+                self.cap = None
+
+            if is_url:
+                print(f"📡 [VideoSource] Đang kết nối luồng Live Stream mạng: {raw_path}")
+                self.cap = cv2.VideoCapture(raw_path, cv2.CAP_FFMPEG)
+                self.is_live_stream = True
+                self.current_video_path = raw_path
+                self.fps = 30.0
+                self.frame_count = 999999
+            elif is_webcam:
+                idx = int(raw_path)
+                print(f"📹 [VideoSource] Đang kết nối USB Webcam thiết bị {idx}...")
+                self.cap = cv2.VideoCapture(idx, cv2.CAP_DSHOW)
+                if not self.cap.isOpened():
+                    self.cap = cv2.VideoCapture(idx)
+                self.is_live_stream = True
+                self.current_video_path = f"webcam_{idx}"
+                self.fps = 30.0
+                self.frame_count = 999999
+            else:
+                target_path = Path(raw_path)
+                if not target_path.exists():
+                    target_path = self.workspace / raw_path
+
+                if not target_path.exists():
+                    print(f"❌ [VideoSource] Video path does not exist: {path}")
+                    return False
+
+                self.current_video_path = str(target_path.resolve())
+                self.cap = cv2.VideoCapture(self.current_video_path, cv2.CAP_FFMPEG)
+                self.is_live_stream = False
+
+            if self.cap and self.cap.isOpened():
+                if not is_url and not is_webcam:
+                    self.fps = max(10.0, self.cap.get(cv2.CAP_PROP_FPS) or 30.0)
+                    self.frame_count = int(self.cap.get(cv2.CAP_PROP_FRAME_COUNT) or 0)
                 self.current_frame_idx = 0
                 ret, frame = self.cap.read()
                 if ret and frame is not None and frame.size > 0:
@@ -346,15 +365,33 @@ class VideoSource:
                 self._last_read_time = time.perf_counter()
                 self._last_advance_time = time.perf_counter()
                 self._update_playlist_index()
-                print(f"🎬 [VideoSource] Instantly loaded video/stream: {display_name} ({self.fps:.1f} FPS, {self.frame_count} frames)")
+                label = raw_path if (is_url or is_webcam) else Path(raw_path).name
+                print(f"🎬 [VideoSource] Kích hoạt thành công nguồn: {label} ({self.fps:.1f} FPS)")
                 return True
             else:
-                print(f"❌ [VideoSource] Failed to open video/stream: {target_path_str}")
+                print(f"❌ [VideoSource] Thất bại khi mở nguồn video: {raw_path}")
                 self.cap = None
                 return False
 
     def read_next_frame(self) -> tuple[bool, np.ndarray | None]:
         """Reads and advances video frames accurately synchronized to real-world playback speed (0.25x - 2.0x)."""
+        # Live camera stream mode: Instant real-time read without buffering delay
+        if getattr(self, "is_live_stream", False):
+            with self.lock:
+                if self.cap is None or not self.cap.isOpened():
+                    return False, None
+                ret, frame = self.cap.read()
+                if ret and frame is not None and frame.size > 0:
+                    self.latest_frame = frame
+                    self.is_new_frame = True
+                    self.current_frame_idx += 1
+                    return True, frame
+                else:
+                    time.sleep(0.02)
+                    if self.latest_frame is not None:
+                        return True, self.latest_frame
+                    return False, None
+
         cur_frame = None
         sleep_rem = 0.0
 
