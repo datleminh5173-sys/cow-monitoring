@@ -7,7 +7,7 @@ $urlFile = Join-Path $rootDir "public_tunnel_url.txt"
 $port = 5174
 $aiPort = 8090
 
-$SubCommand = if ($args.Count -gt 0) { $args[0].ToLower() } else { "start" }
+$SubCommand = if ($args.Count -gt 0) { $args[0].ToLower() } else { "all" }
 
 function Start-HiddenProcess([string]$cmdLine, [string]$workDir) {
     $startup = New-CimInstance -ClassName Win32_ProcessStartup -Property @{ ShowWindow = [uint16]0 } -ClientOnly
@@ -118,7 +118,7 @@ if (-not $cfRunning) {
     Get-Process -Name "cloudflared" -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue
     if (Test-Path $urlFile) { Remove-Item $urlFile -Force -ErrorAction SilentlyContinue }
 
-    Write-Host "[*] Dang khoi tao link Internet cong khai moi (Cloudflare Tunnel)..." -ForegroundColor Cyan
+    Write-Host "[*] Dang khoi tao link Internet cong khai (Cloudflare Tunnel)..." -ForegroundColor Cyan
     $pythonw = (Get-Command pythonw -ErrorAction SilentlyContinue).Source
     if (-not $pythonw) { $pythonw = "pythonw.exe" }
     $daemonPy = Join-Path $rootDir "tunnel_daemon.py"
@@ -148,14 +148,18 @@ try {
     if ($ipObj) { $lanIp = $ipObj.IPAddress }
 } catch {}
 
-# 5. Tu dong copy link public Web Khach vao Clipboard
+# 5. Link Public cho Khach va Admin
+$adminInternetUrl = if ($tunnelUrl) { "$tunnelUrl/?admin=1" } else { "http://${lanIp}:$port/?admin=1" }
+$clientInternetUrl = if ($tunnelUrl) { $tunnelUrl } else { "http://${lanIp}:$port" }
+
+# Tu dong copy link public Web Khach vao Clipboard
 if ($tunnelUrl) {
     try {
         Set-Clipboard -Value $tunnelUrl
     } catch {}
 }
 
-# 6. In ket qua ra man hinh voi cac link ro rang
+# 6. In ket qua ra man hinh voi day du ca 2 link
 Write-Host ""
 Write-Host "=========================================================================================" -ForegroundColor DarkYellow
 Write-Host "        SUMO ROBOTICS -- HE THONG GIAM SAT THI GIAC AI TRANG TRAI BO SUA        " -ForegroundColor Yellow
@@ -171,11 +175,14 @@ if ($tunnelUrl) {
     Write-Host "    ► Internet:    Dang ket noi tunnel, thu chay lai webbo sau vai giay!" -ForegroundColor Red
 }
 Write-Host ""
-Write-Host " [2. WEB ADMIN (SUMO LIVE AI STUDIO - QUAN LY WEB KHACH & CAMERA THAT)]:" -ForegroundColor Yellow
-Write-Host "    ► Local:       http://localhost:$port/?admin=1" -ForegroundColor Yellow
-Write-Host "    ► Mang LAN:    http://$($lanIp):$port/?admin=1" -ForegroundColor Yellow
+Write-Host " [2. WEB ADMIN (SUMO LIVE AI STUDIO - CAU HINH AI & DIEU KHIEN WEB KHACH)]:" -ForegroundColor Yellow
+Write-Host "    ► Local:       http://localhost:$port/?admin=1" -ForegroundColor White
+Write-Host "    ► Mang LAN:    http://$($lanIp):$port/?admin=1" -ForegroundColor White
 if ($tunnelUrl) {
-    Write-Host "    ► Internet:    $tunnelUrl/?admin=1" -ForegroundColor Yellow
+    Write-Host "    ► Internet:    $adminInternetUrl" -ForegroundColor White -BackgroundColor DarkBlue
+    Write-Host "    (Dung link nay neu ban muon dieu khien AI tu xa tren dien thoai/laptop)" -ForegroundColor Cyan
+} else {
+    Write-Host "    ► Internet:    http://$($lanIp):$port/?admin=1" -ForegroundColor Yellow
 }
 Write-Host ""
 Write-Host " [3. CONG CU PHAT CAMERA THAT (SUMO VIDEO BROADCASTER)]:" -ForegroundColor Green
@@ -183,12 +190,24 @@ Write-Host "    ► Huong dan:   Go lenh 'cam' tren bat ky cua so CMD nao de mo 
 Write-Host "    ► Web Tool:    http://localhost:8554" -ForegroundColor Cyan
 Write-Host "    ► Chuc nang:   Chon Webcam/RTSP/MP4 -> Bam 'KET NOI VAO WEBBO' -> AI Realtime chay ngay!" -ForegroundColor Gray
 Write-Host ""
-Write-Host " [4. LENH DIEU KHIEN]:" -ForegroundColor DarkGray
-Write-Host "    ► Dung he thong:        webbo stop" -ForegroundColor DarkGray
-Write-Host "    ► Kiem tra trang thai:  webbo status" -ForegroundColor DarkGray
-Write-Host "    ► Khoi dong lai:        webbo restart" -ForegroundColor DarkGray
+Write-Host " [4. CAC LENH DIEU KHIEN]:" -ForegroundColor DarkGray
+Write-Host "    ► Mo ca 2 giao dien:   webbo" -ForegroundColor DarkGray
+Write-Host "    ► Chi mo Web Admin:    webbo admin" -ForegroundColor DarkGray
+Write-Host "    ► Chi mo Web Khach:    webbo client" -ForegroundColor DarkGray
+Write-Host "    ► Dung he thong:       webbo stop" -ForegroundColor DarkGray
+Write-Host "    ► Kiem tra trang thai: webbo status" -ForegroundColor DarkGray
+Write-Host "    ► Khoi dong lai:       webbo restart" -ForegroundColor DarkGray
 Write-Host "=========================================================================================" -ForegroundColor DarkYellow
 Write-Host ""
 
-# 7. Mo trinh duyet vao Web Khach
-Start-Process "http://localhost:$port"
+# 7. Tu dong mo trinh duyet
+if ($SubCommand -eq "admin") {
+    Start-Process "http://localhost:$port/?admin=1"
+} elseif ($SubCommand -eq "client" -or $SubCommand -eq "khach") {
+    Start-Process "http://localhost:$port"
+} else {
+    # Mac dinh: Mo ca 2 Tab de quan sat va dieu khien song song
+    Start-Process "http://localhost:$port"
+    Start-Sleep -Milliseconds 600
+    Start-Process "http://localhost:$port/?admin=1"
+}
