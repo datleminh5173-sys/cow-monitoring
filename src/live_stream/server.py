@@ -1681,8 +1681,8 @@ def run_server(port: int = 8090, device: str = "0", video: str | None = None):
 
     threading.Thread(target=_bg_warmup, daemon=True).start()
 
-    # 3. Open browser automatically (if not already handled by startup launcher)
-    if not os.environ.get("NO_BROWSER_AUTO"):
+    # 3. Open browser automatically only if explicitly requested
+    if os.environ.get("OPEN_BROWSER_AUTO") == "1":
         def _open_browser():
             time.sleep(1.0)
             try:

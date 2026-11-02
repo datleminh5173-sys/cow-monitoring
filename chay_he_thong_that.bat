@@ -1,6 +1,7 @@
 @echo off
 chcp 65001 >nul
 set PYTHONIOENCODING=utf-8
+set NO_BROWSER_AUTO=1
 title HỆ THỐNG GIÁM SÁT BÒ SỮA AI THẬT (RTX 5060 Ti CUDA 13.0)
 color 0A
 

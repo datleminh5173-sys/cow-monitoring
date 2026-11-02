@@ -3,6 +3,7 @@
 # ==============================================================================
 
 $OutputEncoding = [Console]::OutputEncoding = [System.Text.Encoding]::UTF8
+$env:NO_BROWSER_AUTO = "1"
 
 $WorkspaceDir = "D:\DU_AN_DAT\cow-monitoring"
 $SubCommand = if ($args.Count -gt 0) { $args[0].ToLower() } else { "start" }
