@@ -21,3 +21,4 @@ echo.
 
 %PYTHON_BIN% -m src.broadcaster.app --port 8554
 pause
+
