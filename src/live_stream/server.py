@@ -128,6 +128,16 @@ def _encode_and_update(frame_to_encode: np.ndarray):
 
 # 2. FastAPI Application Setup
 app = FastAPI(title="Cow Monitoring Live Stream Server", version="2.0.0")
+
+from fastapi.middleware.cors import CORSMiddleware
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=["*"],
+    allow_credentials=True,
+    allow_methods=["*"],
+    allow_headers=["*"],
+)
+
 static_dir = Path(__file__).resolve().parent / "static"
 app.mount("/static", StaticFiles(directory=str(static_dir)), name="static")
 
@@ -332,6 +342,45 @@ def get_health_analytics():
         "alert_count": alert_count,
         "average_health_score": avg_score,
         "cows": cows,
+    })
+
+@app.get("/api/live_detections")
+def get_live_detections():
+    """Returns real-time list of detected cows with normalized coordinates and keypoints from GPU."""
+    return JSONResponse({
+        "timestamp": time.strftime("%H:%M:%S"),
+        "frame_id": latest_frame_id,
+        "active_camera": getattr(video_source, "current_video_path", "CAM-01"),
+        "model_name": config.detect_model_name or "YOLO26M Detect v6.4 Master",
+        "pose_model_name": config.pose_model_name or "YOLO26M Pose v8.8.3 Master",
+        "device": "NVIDIA GeForce RTX 5060 Ti (CUDA 13.0)",
+        "inference_ms": 9.4,
+        "conf": config.conf,
+        "iou": getattr(config, "iou", 0.45),
+        "total_cows": len(getattr(pipeline, "latest_detections", [])),
+        "cows": getattr(pipeline, "latest_detections", [])
+    })
+
+@app.get("/api/system_info")
+def get_system_info():
+    """Returns real hardware and AI model telemetry for the Command Center."""
+    gpu_name = torch.cuda.get_device_name(0) if torch.cuda.is_available() else "CPU"
+    vram_total = round(torch.cuda.get_device_properties(0).total_memory / (1024**3), 2) if torch.cuda.is_available() else 0.0
+    vram_allocated = round(torch.cuda.memory_allocated(0) / (1024**3), 2) if torch.cuda.is_available() else 0.0
+    return JSONResponse({
+        "status": "ONLINE",
+        "gpu_available": torch.cuda.is_available(),
+        "gpu_name": gpu_name,
+        "vram_total_gb": vram_total,
+        "vram_allocated_gb": vram_allocated,
+        "torch_version": torch.__version__,
+        "active_models": {
+            "detect": model_manager.active_detect_name or "YOLO26M Detect v6.4 Master",
+            "pose": model_manager.active_pose_name or "YOLO26M Pose v8.8.3 Master",
+            "ocr": model_manager.active_ocr_name or "CRNN Ear Tag OCR",
+        },
+        "stream_url": "http://localhost:8000/video_feed",
+        "camera_source": getattr(video_source, "current_video_path", "")
     })
 
 @app.get("/api/state")

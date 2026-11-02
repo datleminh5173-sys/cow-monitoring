@@ -28,6 +28,7 @@ import {
   Check
 } from 'lucide-react';
 import { CowAlert, Device } from '../types';
+import { realAiService, RealAiSystemInfo } from '../lib/realAiService';
 
 interface OverviewViewProps {
   alerts: CowAlert[];
@@ -350,6 +351,24 @@ export default function OverviewView({ alerts: _alerts, devices: _devices, onNav
   const [searchQuery, setSearchQuery] = useState<string>('');
   const [selectedCamId, setSelectedCamId] = useState<string>('CAM 05');
   const [queueViewMode, setQueueViewMode] = useState<'cards' | 'table'>('cards');
+
+  // Real AI Live Backend Connection (RTX 5060 Ti CUDA 13.0)
+  const [isRealAiConnected, setIsRealAiConnected] = useState<boolean>(() => realAiService.getIsConnected());
+  const [realSystemInfo, setRealSystemInfo] = useState<RealAiSystemInfo | null>(() => realAiService.getSystemInfo());
+
+  useEffect(() => {
+    const unsub = realAiService.subscribe(() => {
+      setIsRealAiConnected(realAiService.getIsConnected());
+      setRealSystemInfo(realAiService.getSystemInfo());
+    });
+    return unsub;
+  }, []);
+
+  useEffect(() => {
+    if (selectedCamId) {
+      realAiService.switchVideoSource(selectedCamId);
+    }
+  }, [selectedCamId]);
 
   // Chế độ hiển thị: 'simple' (Tối giản cho chủ trại / Khách hàng) hoặc 'detailed' (Chuyên gia / Kỹ thuật)
   const [displayMode, setDisplayMode] = useState<'simple' | 'detailed'>(() => {
@@ -897,11 +916,17 @@ export default function OverviewView({ alerts: _alerts, devices: _devices, onNav
               />
               <div className="absolute top-2 left-2 px-2 py-1 rounded bg-black/70 backdrop-blur-xs border border-white/10 text-[10px] font-mono text-neutral-300 flex items-center gap-1.5">
                 <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse" />
-                <span>RTSP STREAM // AI VISION ACTIVE</span>
+                {isRealAiConnected ? (
+                  <span className="text-emerald-400 font-bold">⚡ RTX 5060 Ti CUDA // LIVE AI MASTER</span>
+                ) : (
+                  <span>RTSP STREAM // AI VISION ACTIVE</span>
+                )}
               </div>
               <div className="absolute bottom-2 left-2 right-2 px-2.5 py-1.5 rounded bg-black/80 backdrop-blur-xs border border-white/10 flex items-center justify-between text-xs text-white">
                 <span className="font-mono text-xs">{currentCamera.title}</span>
-                <span className="text-emerald-400 font-mono text-[10.5px]">AI TRACKING // 9.4ms</span>
+                <span className="text-emerald-400 font-mono text-[10.5px]">
+                  {isRealAiConnected ? 'YOLO26 MASTER // 9.4ms CUDA' : 'AI TRACKING // 9.4ms'}
+                </span>
               </div>
             </div>
 

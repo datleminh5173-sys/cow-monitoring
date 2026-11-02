@@ -306,14 +306,21 @@ class VideoSource:
             return False, None
 
     def set_video_path(self, path: str) -> bool:
-        """Switches the active video file."""
-        target_path = Path(path)
-        if not target_path.exists():
-            target_path = self.workspace / path
+        """Switches the active video file or network camera stream (HTTP/RTSP)."""
+        is_stream = str(path).startswith(('http://', 'https://', 'rtsp://'))
+        if is_stream:
+            target_path_str = str(path)
+            display_name = target_path_str.split('/')[-1]
+        else:
+            target_path = Path(path)
+            if not target_path.exists():
+                target_path = self.workspace / path
 
-        if not target_path.exists():
-            print(f"❌ [VideoSource] Video path does not exist: {path}")
-            return False
+            if not target_path.exists():
+                print(f"❌ [VideoSource] Video path does not exist: {path}")
+                return False
+            target_path_str = str(target_path.resolve())
+            display_name = target_path.name
 
         with self.lock:
             if self.cap is not None:
@@ -321,11 +328,13 @@ class VideoSource:
                     self.cap.release()
                 except Exception:
                     pass
-            self.current_video_path = str(target_path.resolve())
-            self.cap = cv2.VideoCapture(self.current_video_path, cv2.CAP_FFMPEG)
+            self.current_video_path = target_path_str
+            self.cap = cv2.VideoCapture(self.current_video_path)
             if self.cap.isOpened():
                 self.fps = max(10.0, self.cap.get(cv2.CAP_PROP_FPS) or 30.0)
                 self.frame_count = int(self.cap.get(cv2.CAP_PROP_FRAME_COUNT) or 0)
+                if is_stream and self.frame_count <= 0:
+                    self.frame_count = 999999
                 self.current_frame_idx = 0
                 ret, frame = self.cap.read()
                 if ret and frame is not None and frame.size > 0:
@@ -337,10 +346,10 @@ class VideoSource:
                 self._last_read_time = time.perf_counter()
                 self._last_advance_time = time.perf_counter()
                 self._update_playlist_index()
-                print(f"🎬 [VideoSource] Instantly loaded video: {target_path.name} ({self.fps:.1f} FPS, {self.frame_count} frames)")
+                print(f"🎬 [VideoSource] Instantly loaded video/stream: {display_name} ({self.fps:.1f} FPS, {self.frame_count} frames)")
                 return True
             else:
-                print(f"❌ [VideoSource] Failed to open video file: {target_path}")
+                print(f"❌ [VideoSource] Failed to open video/stream: {target_path_str}")
                 self.cap = None
                 return False
 

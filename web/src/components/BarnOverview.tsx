@@ -55,6 +55,11 @@ import {
   DetectedCow,
   getCowsForCamera
 } from '../data/cowDetectionsData';
+import {
+  realAiService,
+  RealAiCowDetection,
+  RealAiSystemInfo
+} from '../lib/realAiService';
 
 // Vị trí cố định tối ưu chống chồng đè tuyệt đối cho thẻ cảnh báo bò bệnh tại chuồng vắt
 const MILKING_ALERT_BADGE_POS: Record<string, { x: number; y: number }> = {
@@ -79,7 +84,27 @@ interface CowSkeletonData {
   bones: [number, number][];
 }
 
-const computeCowSkeleton = (cow: DetectedCow): CowSkeletonData => {
+const computeCowSkeleton = (cow: DetectedCow | any): CowSkeletonData => {
+  if (cow.keypoints && Array.isArray(cow.keypoints) && cow.keypoints.length >= 14) {
+    const bones: [number, number][] = [
+      [0, 1], [1, 2], [2, 3], [3, 4], [4, 5], [5, 6], [6, 7], [7, 8],
+      [4, 9], [9, 10],
+      [4, 11], [11, 12],
+      [6, 13], [13, 14],
+      [7, 15], [15, 16], [16, 17]
+    ];
+    return {
+      keypoints: cow.keypoints.map((kp: any, idx: number) => ({
+        id: kp.id || `kp-${idx}`,
+        name: kp.name || `Khớp ${idx}`,
+        x: kp.x,
+        y: kp.y,
+        isAlert: kp.isAlert || (cow.severity === 'critical' && (idx === 5 || idx === 16 || idx === 17))
+      })),
+      bones
+    };
+  }
+
   const { x, y, w, h } = cow.boxCoords;
   const isLame = cow.conditionType === 'lameness';
   const isCritLame = isLame && cow.severity === 'critical';
@@ -270,7 +295,40 @@ export default function BarnOverview({ initialType = 'housing', lockType = false
     setAiConfig(updated);
     saveStoredAiVisionConfig(updated);
     if (msg) showActionToast(msg);
+
+    // Live sync parameters to PyTorch CUDA Inference Server (Port 8090)
+    realAiService.updateConfig({
+      mode: updated.mode,
+      conf: updated.conf,
+      iou_filter_thresh: updated.iou,
+      layer_box: updated.layerBox,
+      layer_skeleton: updated.layerSkeleton,
+      layer_health: updated.layerHealth,
+      layer_mask: updated.layerMask,
+      turbo_mode: updated.turboMode,
+    });
   };
+
+  // Real AI Service State (RTX 5060 Ti CUDA 13.0 Live Inference Pipeline)
+  const [isRealAiConnected, setIsRealAiConnected] = useState<boolean>(() => realAiService.getIsConnected());
+  const [realSystemInfo, setRealSystemInfo] = useState<RealAiSystemInfo | null>(() => realAiService.getSystemInfo());
+  const [realDetections, setRealDetections] = useState<RealAiCowDetection[]>(() => realAiService.getLatestDetections());
+
+  useEffect(() => {
+    const unsub = realAiService.subscribe(() => {
+      setIsRealAiConnected(realAiService.getIsConnected());
+      setRealSystemInfo(realAiService.getSystemInfo());
+      setRealDetections(realAiService.getLatestDetections());
+    });
+    return unsub;
+  }, []);
+
+  // When camera changes, switch live video feed on Python server
+  useEffect(() => {
+    if (selectedCam) {
+      realAiService.switchVideoSource(selectedCam.code);
+    }
+  }, [selectedCam?.code]);
 
   // Action toast state for vet dispatch and sorting gate
   const [toastMsg, setToastMsg] = useState<string | null>(null);
@@ -409,10 +467,13 @@ export default function BarnOverview({ initialType = 'housing', lockType = false
     }
   }, [aiConfig.videoSource, lockType, barnType]);
 
-  const cowsInCam = getCowsForCamera(selectedCam.id, selectedCam.code);
-  const activeCow = cowsInCam.find(c => c.id === selectedCowId) || cowsInCam[0];
+  const defaultCowsInCam = getCowsForCamera(selectedCam.id, selectedCam.code);
+  const cowsInCam: (DetectedCow | any)[] = (isRealAiConnected && realDetections.length > 0)
+    ? realDetections
+    : defaultCowsInCam;
+  const activeCow = (cowsInCam.find((c: any) => c.id === selectedCowId) || cowsInCam[0]) as any;
 
-  const handleSelectCow = (cow: DetectedCow) => {
+  const handleSelectCow = (cow: DetectedCow | any) => {
     setSelectedCowId(cow.id);
     if (aiVideoRef.current && cow.startTime !== undefined) {
       aiVideoRef.current.currentTime = cow.startTime;
@@ -3230,7 +3291,15 @@ export default function BarnOverview({ initialType = 'housing', lockType = false
                   isLight ? "bg-white/95 border-emerald-400 text-emerald-800 font-semibold" : "bg-black/80 border-emerald-500/30 text-emerald-300"
                 }`}>
                   <span className={`w-1.5 h-1.5 rounded-full ${isCamAiActive ? 'bg-emerald-400 animate-ping' : 'bg-rose-400'}`} />
-                  <span className="font-bold">{isCamAiActive ? 'AI DETECT 18 KHỚP' : 'AI STANDBY'}</span>
+                  {isRealAiConnected ? (
+                    <>
+                      <span className="font-bold text-emerald-400">⚡ RTX 5060 Ti CUDA</span>
+                      <span className={isLight ? "text-slate-400" : "text-neutral-500"}>|</span>
+                      <span className="font-mono text-cyan-300">YOLO26 MASTER</span>
+                    </>
+                  ) : (
+                    <span className="font-bold">{isCamAiActive ? 'AI DETECT 18 KHỚP' : 'AI STANDBY'}</span>
+                  )}
                   <span className={isLight ? "text-slate-400" : "text-neutral-500"}>|</span>
                   <span className={isLight ? "text-slate-900 font-bold" : "text-white font-bold"}>
                     {aiConfig.mode === 'all_in_one' ? '4-IN-1' : aiConfig.mode.toUpperCase()}
