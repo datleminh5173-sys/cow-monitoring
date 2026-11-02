@@ -15,6 +15,16 @@ Write-Host "       He thong dieu khien thoi gian thuc thi giac AI va Web Khach T
 Write-Host "==============================================================================" -ForegroundColor DarkYellow
 Write-Host ""
 
+function Start-HiddenProcess([string]$cmdLine, [string]$workDir) {
+    $startup = New-CimInstance -ClassName Win32_ProcessStartup -Property @{ ShowWindow = [uint16]0 } -ClientOnly
+    $procArgs = @{
+        CommandLine = $cmdLine
+        CurrentDirectory = $workDir
+        ProcessStartupInformation = $startup
+    }
+    Invoke-CimMethod -ClassName Win32_Process -MethodName Create -Arguments $procArgs | Out-Null
+}
+
 # 1. Kiem tra xem Vite tren port 5174 co dang chay khong
 $ViteRunning = $false
 try {
@@ -26,14 +36,8 @@ try {
 
 if (-not $ViteRunning) {
     Write-Host "[1/3] Khoi dong Web Server tren port 5174 (chay ngam)..." -ForegroundColor Cyan
-    $nodeExe = (Get-Command node -ErrorAction SilentlyContinue).Source
-    $viteScript = Join-Path $WorkspaceDir "web\node_modules\vite\bin\vite.js"
     $webDir = Join-Path $WorkspaceDir "web"
-    if ($nodeExe -and (Test-Path $viteScript)) {
-        Start-Process -FilePath $nodeExe -ArgumentList "`"$viteScript`" --port 5174 --host" -WorkingDirectory $webDir -WindowStyle Hidden
-    } else {
-        Start-Process -FilePath "cmd.exe" -ArgumentList "/c npx vite --port 5174 --host" -WorkingDirectory $webDir -WindowStyle Hidden
-    }
+    Start-HiddenProcess "cmd.exe /c cd /d `"$webDir`" && npx vite --port 5174 --host" $webDir
     Start-Sleep -Seconds 2
 } else {
     Write-Host "[1/3] Web Server da san sang tren port 5174." -ForegroundColor Green

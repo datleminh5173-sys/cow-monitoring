@@ -55,51 +55,68 @@ interface AdminLiveStudioViewProps {
 export interface CameraDeepAiConfig {
   isOnline: boolean;
   isAiEnabled: boolean;
-  yoloDetect: boolean;
-  poseLameness: boolean;
-  tagOcr: boolean;
-  tmrFeeding: boolean;
-  mastitisThermal: boolean;
+  viewMode: 'overlay' | 'split_screen' | 'black_canvas';
+  mode: 'all_in_one' | 'pose' | 'detect' | 'seg' | 'depth';
+  // Layer toggles
+  layerBox: boolean;
+  layerSkeleton: boolean;
+  layerMask: boolean;
+  layerObb: boolean;
+  layerId: boolean;
+  layerHealth: boolean;
+  layerBehavior: boolean;
+  layerEartag: boolean;
+  layerMastitis: boolean;
+  // Thresholds
   confThreshold: number;
+  confKptThreshold: number;
   iouThreshold: number;
   targetFps: number;
-  showBoundingBox: boolean;
-  showSkeleton: boolean;
-  showTagId: boolean;
-  showHealthMetrics: boolean;
-  customStreamUrl?: string;
+  // Video settings (như Tool Live)
+  imageFilter: 'normal' | 'clahe' | 'sharpen' | 'night';
+  brightness: number;
+  contrast: number;
+  flipH: boolean;
+  flipV: boolean;
 }
 
-const DEFAULT_DEEP_AI_CONFIG: CameraDeepAiConfig = {
+const DEFAULT_CAMERA_CONFIG: CameraDeepAiConfig = {
   isOnline: true,
   isAiEnabled: true,
-  yoloDetect: true,
-  poseLameness: true,
-  tagOcr: true,
-  tmrFeeding: true,
-  mastitisThermal: true,
-  confThreshold: 0.45,
-  iouThreshold: 0.45,
+  viewMode: 'overlay',
+  mode: 'all_in_one',
+  layerBox: true,
+  layerSkeleton: true,
+  layerMask: true,
+  layerObb: false,
+  layerId: true,
+  layerHealth: true,
+  layerBehavior: true,
+  layerEartag: true,
+  layerMastitis: true,
+  confThreshold: 0.15,
+  confKptThreshold: 0.15,
+  iouThreshold: 0.60,
   targetFps: 30,
-  showBoundingBox: true,
-  showSkeleton: true,
-  showTagId: true,
-  showHealthMetrics: true,
+  imageFilter: 'normal',
+  brightness: 0,
+  contrast: 1.0,
+  flipH: false,
+  flipV: false,
 };
 
 export default function AdminLiveStudioView({ onBackToClientWeb, onDispatchAction }: AdminLiveStudioViewProps) {
   // 1. Sync State & AI Vision Config
   const [cfg, setCfg] = useState<AiVisionConfig>(() => getStoredAiVisionConfig());
   const [syncState, setSyncState] = useState<SyncState>(() => syncService.getState());
-  
-  // Master View Mode: 'fleet' (Tất cả camera) | 'studio' (Soi & Tùy chỉnh AI sâu) | 'multiview' (Lưới đa kênh)
-  const [adminMainMode, setAdminMainMode] = useState<'fleet' | 'studio' | 'multiview'>('fleet');
-  const [activeTab, setActiveTab] = useState<'controls' | 'models' | 'health' | 'feed' | 'media' | 'export'>('controls');
 
-  // 2. Camera Fleet Management
+  // Active Tab in the Right Inspector (Y hệt 6 tabs của Tool Live)
+  const [activeTab, setActiveTab] = useState<'controls' | 'fleet' | 'models' | 'health' | 'feed' | 'export'>('controls');
+
+  // 2. Camera Fleet Data (30 verified farm cameras)
   const rawCameras: CameraDef[] = useMemo(() => getStoredCameras(), []);
 
-  // Real Camera Tool & Broadcaster State (:8554 & :8090)
+  // Real Camera Tool State (:8554 Broadcaster & :8090 AI Backend)
   interface RealCamStatus {
     code: string;
     name: string;
@@ -116,34 +133,23 @@ export default function AdminLiveStudioView({ onBackToClientWeb, onDispatchActio
   const [pythonServerAvailable, setPythonServerAvailable] = useState<boolean>(false);
   const [usePythonLive, setUsePythonLive] = useState<boolean>(false);
 
-  // Check Python Server on port 8090 & Real Camera Status
+  // Poll port 8090 backend & camera status
   useEffect(() => {
     let active = true;
     const checkPythonServer = async () => {
       try {
-        const res = await fetch('http://localhost:8090/api/state', {
-          signal: AbortSignal.timeout(1200)
-        });
-        if (res.ok && active) {
-          setPythonServerAvailable(true);
-        } else if (active) {
-          setPythonServerAvailable(false);
-        }
+        const res = await fetch('http://localhost:8090/api/state', { signal: AbortSignal.timeout(1200) });
+        if (res.ok && active) setPythonServerAvailable(true);
       } catch {
         if (active) setPythonServerAvailable(false);
       }
 
-      // Check real camera status
       try {
-        const cRes = await fetch('http://localhost:8090/api/camera/status', {
-          signal: AbortSignal.timeout(1200)
-        });
+        const cRes = await fetch('http://localhost:8090/api/camera/status', { signal: AbortSignal.timeout(1200) });
         if (cRes.ok && active) {
           const cData = await cRes.json();
           setRealCamInfo(cData);
-          if (cData.is_real_camera) {
-            setUsePythonLive(true);
-          }
+          if (cData.is_real_camera) setUsePythonLive(true);
         }
       } catch {}
     };
@@ -155,21 +161,21 @@ export default function AdminLiveStudioView({ onBackToClientWeb, onDispatchActio
     };
   }, []);
 
-  // Build complete camera fleet (combining stored cameras with dynamic real camera if connected)
+  // Full Camera Fleet (gồm cả Real Camera nếu đang kết nối)
   const allCameras: CameraDef[] = useMemo(() => {
     if (realCamInfo?.is_real_camera) {
       const realCamObj: CameraDef = {
         id: 'real-broadcast-cam',
         code: realCamInfo.code || 'CAM-REAL',
-        name: realCamInfo.name || 'Camera Thật (Broadcaster :8554)',
+        name: realCamInfo.name || 'Camera Thật (Broadcaster Tool)',
         barnType: 'housing',
         barnNumber: '01',
-        zone: 'Luồng Live Thực Địa (Thu trực tiếp từ Webcam / RTSP)',
+        zone: 'Luồng Live Thực Địa (Thu từ Webcam / RTSP IP)',
         streamUrl: 'http://localhost:8090/video_feed',
         aiStreamUrl: 'http://localhost:8090/video_feed',
         rtspUrl: realCamInfo.url,
         status: 'online',
-        functionDesc: 'Luồng camera thật được truyền trực tiếp từ Sumo Broadcaster, AI PyTorch GPU phân tích realtime',
+        functionDesc: 'Luồng camera thật từ Sumo Broadcaster, AI PyTorch GPU phân tích realtime',
         installSpecs: {
           mountHeight: 'Thiết bị ngoại vi',
           tiltAngle: 'Góc động',
@@ -205,91 +211,110 @@ export default function AdminLiveStudioView({ onBackToClientWeb, onDispatchActio
     return rawCameras;
   }, [rawCameras, realCamInfo]);
 
-  // Per-camera deep AI configurations stored in state & localStorage
+  // Per-Camera Deep AI Configurations (lưu trữ độc lập cho từng camera)
   const [cameraConfigs, setCameraConfigs] = useState<Record<string, CameraDeepAiConfig>>(() => {
     if (typeof window !== 'undefined') {
       try {
-        const saved = localStorage.getItem('sumo_camera_deep_ai_configs');
+        const saved = localStorage.getItem('sumo_camera_toolive_configs');
         if (saved) {
           const parsed = JSON.parse(saved);
           if (typeof parsed === 'object' && parsed !== null) return parsed;
         }
       } catch {}
     }
-    // Initialize default per-camera configuration
     const initial: Record<string, CameraDeepAiConfig> = {};
     rawCameras.forEach((c, idx) => {
-      // Create realistic initial states (a couple offline or no AI for demonstration)
+      // 2 camera demo offline để người dùng kiểm tra trạng thái ON/OFF
       const isOffline = idx === 3 || idx === 11;
       const isAiDisabled = idx === 4 || idx === 8;
       initial[c.id] = {
-        ...DEFAULT_DEEP_AI_CONFIG,
+        ...DEFAULT_CAMERA_CONFIG,
         isOnline: !isOffline,
         isAiEnabled: !isOffline && !isAiDisabled,
-        tmrFeeding: c.zone.includes('Máng') || c.zone.includes('Ăn'),
-        mastitisThermal: c.zone.includes('Vắt Sữa') || c.zone.includes('Rotary') || c.id === 'm-cam-1',
-        poseLameness: c.zone.includes('Hành lang') || c.zone.includes('Khoang') || c.id === 'h-cam-05'
       };
     });
     return initial;
   });
 
-  // Selected camera for deep studio inspection
-  const [selectedCamId, setSelectedCamId] = useState<string>(() => {
-    return 'm-cam-1'; // Default to CAM V-01 (Sân chờ vắt sữa)
-  });
+  // Selected camera currently loaded in the main monitor
+  const [selectedCamId, setSelectedCamId] = useState<string>('m-cam-1');
 
   const selectedCam: CameraDef = useMemo(() => {
     return allCameras.find(c => c.id === selectedCamId || c.code === selectedCamId) || allCameras[0];
   }, [allCameras, selectedCamId]);
 
-  // Active deep AI config for currently selected camera
-  const selectedCamConfig: CameraDeepAiConfig = useMemo(() => {
-    return cameraConfigs[selectedCam.id] || {
-      ...DEFAULT_DEEP_AI_CONFIG,
-      isOnline: true,
-      isAiEnabled: true
-    };
+  const currentCamConfig: CameraDeepAiConfig = useMemo(() => {
+    return cameraConfigs[selectedCam.id] || DEFAULT_CAMERA_CONFIG;
   }, [cameraConfigs, selectedCam.id]);
 
-  const updateSingleCameraConfig = (camId: string, updates: Partial<CameraDeepAiConfig>) => {
+  const updateSelectedConfig = (updates: Partial<CameraDeepAiConfig>) => {
     setCameraConfigs(prev => {
-      const current = prev[camId] || { ...DEFAULT_DEEP_AI_CONFIG };
-      const next = { ...prev, [camId]: { ...current, ...updates } };
+      const cur = prev[selectedCam.id] || DEFAULT_CAMERA_CONFIG;
+      const updated = { ...cur, ...updates };
+      const next = { ...prev, [selectedCam.id]: updated };
       try {
-        localStorage.setItem('sumo_camera_deep_ai_configs', JSON.stringify(next));
+        localStorage.setItem('sumo_camera_toolive_configs', JSON.stringify(next));
       } catch {}
       return next;
     });
   };
 
-  const toggleCameraPower = (camId: string) => {
-    const current = cameraConfigs[camId] || DEFAULT_DEEP_AI_CONFIG;
-    const nextOnline = !current.isOnline;
-    updateSingleCameraConfig(camId, {
-      isOnline: nextOnline,
-      isAiEnabled: nextOnline ? current.isAiEnabled : false
+  const togglePower = (camId?: string) => {
+    const targetId = camId || selectedCam.id;
+    const cur = cameraConfigs[targetId] || DEFAULT_CAMERA_CONFIG;
+    const nextOnline = !cur.isOnline;
+    setCameraConfigs(prev => {
+      const next = {
+        ...prev,
+        [targetId]: {
+          ...cur,
+          isOnline: nextOnline,
+          isAiEnabled: nextOnline ? cur.isAiEnabled : false
+        }
+      };
+      try { localStorage.setItem('sumo_camera_toolive_configs', JSON.stringify(next)); } catch {}
+      return next;
     });
-    const cam = allCameras.find(c => c.id === camId);
+    const c = allCameras.find(x => x.id === targetId);
     if (onDispatchAction) {
-      onDispatchAction(nextOnline ? `Đã BẬT NGUỒN ${cam?.code || camId}` : `Đã TẮT NGUỒN ${cam?.code || camId}`);
+      onDispatchAction(nextOnline ? `Đã BẬT NGUỒN ${c?.code || targetId}` : `Đã TẮT NGUỒN ${c?.code || targetId}`);
     }
   };
 
-  const toggleCameraAi = (camId: string) => {
-    const current = cameraConfigs[camId] || DEFAULT_DEEP_AI_CONFIG;
-    if (!current.isOnline) {
+  const toggleAi = (camId?: string) => {
+    const targetId = camId || selectedCam.id;
+    const cur = cameraConfigs[targetId] || DEFAULT_CAMERA_CONFIG;
+    if (!cur.isOnline) {
       if (onDispatchAction) onDispatchAction('Camera đang tắt nguồn, hãy bật nguồn camera trước khi bật AI!');
       return;
     }
-    const nextAi = !current.isAiEnabled;
-    updateSingleCameraConfig(camId, { isAiEnabled: nextAi });
-    const cam = allCameras.find(c => c.id === camId);
+    const nextAi = !cur.isAiEnabled;
+    setCameraConfigs(prev => {
+      const next = { ...prev, [targetId]: { ...cur, isAiEnabled: nextAi } };
+      try { localStorage.setItem('sumo_camera_toolive_configs', JSON.stringify(next)); } catch {}
+      return next;
+    });
+    const c = allCameras.find(x => x.id === targetId);
     if (onDispatchAction) {
-      onDispatchAction(nextAi ? `Đã KÍCH HOẠT AI cho ${cam?.code || camId}` : `Đã TẮT AI cho ${cam?.code || camId}`);
+      onDispatchAction(nextAi ? `Đã KÍCH HOẠT AI cho ${c?.code || targetId}` : `Đã TẮT AI cho ${c?.code || targetId}`);
     }
   };
 
+  // Preset Sensitivities (Y hệt Tool Live)
+  const applyPreset = (preset: 'max_recall' | 'balanced' | 'clean') => {
+    if (preset === 'max_recall') {
+      updateSelectedConfig({ confThreshold: 0.10, confKptThreshold: 0.10, iouThreshold: 0.65 });
+      if (onDispatchAction) onDispatchAction('Đã áp dụng Preset: BẮT HẾT BÒ (Max Recall)');
+    } else if (preset === 'balanced') {
+      updateSelectedConfig({ confThreshold: 0.25, confKptThreshold: 0.20, iouThreshold: 0.50 });
+      if (onDispatchAction) onDispatchAction('Đã áp dụng Preset: CÂN BẰNG (Balanced)');
+    } else {
+      updateSelectedConfig({ confThreshold: 0.45, confKptThreshold: 0.35, iouThreshold: 0.40 });
+      if (onDispatchAction) onDispatchAction('Đã áp dụng Preset: CHỐNG NHIỄU (Clean/High Precision)');
+    }
+  };
+
+  // Cows in selected camera
   const cowsInCam: DetectedCow[] = useMemo(() => {
     return getCowsForCamera(selectedCam.id, selectedCam.code);
   }, [selectedCam.id, selectedCam.code]);
@@ -302,1229 +327,1021 @@ export default function AdminLiveStudioView({ onBackToClientWeb, onDispatchActio
     return cowsInCam.find(c => c.id === selectedCowId) || cowsInCam[0];
   }, [cowsInCam, selectedCowId]);
 
-  // Crop-Zoom & Focal Position State
-  const [aiZoomLevel, setAiZoomLevel] = useState<number>(1.0);
-  const [isAiAutoTrack, setIsAiAutoTrack] = useState<boolean>(false);
-
-  // Video playback & timeline
+  // Player state
   const videoRef = useRef<HTMLVideoElement>(null);
   const [isPlaying, setIsPlaying] = useState<boolean>(true);
   const [currentTime, setCurrentTime] = useState<number>(0);
   const [duration, setDuration] = useState<number>(56.5);
-  const [currentFrame, setCurrentFrame] = useState<number>(420);
-  const [totalFrames] = useState<number>(1680);
-  const [playbackSpeed, setPlaybackSpeed] = useState<number>(1.0);
-  const [targetFps, setTargetFps] = useState<number>(60);
+  const [aiZoomLevel, setAiZoomLevel] = useState<number>(1.0);
   const [isLoop, setIsLoop] = useState<boolean>(true);
   const [isMuted, setIsMuted] = useState<boolean>(true);
-  const [videoFilename, setVideoFilename] = useState<string>('real_model_cbvd700_ai.mp4');
 
-  // Realtime Live Telemetry values
-  const [liveFps, setLiveFps] = useState<number>(59.8);
-
-  // Fleet Filter & Search State
-  const [fleetFilter, setFleetFilter] = useState<'all' | 'online' | 'offline' | 'ai_on' | 'ai_off' | 'housing' | 'milking' | 'real'>('all');
+  // Fleet Filter for Fleet Tab
+  const [fleetFilter, setFleetFilter] = useState<'all' | 'online' | 'offline' | 'ai_on' | 'ai_off'>('all');
   const [fleetSearch, setFleetSearch] = useState<string>('');
-  const [fleetViewStyle, setFleetViewStyle] = useState<'grid' | 'table'>('grid');
 
-  // Filtered cameras for Fleet Overview
-  const filteredCameras = useMemo(() => {
+  const filteredFleet = useMemo(() => {
     return allCameras.filter(cam => {
-      const conf = cameraConfigs[cam.id] || DEFAULT_DEEP_AI_CONFIG;
+      const conf = cameraConfigs[cam.id] || DEFAULT_CAMERA_CONFIG;
       if (fleetFilter === 'online' && !conf.isOnline) return false;
       if (fleetFilter === 'offline' && conf.isOnline) return false;
       if (fleetFilter === 'ai_on' && (!conf.isOnline || !conf.isAiEnabled)) return false;
       if (fleetFilter === 'ai_off' && (conf.isOnline && conf.isAiEnabled)) return false;
-      if (fleetFilter === 'housing' && cam.barnType !== 'housing') return false;
-      if (fleetFilter === 'milking' && cam.barnType !== 'milking') return false;
-      if (fleetFilter === 'real' && cam.id !== 'real-broadcast-cam') return false;
 
       if (fleetSearch.trim()) {
         const q = fleetSearch.toLowerCase().trim();
-        const mCode = cam.code.toLowerCase().includes(q);
-        const mName = cam.name.toLowerCase().includes(q);
-        const mZone = cam.zone.toLowerCase().includes(q);
-        if (!mCode && !mName && !mZone) return false;
+        if (!cam.code.toLowerCase().includes(q) && !cam.name.toLowerCase().includes(q) && !cam.zone.toLowerCase().includes(q)) {
+          return false;
+        }
       }
       return true;
     });
   }, [allCameras, cameraConfigs, fleetFilter, fleetSearch]);
 
-  // Fleet Statistics Counters
-  const fleetStats = useMemo(() => {
-    let onlineCount = 0;
-    let offlineCount = 0;
-    let aiOnCount = 0;
-    let aiOffCount = 0;
-
-    allCameras.forEach(cam => {
-      const conf = cameraConfigs[cam.id] || DEFAULT_DEEP_AI_CONFIG;
-      if (conf.isOnline) {
-        onlineCount++;
-        if (conf.isAiEnabled) aiOnCount++;
-        else aiOffCount++;
-      } else {
-        offlineCount++;
-        aiOffCount++;
-      }
-    });
-
-    return {
-      total: allCameras.length,
-      onlineCount,
-      offlineCount,
-      aiOnCount,
-      aiOffCount,
-      hasRealCam: !!realCamInfo?.is_real_camera
-    };
-  }, [allCameras, cameraConfigs, realCamInfo]);
-
-  // Connect & Disconnect Real Camera Tool
-  const handleConnectCameraTool = async () => {
-    setIsConnectingCam(true);
-    try {
-      let targetUrl = pairCodeInput.trim();
-      if (!targetUrl.startsWith('http') && !targetUrl.startsWith('rtsp') && !targetUrl.startsWith('webcam')) {
-        targetUrl = 'http://127.0.0.1:8554/video_feed';
-      }
-      const res = await fetch('http://localhost:8090/api/camera/connect_tool', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          cam_code: pairCodeInput.trim() || 'CAM-REAL-8821',
-          stream_url: targetUrl,
-          location: 'Chuồng Nuôi 01 (Camera Thật)'
-        })
-      });
-      const data = await res.json();
-      if (res.ok) {
-        setUsePythonLive(true);
-        setSelectedCamId('real-broadcast-cam');
-        if (onDispatchAction) onDispatchAction(`Đã kết nối Camera thật [${pairCodeInput}] thành công! AI đang xử lý.`);
-      } else {
-        if (onDispatchAction) onDispatchAction(`Lỗi kết nối: ${data.message || 'Không thể mở luồng'}`);
-      }
-    } catch {
-      if (onDispatchAction) onDispatchAction('Không thể kết nối Backend port 8090. Hãy đảm bảo webbo đang chạy!');
-    } finally {
-      setIsConnectingCam(false);
+  // Video time tracking
+  const handleTimeUpdate = () => {
+    if (videoRef.current) {
+      setCurrentTime(videoRef.current.currentTime);
+      setDuration(videoRef.current.duration || 56.5);
     }
   };
 
-  const handleDisconnectCameraTool = async () => {
-    try {
-      await fetch('http://localhost:8090/api/camera/disconnect', { method: 'POST' });
-      setUsePythonLive(false);
-      setRealCamInfo(null);
-      setSelectedCamId('m-cam-1');
-      if (onDispatchAction) onDispatchAction('Đã ngắt kết nối Camera thật, quay lại chế độ mặc định.');
-    } catch {
-      setUsePythonLive(false);
+  const togglePlay = () => {
+    if (videoRef.current) {
+      if (videoRef.current.paused) {
+        videoRef.current.play();
+        setIsPlaying(true);
+      } else {
+        videoRef.current.pause();
+        setIsPlaying(false);
+      }
     }
   };
 
-  // Switch to Deep AI Studio for a specific camera
-  const handleInspectCameraDeep = (camId: string) => {
-    setSelectedCamId(camId);
-    setAdminMainMode('studio');
+  const jumpSeconds = (secs: number) => {
+    if (videoRef.current) {
+      videoRef.current.currentTime = Math.max(0, Math.min(duration, videoRef.current.currentTime + secs));
+    }
+  };
+
+  const stepFrame = (frames: number) => {
+    if (videoRef.current) {
+      videoRef.current.currentTime = Math.max(0, Math.min(duration, videoRef.current.currentTime + frames * (1 / 30)));
+    }
+  };
+
+  const switchCameraPrevNext = (dir: -1 | 1) => {
+    const idx = allCameras.findIndex(c => c.id === selectedCam.id);
+    let nextIdx = idx + dir;
+    if (nextIdx < 0) nextIdx = allCameras.length - 1;
+    if (nextIdx >= allCameras.length) nextIdx = 0;
+    setSelectedCamId(allCameras[nextIdx].id);
   };
 
   // Broadcast this camera to Client Web
-  const handleBroadcastCamToClient = (cam: CameraDef) => {
-    const isReal = cam.id === 'real-broadcast-cam' || !!realCamInfo?.is_real_camera;
+  const handleBroadcastCamToClient = () => {
+    const isReal = selectedCam.id === 'real-broadcast-cam' || !!realCamInfo?.is_real_camera;
     syncService.sendCommand('SELECT_CAMERA', {
-      camId: cam.code,
+      camId: selectedCam.code,
       isReal,
-      streamUrl: isReal ? 'http://localhost:8090/video_feed' : (cam.aiStreamUrl || cam.streamUrl)
+      streamUrl: isReal ? 'http://localhost:8090/video_feed' : (selectedCam.aiStreamUrl || selectedCam.streamUrl)
     });
     if (onDispatchAction) {
-      onDispatchAction(`Đã ép phát ${cam.code} sang Web Khách (TH True Milk)!`);
+      onDispatchAction(`Đã ép phát ${selectedCam.code} sang Web Khách (TH True Milk)!`);
     }
   };
 
-  // Determine effective video source for selected camera
+  // Effective video source for the single active player (không lag, không giật)
   const effectiveVideoSrc = useMemo(() => {
     if (selectedCam.id === 'real-broadcast-cam' || usePythonLive) {
       return 'http://localhost:8090/video_feed';
     }
-    // If AI is disabled for this camera, show clean RAW stream, otherwise AI stream
-    if (selectedCamConfig.isAiEnabled && selectedCam.aiStreamUrl) {
+    if (currentCamConfig.isAiEnabled && selectedCam.aiStreamUrl) {
       return selectedCam.aiStreamUrl;
     }
     return selectedCam.streamUrl || '/media/cbvd5_housing_barn.mp4';
-  }, [selectedCam, selectedCamConfig.isAiEnabled, usePythonLive]);
+  }, [selectedCam, currentCamConfig.isAiEnabled, usePythonLive]);
+
+  // Video filter CSS style (như Tool Live)
+  const videoFilterStyle = useMemo(() => {
+    let filterStr = `brightness(${100 + currentCamConfig.brightness}%) contrast(${currentCamConfig.contrast * 100}%)`;
+    if (currentCamConfig.imageFilter === 'clahe') filterStr += ' contrast(135%) saturate(120%)';
+    else if (currentCamConfig.imageFilter === 'sharpen') filterStr += ' contrast(125%) drop-shadow(0 0 1px #fff)';
+    else if (currentCamConfig.imageFilter === 'night') filterStr += ' brightness(130%) contrast(110%)';
+
+    const transformStr = `scale(${aiZoomLevel}) ${currentCamConfig.flipH ? 'scaleX(-1)' : ''} ${currentCamConfig.flipV ? 'scaleY(-1)' : ''}`;
+    return {
+      filter: filterStr,
+      transform: transformStr,
+      transition: 'transform 0.2s ease, filter 0.2s ease'
+    };
+  }, [currentCamConfig, aiZoomLevel]);
 
   return (
-    <div className="h-screen w-screen bg-[#111317] text-[#f5f5f5] flex flex-col overflow-hidden font-sans select-none">
+    <div className="h-screen w-screen bg-[#07080b] text-[#f5f5f5] flex flex-col overflow-hidden font-sans select-none">
       
-      {/* 🔝 1. MASTER ADMIN HEADER & MODE SWITCHER */}
-      <header className="h-13 border-b border-[#333742] bg-[#181b22] px-4 flex items-center justify-between shrink-0 z-30 shadow-md">
+      {/* 🔝 1. HEADER (GIỐNG Y HỆT HEADER CỦA TOOL LIVE) */}
+      <header className="h-13 bg-[#0d0f14] border-b border-white/[0.08] px-4 flex items-center justify-between shrink-0 z-30 shadow-md">
         <div className="flex items-center gap-3">
-          <div className="w-8 h-8 rounded bg-gradient-to-br from-amber-400 to-amber-600 flex items-center justify-center font-black text-black text-sm shadow-[0_0_15px_rgba(251,191,36,0.4)]">
+          <div className="w-8 h-8 rounded bg-gradient-to-br from-amber-400 to-amber-600 flex items-center justify-center font-black text-black text-sm shadow-[0_0_15px_rgba(251,191,36,0.3)]">
             AI
           </div>
           <div>
             <div className="flex items-center gap-2">
               <h1 className="font-mono font-black text-sm text-white tracking-wider">
-                SUMO ADMIN COMMAND // QUẢN TRỊ VIÊN
+                COW VISION AI <span className="text-amber-400 font-extrabold text-xs">PRO v8.7</span>
               </h1>
-              <span className="px-1.5 py-0.5 rounded bg-amber-400/20 border border-amber-400/40 text-amber-300 text-[10px] font-mono font-bold">
-                FLEET & DEEP AI CONTROL
+              <span className="px-1.5 py-0.5 rounded bg-blue-500/20 border border-blue-500/40 text-blue-300 text-[10px] font-mono font-bold uppercase">
+                {currentCamConfig.mode === 'all_in_one' ? '4-IN-1 HYBRID FUSION' : currentCamConfig.mode.toUpperCase()}
               </span>
             </div>
-            <p className="text-[10.5px] text-neutral-400 font-mono hidden md:block">
-              Quản trị toàn bộ 30 camera, theo dõi ON/OFF, trạng thái AI và tinh chỉnh sâu từng cá thể
+            <p className="text-[10px] text-neutral-400 font-mono hidden md:block">
+              Trạm Quản Trị Trung Tâm: Điều Khiển Nguồn, Kích Hoạt AI & Tinh Chỉnh Sâu Từng Camera
             </p>
           </div>
         </div>
 
-        {/* Master Navigation Tabs between Fleet Matrix, Deep Studio, Multi-View */}
-        <div className="flex items-center bg-black/50 p-1 rounded-lg border border-white/10 gap-1">
+        {/* Center: Camera Selector Dropdown & Quick Toggles */}
+        <div className="flex items-center gap-2 bg-black/50 p-1 rounded-lg border border-white/10">
+          <div className="flex items-center gap-1.5 px-2">
+            <Camera className="w-3.5 h-3.5 text-amber-400" />
+            <select
+              value={selectedCam.id}
+              onChange={(e) => setSelectedCamId(e.target.value)}
+              className="bg-[#141720] text-white text-xs font-mono font-bold border border-white/15 rounded px-2 py-1 outline-hidden cursor-pointer"
+            >
+              {allCameras.map((cam) => {
+                const conf = cameraConfigs[cam.id] || DEFAULT_CAMERA_CONFIG;
+                return (
+                  <option key={cam.id} value={cam.id}>
+                    {cam.code} - {cam.name.split('·')[0]} ({conf.isOnline ? (conf.isAiEnabled ? 'ON + AI' : 'ON (Thô)') : 'OFF'})
+                  </option>
+                );
+              })}
+            </select>
+          </div>
+
+          {/* Direct Power Toggle Button */}
           <button
-            onClick={() => setAdminMainMode('fleet')}
-            className={`px-3 py-1 rounded text-xs font-mono font-bold flex items-center gap-1.5 transition-all cursor-pointer ${
-              adminMainMode === 'fleet'
-                ? 'bg-amber-400 text-black shadow'
-                : 'text-neutral-300 hover:text-white'
+            onClick={() => togglePower()}
+            className={`px-2.5 py-1 rounded text-xs font-mono font-bold flex items-center gap-1 transition cursor-pointer ${
+              currentCamConfig.isOnline
+                ? 'bg-emerald-500 text-black shadow'
+                : 'bg-rose-950 text-rose-300 border border-rose-500/40'
             }`}
+            title="Bật / Tắt nguồn camera này"
           >
-            <Grid className="w-3.5 h-3.5" />
-            <span>TẤT CẢ CAMERA ({allCameras.length})</span>
+            <Power className="w-3 h-3" />
+            <span>{currentCamConfig.isOnline ? 'NGUỒN ON' : 'NGUỒN OFF'}</span>
           </button>
 
+          {/* Direct AI Toggle Button */}
           <button
-            onClick={() => setAdminMainMode('studio')}
-            className={`px-3 py-1 rounded text-xs font-mono font-bold flex items-center gap-1.5 transition-all cursor-pointer ${
-              adminMainMode === 'studio'
-                ? 'bg-amber-400 text-black shadow'
-                : 'text-neutral-300 hover:text-white'
+            onClick={() => toggleAi()}
+            disabled={!currentCamConfig.isOnline}
+            className={`px-2.5 py-1 rounded text-xs font-mono font-bold flex items-center gap-1 transition ${
+              !currentCamConfig.isOnline
+                ? 'bg-neutral-900 text-neutral-600 border border-neutral-800 cursor-not-allowed'
+                : currentCamConfig.isAiEnabled
+                ? 'bg-amber-400 text-black shadow cursor-pointer'
+                : 'bg-black/60 text-neutral-300 border border-white/15 hover:text-white cursor-pointer'
             }`}
+            title="Bật / Tắt xử lý AI cho camera này"
           >
-            <Settings className="w-3.5 h-3.5" />
-            <span>CHỈNH AI SÂU TỪNG CAM</span>
-          </button>
-
-          <button
-            onClick={() => setAdminMainMode('multiview')}
-            className={`px-3 py-1 rounded text-xs font-mono font-bold flex items-center gap-1.5 transition-all cursor-pointer ${
-              adminMainMode === 'multiview'
-                ? 'bg-amber-400 text-black shadow'
-                : 'text-neutral-300 hover:text-white'
-            }`}
-          >
-            <Tv className="w-3.5 h-3.5" />
-            <span>LƯỚI ĐA KÊNH</span>
+            <Zap className="w-3 h-3" />
+            <span>{currentCamConfig.isAiEnabled ? 'AI BẬT' : 'AI TẮT'}</span>
           </button>
         </div>
 
-        {/* Right Actions & Sync Status */}
+        {/* Right Action Buttons */}
         <div className="flex items-center gap-2">
-          {/* Master Live Sync Status Pill */}
-          <div
-            className={`px-2.5 py-1 rounded text-xs font-mono font-bold flex items-center gap-1.5 border ${
-              syncState.isConnected
-                ? 'bg-emerald-950/60 border-emerald-500 text-emerald-400 shadow-[0_0_12px_rgba(16,185,129,0.25)]'
-                : 'bg-amber-950/60 border-amber-500/60 text-amber-300'
-            }`}
-            title="Đồng bộ thời gian thực với Web Khách"
+          <button
+            onClick={handleBroadcastCamToClient}
+            className="px-2.5 py-1 rounded bg-sky-500 hover:bg-sky-400 text-black font-mono font-bold text-xs flex items-center gap-1.5 shadow cursor-pointer"
+            title="Chiếu luồng camera này sang toàn bộ màn hình Web Khách"
           >
-            <span className={`w-2 h-2 rounded-full ${syncState.isConnected ? 'bg-emerald-400 animate-ping' : 'bg-amber-400'}`} />
-            <span className="hidden sm:inline">LIVE SYNC: {syncState.clientsCount} KHÁCH</span>
-          </div>
+            <Zap className="w-3.5 h-3.5" />
+            <span className="hidden sm:inline">ÉP PHÁT KHÁCH</span>
+          </button>
 
           <button
             onClick={() => window.open('/', '_blank')}
-            className="px-2.5 py-1 rounded bg-sky-950/60 hover:bg-sky-900 border border-sky-500/40 text-sky-300 text-xs font-mono flex items-center gap-1.5 transition-all cursor-pointer"
+            className="px-2.5 py-1 rounded bg-neutral-800 hover:bg-neutral-700 border border-white/10 text-neutral-200 text-xs font-mono flex items-center gap-1 cursor-pointer"
             title="Mở Web Khách để đối chiếu song song"
           >
-            <ExternalLink className="w-3.5 h-3.5 text-sky-400" />
-            <span className="hidden sm:inline">MỞ WEB KHÁCH</span>
+            <ExternalLink className="w-3.5 h-3.5 text-neutral-400" />
+            <span className="hidden sm:inline">Mở Web Khách ↗</span>
           </button>
 
           {onBackToClientWeb && (
             <button
               onClick={onBackToClientWeb}
-              className="px-2.5 py-1 rounded bg-neutral-800 hover:bg-neutral-700 text-neutral-200 text-xs font-mono transition-all cursor-pointer"
+              className="px-2.5 py-1 rounded bg-neutral-800 hover:bg-neutral-700 text-neutral-200 text-xs font-mono cursor-pointer"
             >
-              VỀ GIAO DIỆN CHÍNH
+              Về Giao Diện Chính
             </button>
           )}
         </div>
       </header>
 
-      {/* 📡 2. TRẠM KẾT NỐI CAMERA THẬT & LUỒNG LIVE AI REALTIME (SUMO BROADCASTER) */}
-      <div className="border-b border-[#333742] bg-[#14161c] px-4 py-2 flex flex-wrap items-center justify-between text-xs font-mono gap-3 shrink-0">
-        <div className="flex items-center gap-2.5 flex-wrap">
-          <div className="flex items-center gap-1.5">
-            <span className={`w-2.5 h-2.5 rounded-full ${realCamInfo?.is_real_camera ? 'bg-rose-500 animate-ping' : 'bg-neutral-500'}`} />
-            <span className="font-bold text-white text-[11.5px] flex items-center gap-1">
-              <Camera className="w-3.5 h-3.5 text-amber-400" />
-              <span>TRẠM CAMERA THẬT:</span>
-            </span>
-          </div>
-
+      {/* 📡 SUB-BANNER: STATUS CAMERA THẬT & PHÍM TẮT NHANH */}
+      <div className="h-9 border-b border-white/[0.08] bg-[#0b0c10] px-4 flex items-center justify-between text-xs font-mono shrink-0">
+        <div className="flex items-center gap-2.5">
+          <span className="text-neutral-400 text-[11px] font-bold">TRẠM CAMERA THẬT:</span>
           {realCamInfo?.is_real_camera ? (
-            <div className="flex items-center gap-2 bg-emerald-950/70 border border-emerald-500/60 px-2.5 py-0.5 rounded text-emerald-300">
-              <span className="font-extrabold text-[11px] text-emerald-400">🔴 LIVE: {realCamInfo.code}</span>
-              <span className="text-white/40 text-[10px]">|</span>
-              <span className="text-white/80 text-[10.5px] truncate max-w-[200px]" title={realCamInfo.url}>
-                {realCamInfo.url}
-              </span>
-              <span className="px-1.5 py-0.2 rounded bg-emerald-500/20 text-emerald-300 text-[9.5px] font-bold">
-                AI ACTIVE (30 FPS)
-              </span>
-            </div>
+            <span className="px-2 py-0.5 rounded bg-emerald-950 text-emerald-400 border border-emerald-500/40 text-[10.5px] font-bold flex items-center gap-1">
+              <span className="w-1.5 h-1.5 rounded-full bg-rose-500 animate-ping" />
+              <span>🔴 ĐANG NHẬN LUỒNG: {realCamInfo.code} ({realCamInfo.url})</span>
+            </span>
           ) : (
-            <span className="px-2 py-0.5 rounded bg-black/50 border border-white/10 text-neutral-400 text-[10.5px]">
-              Chưa kết nối Camera thật từ Broadcaster Tool
+            <span className="text-neutral-500 text-[10.5px]">
+              Chưa kết nối Camera thật (Gõ lệnh <code className="text-amber-400 bg-black/60 px-1 py-0.2 rounded border border-white/10">cam</code> trong CMD để mở Studio phát)
             </span>
           )}
         </div>
 
-        {/* Pairing Input & Action Buttons */}
-        <div className="flex items-center gap-2 flex-wrap">
-          {realCamInfo?.is_real_camera ? (
-            <>
-              <button
-                onClick={() => {
-                  syncService.sendCommand('SELECT_CAMERA', {
-                    camId: realCamInfo.code,
-                    isReal: true,
-                    streamUrl: 'http://localhost:8090/video_feed'
-                  });
-                  if (onDispatchAction) onDispatchAction('Đã ép luồng Camera thật sang Web Khách!');
-                }}
-                className="px-2.5 py-1 rounded bg-sky-500 text-black hover:bg-sky-400 font-extrabold text-[10.5px] flex items-center gap-1 shadow cursor-pointer"
-                title="Chiếu luồng camera thật này sang toàn bộ màn hình Web Khách"
-              >
-                <Zap className="w-3 h-3" />
-                <span>ÉP PHÁT SANG WEB KHÁCH</span>
-              </button>
-
-              <button
-                onClick={handleDisconnectCameraTool}
-                className="px-2.5 py-1 rounded bg-rose-900/60 hover:bg-rose-800 border border-rose-500/50 text-rose-200 text-[10.5px] font-bold cursor-pointer"
-              >
-                NGẮT KẾT NỐI CAM
-              </button>
-            </>
-          ) : (
-            <div className="flex items-center gap-1.5">
-              <div className="flex items-center bg-black/60 border border-white/15 rounded px-2 py-0.5">
-                <span className="text-neutral-500 text-[10px] mr-1.5 font-bold">MÃ CAM / URL:</span>
-                <input
-                  type="text"
-                  value={pairCodeInput}
-                  onChange={(e) => setPairCodeInput(e.target.value)}
-                  placeholder="CAM-REAL-8821 hoặc http://localhost:8554/video_feed"
-                  className="bg-transparent text-white text-[11px] font-mono outline-hidden w-48 sm:w-60"
-                />
-              </div>
-
-              <button
-                onClick={handleConnectCameraTool}
-                disabled={isConnectingCam}
-                className="px-2.5 py-1 rounded bg-amber-400 hover:bg-amber-300 text-black font-extrabold text-[10.5px] flex items-center gap-1 shadow-[0_0_12px_rgba(251,191,36,0.3)] cursor-pointer"
-              >
-                <Zap className="w-3 h-3" />
-                <span>{isConnectingCam ? 'ĐANG KẾT NỐI...' : 'KẾT NỐI CAMERA THẬT'}</span>
-              </button>
-            </div>
-          )}
-
-          <button
-            onClick={() => window.open('http://localhost:8554', '_blank')}
-            className="px-2.5 py-1 rounded bg-neutral-800 hover:bg-neutral-700 border border-white/10 text-neutral-200 text-[10.5px] flex items-center gap-1 cursor-pointer"
-            title="Mở Giao diện Sumo Video Broadcaster (Port 8554) để chọn Webcam hoặc RTSP"
+        <div className="flex items-center gap-2">
+          <a
+            href="http://localhost:8554"
+            target="_blank"
+            rel="noreferrer"
+            className="px-2 py-0.5 rounded bg-black/60 hover:bg-black/90 border border-white/15 text-amber-300 text-[10.5px] flex items-center gap-1 cursor-pointer"
           >
             <ExternalLink className="w-3 h-3 text-amber-400" />
-            <span>MỞ TOOL PHÁT CAM (:8554)</span>
-          </button>
+            <span>Mở Tool Phát Cam (:8554)</span>
+          </a>
+          <span className="text-neutral-500">|</span>
+          <span className="text-neutral-400 text-[10.5px]">
+            Đang xem: <b className="text-white">{selectedCam.code}</b> ({cowsInCam.length} bò)
+          </span>
         </div>
       </div>
 
       {/* =========================================================================
-          MODE 1: BẢNG QUẢN TRỊ TẤT CẢ CAMERA (FLEET MATRIX)
-          Hiển thị toàn bộ camera, camera nào ON, camera nào OFF, camera nào bật AI
+          MAIN 2-COLUMN STUDIO LAYOUT (GIỐNG Y HỆT BỐ CỤC CHUẨN CỦA TOOL LIVE)
+          - Cột Trái: Duy nhất 1 màn hình video trung tâm lớn, siêu mượt, 0ms lag!
+          - Cột Phải: Bảng điều khiển Inspector chuyên nghiệp với 6 tabs
          ========================================================================= */}
-      {adminMainMode === 'fleet' && (
-        <div className="flex-1 flex flex-col overflow-hidden bg-[#0d0f14]">
-          {/* KPI Summary Header Ribbon */}
-          <div className="border-b border-[#252833] bg-[#14161d] px-4 py-2.5 grid grid-cols-2 sm:grid-cols-3 md:grid-cols-6 gap-3 shrink-0">
-            <div className="bg-black/40 border border-white/5 rounded-lg p-2 flex flex-col">
-              <span className="text-[10px] font-mono text-neutral-400 uppercase">TỔNG CAMERA TRẠI</span>
-              <span className="text-xl font-bold font-mono text-white mt-0.5">{fleetStats.total} Cam</span>
-            </div>
-
-            <div className="bg-emerald-950/30 border border-emerald-500/30 rounded-lg p-2 flex flex-col">
-              <span className="text-[10px] font-mono text-emerald-400 uppercase flex items-center gap-1">
-                <span className="w-2 h-2 rounded-full bg-emerald-400" />
-                <span>ĐANG ONLINE (ON)</span>
-              </span>
-              <span className="text-xl font-bold font-mono text-emerald-300 mt-0.5">{fleetStats.onlineCount} Cam</span>
-            </div>
-
-            <div className="bg-rose-950/30 border border-rose-500/30 rounded-lg p-2 flex flex-col">
-              <span className="text-[10px] font-mono text-rose-400 uppercase flex items-center gap-1">
-                <span className="w-2 h-2 rounded-full bg-rose-500" />
-                <span>ĐANG OFFLINE (OFF)</span>
-              </span>
-              <span className="text-xl font-bold font-mono text-rose-300 mt-0.5">{fleetStats.offlineCount} Cam</span>
-            </div>
-
-            <div className="bg-amber-950/30 border border-amber-500/30 rounded-lg p-2 flex flex-col">
-              <span className="text-[10px] font-mono text-amber-400 uppercase flex items-center gap-1">
-                <Zap className="w-3 h-3 text-amber-400" />
-                <span>ĐANG BẬT AI</span>
-              </span>
-              <span className="text-xl font-bold font-mono text-amber-300 mt-0.5">{fleetStats.aiOnCount} Cam</span>
-            </div>
-
-            <div className="bg-neutral-900 border border-white/10 rounded-lg p-2 flex flex-col">
-              <span className="text-[10px] font-mono text-neutral-400 uppercase">AI TẮT (RAW STREAM)</span>
-              <span className="text-xl font-bold font-mono text-neutral-300 mt-0.5">{fleetStats.aiOffCount} Cam</span>
-            </div>
-
-            <div className="bg-sky-950/30 border border-sky-500/30 rounded-lg p-2 flex flex-col">
-              <span className="text-[10px] font-mono text-sky-400 uppercase">GPU AI INFERENCE</span>
-              <span className="text-xl font-bold font-mono text-sky-300 mt-0.5">RTX 5060 Ti</span>
-            </div>
-          </div>
-
-          {/* Filter & Search Bar */}
-          <div className="border-b border-[#252833] bg-[#11131a] px-4 py-2 flex flex-wrap items-center justify-between gap-2.5 shrink-0">
-            {/* Filter Chips */}
-            <div className="flex items-center gap-1.5 flex-wrap">
-              <button
-                onClick={() => setFleetFilter('all')}
-                className={`px-2.5 py-1 rounded text-xs font-mono font-bold transition cursor-pointer ${
-                  fleetFilter === 'all' ? 'bg-amber-400 text-black' : 'bg-black/40 text-neutral-400 hover:text-white border border-white/10'
-                }`}
-              >
-                Tất Cả ({allCameras.length})
-              </button>
-
-              <button
-                onClick={() => setFleetFilter('online')}
-                className={`px-2.5 py-1 rounded text-xs font-mono font-bold transition flex items-center gap-1 cursor-pointer ${
-                  fleetFilter === 'online' ? 'bg-emerald-500 text-black' : 'bg-black/40 text-emerald-400 hover:text-emerald-300 border border-emerald-500/30'
-                }`}
-              >
-                <span className="w-1.5 h-1.5 rounded-full bg-emerald-400" />
-                <span>Đang ON ({fleetStats.onlineCount})</span>
-              </button>
-
-              <button
-                onClick={() => setFleetFilter('offline')}
-                className={`px-2.5 py-1 rounded text-xs font-mono font-bold transition flex items-center gap-1 cursor-pointer ${
-                  fleetFilter === 'offline' ? 'bg-rose-500 text-white' : 'bg-black/40 text-rose-400 hover:text-rose-300 border border-rose-500/30'
-                }`}
-              >
-                <span className="w-1.5 h-1.5 rounded-full bg-rose-400" />
-                <span>Đang OFF ({fleetStats.offlineCount})</span>
-              </button>
-
-              <button
-                onClick={() => setFleetFilter('ai_on')}
-                className={`px-2.5 py-1 rounded text-xs font-mono font-bold transition flex items-center gap-1 cursor-pointer ${
-                  fleetFilter === 'ai_on' ? 'bg-amber-400 text-black' : 'bg-black/40 text-amber-400 hover:text-amber-300 border border-amber-500/30'
-                }`}
-              >
-                <Zap className="w-3 h-3" />
-                <span>Có Bật AI ({fleetStats.aiOnCount})</span>
-              </button>
-
-              <button
-                onClick={() => setFleetFilter('ai_off')}
-                className={`px-2.5 py-1 rounded text-xs font-mono font-bold transition cursor-pointer ${
-                  fleetFilter === 'ai_off' ? 'bg-neutral-300 text-black' : 'bg-black/40 text-neutral-400 hover:text-white border border-white/10'
-                }`}
-              >
-                AI Tắt ({fleetStats.aiOffCount})
-              </button>
-
-              <button
-                onClick={() => setFleetFilter('housing')}
-                className={`px-2.5 py-1 rounded text-xs font-mono font-bold transition cursor-pointer ${
-                  fleetFilter === 'housing' ? 'bg-blue-500 text-black' : 'bg-black/40 text-blue-400 hover:text-blue-300 border border-blue-500/30'
-                }`}
-              >
-                Chuồng 166m (24)
-              </button>
-
-              <button
-                onClick={() => setFleetFilter('milking')}
-                className={`px-2.5 py-1 rounded text-xs font-mono font-bold transition cursor-pointer ${
-                  fleetFilter === 'milking' ? 'bg-purple-500 text-white' : 'bg-black/40 text-purple-400 hover:text-purple-300 border border-purple-500/30'
-                }`}
-              >
-                Khu Vắt Sữa (6)
-              </button>
-            </div>
-
-            {/* Search Input */}
-            <div className="flex items-center gap-2">
-              <div className="flex items-center bg-black/60 border border-white/15 rounded-md px-2.5 py-1">
-                <Search className="w-3.5 h-3.5 text-neutral-400 mr-2" />
-                <input
-                  type="text"
-                  value={fleetSearch}
-                  onChange={(e) => setFleetSearch(e.target.value)}
-                  placeholder="Tìm mã hoặc tên camera..."
-                  className="bg-transparent text-white text-xs font-mono outline-hidden w-44 sm:w-56"
-                />
-                {fleetSearch && (
-                  <button onClick={() => setFleetSearch('')} className="text-neutral-500 hover:text-white">
-                    <X className="w-3.5 h-3.5" />
-                  </button>
-                )}
+      <main className="flex-1 flex flex-col lg:flex-row overflow-hidden">
+        
+        {/* =======================================================================
+            CỘT TRÁI: VIDEO MONITOR & DOCK ĐIỀU KHIỂN (GIỐNG TOOL LIVE PLAYER)
+           ======================================================================= */}
+        <div className="flex-1 flex flex-col bg-black overflow-hidden relative border-r border-white/[0.08]">
+          {/* Main Video Viewport */}
+          <div className="flex-1 relative flex items-center justify-center overflow-hidden bg-[#050608]">
+            {!currentCamConfig.isOnline ? (
+              <div className="flex flex-col items-center justify-center gap-3 text-neutral-400 font-mono p-6 text-center">
+                <Power className="w-16 h-16 text-rose-500 animate-pulse" />
+                <h3 className="text-base font-bold text-rose-400 uppercase">
+                  CAMERA {selectedCam.code} HIỆN ĐANG TẮT NGUỒN (OFFLINE)
+                </h3>
+                <p className="text-xs text-neutral-400 max-w-md">
+                  Mất tín hiệu hoặc camera đã tắt. Nhấn nút dưới để mở lại tín hiệu và tiếp tục giám sát.
+                </p>
+                <button
+                  onClick={() => togglePower()}
+                  className="px-4 py-2 rounded bg-emerald-500 hover:bg-emerald-400 text-black font-bold text-xs flex items-center gap-2 cursor-pointer shadow"
+                >
+                  <Power className="w-4 h-4" />
+                  <span>BẬT NGUỒN CAMERA {selectedCam.code}</span>
+                </button>
               </div>
-            </div>
+            ) : currentCamConfig.viewMode === 'black_canvas' ? (
+              <div className="w-full h-full bg-black flex flex-col items-center justify-center font-mono text-neutral-400">
+                <Crosshair className="w-12 h-12 text-emerald-400 mb-2 animate-pulse" />
+                <span className="text-sm font-bold text-emerald-300">STUDIO BLACK CANVAS (CHỈ VẼ AI)</span>
+                <span className="text-xs text-neutral-500">Giảm nhiễu nền, tập trung phân tích tọa độ xương và khung</span>
+              </div>
+            ) : usePythonLive || selectedCam.id === 'real-broadcast-cam' ? (
+              <img
+                src="http://localhost:8090/video_feed"
+                alt="Live AI Feed"
+                style={{
+                  width: '100%',
+                  height: '100%',
+                  objectFit: 'contain',
+                  ...videoFilterStyle
+                }}
+              />
+            ) : (
+              <video
+                ref={videoRef}
+                key={selectedCam.id + effectiveVideoSrc}
+                src={effectiveVideoSrc}
+                autoPlay
+                loop={isLoop}
+                muted={isMuted}
+                playsInline
+                onTimeUpdate={handleTimeUpdate}
+                style={{
+                  width: '100%',
+                  height: '100%',
+                  objectFit: 'contain',
+                  ...videoFilterStyle
+                }}
+              />
+            )}
+
+            {/* Tactical Overlays on Video */}
+            {currentCamConfig.isOnline && (
+              <>
+                <div className="absolute top-3 left-3 flex items-center gap-2">
+                  <div className="px-2.5 py-1 rounded bg-black/80 backdrop-blur-xs border border-white/15 text-xs font-mono text-white flex items-center gap-2 shadow">
+                    <span className={`w-2 h-2 rounded-full ${currentCamConfig.isAiEnabled ? 'bg-emerald-400 animate-pulse' : 'bg-neutral-400'}`} />
+                    <span className="font-bold">{selectedCam.code}</span>
+                    <span className="text-neutral-500">|</span>
+                    <span className="text-amber-400 font-bold">{selectedCam.name}</span>
+                  </div>
+
+                  <div className="px-2 py-1 rounded bg-black/80 backdrop-blur-xs border border-white/15 text-[10.5px] font-mono text-neutral-300">
+                    {currentCamConfig.isAiEnabled ? '⚡ AI RUNNING' : 'RAW STREAM (AI OFF)'}
+                  </div>
+                </div>
+
+                <div className="absolute top-3 right-3 flex items-center gap-1.5">
+                  <div className="flex items-center gap-1 bg-black/85 backdrop-blur p-0.5 rounded border border-white/15 shadow">
+                    <button
+                      onClick={() => setAiZoomLevel(1.0)}
+                      className={`px-2 py-0.5 rounded text-[10.5px] font-mono font-bold ${
+                        aiZoomLevel === 1.0 ? 'bg-amber-400 text-black' : 'text-neutral-300 hover:text-white'
+                      }`}
+                    >
+                      1.0x
+                    </button>
+                    <button
+                      onClick={() => setAiZoomLevel(1.5)}
+                      className={`px-2 py-0.5 rounded text-[10.5px] font-mono font-bold ${
+                        aiZoomLevel === 1.5 ? 'bg-amber-400 text-black' : 'text-neutral-300 hover:text-white'
+                      }`}
+                    >
+                      1.5x
+                    </button>
+                    <button
+                      onClick={() => setAiZoomLevel(2.0)}
+                      className={`px-2 py-0.5 rounded text-[10.5px] font-mono font-bold ${
+                        aiZoomLevel === 2.0 ? 'bg-amber-400 text-black' : 'text-neutral-300 hover:text-white'
+                      }`}
+                    >
+                      2.0x
+                    </button>
+                  </div>
+                </div>
+
+                <div className="absolute bottom-3 left-3 right-3 px-3 py-1.5 rounded bg-black/80 backdrop-blur-xs border border-white/15 flex items-center justify-between text-xs font-mono text-white">
+                  <div className="flex items-center gap-3">
+                    <span className="text-neutral-400">FPS: <b className="text-emerald-400">30.0</b></span>
+                    <span className="text-neutral-400">Độ trễ: <b className="text-sky-300">22ms</b></span>
+                    <span className="text-neutral-400">Khu vực: <b className="text-neutral-200">{selectedCam.zone}</b></span>
+                  </div>
+                  <div className="text-amber-400 font-bold">
+                    {cowsInCam.length} Bò Trong Tầm Nhìn
+                  </div>
+                </div>
+              </>
+            )}
           </div>
 
-          {/* Camera Grid View */}
-          <div className="flex-1 overflow-y-auto p-4">
-            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
-              {filteredCameras.map((cam) => {
-                const conf = cameraConfigs[cam.id] || DEFAULT_DEEP_AI_CONFIG;
-                const isReal = cam.id === 'real-broadcast-cam';
+          {/* Player Controller Bar (Y hệt thanh điều khiển Tool Live) */}
+          <div className="h-11 bg-[#0c0e13] border-t border-white/[0.08] px-3 flex items-center justify-between text-xs font-mono shrink-0">
+            {/* Left Controls */}
+            <div className="flex items-center gap-1.5">
+              <button
+                onClick={togglePlay}
+                className="w-7 h-7 rounded bg-white/10 hover:bg-white/20 text-white flex items-center justify-center cursor-pointer transition"
+                title="Phát / Tạm dừng"
+              >
+                {isPlaying ? <Pause className="w-3.5 h-3.5" /> : <Play className="w-3.5 h-3.5" />}
+              </button>
 
-                return (
-                  <div
-                    key={cam.id}
-                    className={`rounded-lg border flex flex-col overflow-hidden transition-all duration-200 ${
-                      !conf.isOnline
-                        ? 'bg-[#15161b]/60 border-neutral-800 opacity-70'
-                        : conf.isAiEnabled
-                        ? 'bg-[#151821] border-[#384052] hover:border-amber-400/60 shadow-lg'
-                        : 'bg-[#151821] border-neutral-700/60 hover:border-neutral-500'
-                    }`}
-                  >
-                    {/* Card Top Banner */}
-                    <div className="p-3 border-b border-white/5 flex items-start justify-between gap-2">
-                      <div>
-                        <div className="flex items-center gap-2">
-                          <span className={`w-2.5 h-2.5 rounded-full ${conf.isOnline ? 'bg-emerald-400 animate-pulse' : 'bg-rose-500'}`} />
-                          <h3 className="font-mono font-black text-sm text-white tracking-wider flex items-center gap-1.5">
-                            {cam.code}
-                            {isReal && (
-                              <span className="px-1.5 py-0.2 rounded bg-rose-500/20 text-rose-400 border border-rose-500/40 text-[9.5px]">
-                                REAL CAM
-                              </span>
-                            )}
-                          </h3>
-                        </div>
-                        <p className="text-[11px] text-neutral-400 font-mono mt-0.5 truncate max-w-[200px]" title={cam.name}>
-                          {cam.name}
-                        </p>
-                      </div>
+              <button
+                onClick={() => jumpSeconds(-5)}
+                className="px-2 py-1 rounded bg-white/5 hover:bg-white/15 text-neutral-300 text-[10.5px] cursor-pointer"
+                title="Lùi 5 giây"
+              >
+                -5s
+              </button>
 
-                      {/* Status Badges */}
-                      <div className="flex flex-col items-end gap-1">
-                        {/* Power ON / OFF Badge & Toggle */}
-                        <button
-                          onClick={() => toggleCameraPower(cam.id)}
-                          className={`px-2 py-0.5 rounded text-[10px] font-mono font-bold flex items-center gap-1 transition cursor-pointer ${
-                            conf.isOnline
-                              ? 'bg-emerald-950 text-emerald-300 border border-emerald-500/40 hover:bg-emerald-900'
-                              : 'bg-rose-950 text-rose-300 border border-rose-500/40 hover:bg-rose-900'
-                          }`}
-                          title="Click để Bật / Tắt nguồn camera này"
-                        >
-                          <Power className="w-2.5 h-2.5" />
-                          <span>{conf.isOnline ? 'ON (BẬT)' : 'OFF (TẮT)'}</span>
-                        </button>
+              <button
+                onClick={() => jumpSeconds(5)}
+                className="px-2 py-1 rounded bg-white/5 hover:bg-white/15 text-neutral-300 text-[10.5px] cursor-pointer"
+                title="Tua 5 giây"
+              >
+                +5s
+              </button>
 
-                        {/* AI Active Badge & Toggle */}
-                        <button
-                          onClick={() => toggleCameraAi(cam.id)}
-                          disabled={!conf.isOnline}
-                          className={`px-2 py-0.5 rounded text-[10px] font-mono font-bold flex items-center gap-1 transition ${
-                            !conf.isOnline
-                              ? 'bg-neutral-900 text-neutral-600 border border-neutral-800 cursor-not-allowed'
-                              : conf.isAiEnabled
-                              ? 'bg-amber-950 text-amber-300 border border-amber-400/50 hover:bg-amber-900 cursor-pointer'
-                              : 'bg-black/60 text-neutral-400 border border-white/10 hover:text-white cursor-pointer'
-                          }`}
-                          title="Click để Bật / Tắt mô hình AI cho camera này"
-                        >
-                          <Zap className="w-2.5 h-2.5 text-amber-400" />
-                          <span>{conf.isAiEnabled ? 'AI BẬT' : 'AI TẮT'}</span>
-                        </button>
-                      </div>
-                    </div>
+              <button
+                onClick={() => stepFrame(-1)}
+                className="px-1.5 py-1 rounded bg-white/5 hover:bg-white/15 text-neutral-300 text-[10.5px] cursor-pointer"
+                title="Lùi 1 Frame"
+              >
+                ◀|
+              </button>
 
-                    {/* Camera Video / Status Screen Thumbnail */}
-                    <div className="relative aspect-video bg-black flex items-center justify-center overflow-hidden border-b border-white/5">
-                      {!conf.isOnline ? (
-                        <div className="flex flex-col items-center justify-center gap-2 text-neutral-500 font-mono">
-                          <Power className="w-8 h-8 text-rose-500/60" />
-                          <span className="text-xs font-bold text-rose-400/80 uppercase">MẤT TÍN HIỆU // CAMERA OFF</span>
-                          <button
-                            onClick={() => toggleCameraPower(cam.id)}
-                            className="px-2 py-0.5 rounded bg-neutral-800 hover:bg-neutral-700 text-neutral-200 text-[10px]"
-                          >
-                            Bật Nguồn Lại
-                          </button>
-                        </div>
-                      ) : isReal ? (
-                        <img
-                          src="http://localhost:8090/video_feed"
-                          alt="Live Stream"
-                          className="w-full h-full object-cover"
-                        />
-                      ) : (
-                        <video
-                          src={conf.isAiEnabled && cam.aiStreamUrl ? cam.aiStreamUrl : cam.streamUrl}
-                          autoPlay
-                          loop
-                          muted
-                          playsInline
-                          className="w-full h-full object-cover"
-                        />
-                      )}
+              <button
+                onClick={() => stepFrame(1)}
+                className="px-1.5 py-1 rounded bg-white/5 hover:bg-white/15 text-neutral-300 text-[10.5px] cursor-pointer"
+                title="Tới 1 Frame"
+              >
+                |▶
+              </button>
 
-                      {/* Video Overlay Telemetry */}
-                      {conf.isOnline && (
-                        <>
-                          <div className="absolute top-1.5 left-1.5 px-1.5 py-0.5 rounded bg-black/80 backdrop-blur-xs text-[9.5px] font-mono text-neutral-300 border border-white/10">
-                            {conf.isAiEnabled ? '⚡ AI RUNNING' : 'RAW STREAM'}
-                          </div>
-                          <div className="absolute top-1.5 right-1.5 px-1.5 py-0.5 rounded bg-black/80 backdrop-blur-xs text-[9.5px] font-mono text-emerald-400 border border-white/10">
-                            30.0 FPS · 24ms
-                          </div>
-                        </>
-                      )}
-                    </div>
+              {/* Prev / Next Camera */}
+              <button
+                onClick={() => switchCameraPrevNext(-1)}
+                className="px-2 py-1 rounded bg-amber-400/20 hover:bg-amber-400/30 text-amber-300 border border-amber-400/30 text-[10.5px] font-bold cursor-pointer ml-1"
+                title="Chuyển Camera Trước"
+              >
+                ⏮ Cam Trước
+              </button>
 
-                    {/* Active AI Modules Pills */}
-                    <div className="p-3 space-y-2.5 flex-1 flex flex-col justify-between">
-                      <div className="space-y-1.5">
-                        <div className="flex items-center justify-between text-[10.5px] font-mono">
-                          <span className="text-neutral-400">Mô hình AI kích hoạt:</span>
-                          <span className="text-amber-400 font-bold">
-                            {conf.isAiEnabled ? '5/5 Mô Hình' : '0 (Đang Tắt)'}
-                          </span>
-                        </div>
+              <button
+                onClick={() => switchCameraPrevNext(1)}
+                className="px-2 py-1 rounded bg-amber-400/20 hover:bg-amber-400/30 text-amber-300 border border-amber-400/30 text-[10.5px] font-bold cursor-pointer"
+                title="Chuyển Camera Kế Tiếp"
+              >
+                Cam Sau ⏭
+              </button>
+            </div>
 
-                        {/* Module Tags */}
-                        <div className="flex items-center gap-1 flex-wrap">
-                          <span
-                            className={`px-1.5 py-0.5 rounded text-[9px] font-mono font-bold ${
-                              conf.isAiEnabled && conf.yoloDetect
-                                ? 'bg-emerald-950 text-emerald-300 border border-emerald-500/30'
-                                : 'bg-neutral-900 text-neutral-600 border border-neutral-800'
-                            }`}
-                          >
-                            YOLO DETECT
-                          </span>
-                          <span
-                            className={`px-1.5 py-0.5 rounded text-[9px] font-mono font-bold ${
-                              conf.isAiEnabled && conf.poseLameness
-                                ? 'bg-emerald-950 text-emerald-300 border border-emerald-500/30'
-                                : 'bg-neutral-900 text-neutral-600 border border-neutral-800'
-                            }`}
-                          >
-                            POSE DÁNG ĐI
-                          </span>
-                          <span
-                            className={`px-1.5 py-0.5 rounded text-[9px] font-mono font-bold ${
-                              conf.isAiEnabled && conf.tagOcr
-                                ? 'bg-emerald-950 text-emerald-300 border border-emerald-500/30'
-                                : 'bg-neutral-900 text-neutral-600 border border-neutral-800'
-                            }`}
-                          >
-                            THẺ TAI OCR
-                          </span>
-                          <span
-                            className={`px-1.5 py-0.5 rounded text-[9px] font-mono font-bold ${
-                              conf.isAiEnabled && conf.tmrFeeding
-                                ? 'bg-emerald-950 text-emerald-300 border border-emerald-500/30'
-                                : 'bg-neutral-900 text-neutral-600 border border-neutral-800'
-                            }`}
-                          >
-                            MÁNG CỎ TMR
-                          </span>
-                          <span
-                            className={`px-1.5 py-0.5 rounded text-[9px] font-mono font-bold ${
-                              conf.isAiEnabled && conf.mastitisThermal
-                                ? 'bg-emerald-950 text-emerald-300 border border-emerald-500/30'
-                                : 'bg-neutral-900 text-neutral-600 border border-neutral-800'
-                            }`}
-                          >
-                            VIÊM VÚ SỐT
-                          </span>
-                        </div>
+            {/* Right Tools */}
+            <div className="flex items-center gap-2">
+              <button
+                onClick={() => setIsLoop(!isLoop)}
+                className={`px-2 py-1 rounded text-[10.5px] border cursor-pointer ${
+                  isLoop ? 'bg-blue-600/20 text-blue-300 border-blue-500/40' : 'bg-white/5 text-neutral-400 border-white/10'
+                }`}
+                title="Lặp video"
+              >
+                🔁 Lặp
+              </button>
 
-                        {/* Info details */}
-                        <div className="text-[10px] text-neutral-400 font-mono pt-1 border-t border-white/5 space-y-0.5">
-                          <div>📍 Khu vực: <span className="text-neutral-200">{cam.zone}</span></div>
-                          <div>🐄 Đàn bò theo dõi: <span className="text-white font-bold">{cam.cowCount.total} cá thể</span></div>
-                        </div>
-                      </div>
-
-                      {/* Card Action Buttons */}
-                      <div className="grid grid-cols-2 gap-2 pt-2 border-t border-white/10">
-                        <button
-                          onClick={() => handleInspectCameraDeep(cam.id)}
-                          className="px-2.5 py-1.5 rounded bg-amber-400 hover:bg-amber-300 text-black font-mono font-black text-[11px] flex items-center justify-center gap-1 transition shadow cursor-pointer"
-                        >
-                          <Settings className="w-3.5 h-3.5" />
-                          <span>TÙY CHỈNH AI SÂU</span>
-                        </button>
-
-                        <button
-                          onClick={() => handleBroadcastCamToClient(cam)}
-                          className="px-2.5 py-1.5 rounded bg-sky-950 hover:bg-sky-900 border border-sky-500/50 text-sky-300 font-mono font-bold text-[11px] flex items-center justify-center gap-1 transition cursor-pointer"
-                          title="Ép màn hình Web Khách chuyển sang góc quay camera này"
-                        >
-                          <Zap className="w-3.5 h-3.5 text-sky-400" />
-                          <span>ÉP PHÁT KHÁCH</span>
-                        </button>
-                      </div>
-                    </div>
-                  </div>
-                );
-              })}
+              <button
+                onClick={() => setIsMuted(!isMuted)}
+                className="p-1 rounded bg-white/5 hover:bg-white/15 text-neutral-300 cursor-pointer"
+                title="Âm thanh"
+              >
+                {isMuted ? <VolumeX className="w-3.5 h-3.5" /> : <Volume2 className="w-3.5 h-3.5" />}
+              </button>
             </div>
           </div>
         </div>
-      )}
 
-      {/* =========================================================================
-          MODE 2: SOI & TÙY CHỈNH AI CHUYÊN SÂU TỪNG CAMERA (STUDIO INSPECTOR)
-          Tùy chỉnh sâu vào camera đang chọn: mô hình AI, threshold, source...
-         ========================================================================= */}
-      {adminMainMode === 'studio' && (
-        <div className="flex-1 flex flex-col overflow-hidden">
-          {/* Camera Horizontal Quick Switcher Ribbon */}
-          <div className="h-10 border-b border-[#252833] bg-[#14161d] px-3 flex items-center gap-1.5 overflow-x-auto no-scrollbar shrink-0 text-xs font-mono">
-            <span className="text-amber-400 font-bold flex items-center gap-1 mr-2 shrink-0">
-              <Camera className="w-3.5 h-3.5 text-amber-400" />
-              <span>CHỌN CAM:</span>
-            </span>
-
-            {allCameras.map((cam) => {
-              const conf = cameraConfigs[cam.id] || DEFAULT_DEEP_AI_CONFIG;
-              const isSelected = selectedCam.id === cam.id;
-
-              return (
-                <button
-                  key={cam.id}
-                  onClick={() => setSelectedCamId(cam.id)}
-                  className={`px-2.5 py-1 rounded text-[11px] font-mono font-bold transition-all flex items-center gap-1.5 shrink-0 cursor-pointer ${
-                    isSelected
-                      ? 'bg-amber-400 text-black shadow-[0_0_12px_rgba(251,191,36,0.5)] ring-1 ring-amber-300'
-                      : !conf.isOnline
-                      ? 'bg-neutral-900 text-rose-400 border border-rose-500/30'
-                      : conf.isAiEnabled
-                      ? 'bg-black/60 text-emerald-400 border border-emerald-500/30 hover:border-emerald-400'
-                      : 'bg-black/60 text-neutral-300 border border-white/10 hover:text-white'
-                  }`}
-                  title={`${cam.code}: ${cam.name} (${conf.isOnline ? (conf.isAiEnabled ? 'ON + AI' : 'ON (Raw)') : 'OFF'})`}
-                >
-                  <span
-                    className={`w-2 h-2 rounded-full ${
-                      !conf.isOnline
-                        ? 'bg-rose-500'
-                        : conf.isAiEnabled
-                        ? 'bg-emerald-400'
-                        : 'bg-neutral-400'
-                    }`}
-                  />
-                  <span>{cam.code}</span>
-                  {isSelected && <span className="text-[9px] font-black uppercase">(ĐANG SOI)</span>}
-                </button>
-              );
-            })}
-          </div>
-
-          {/* Sub-bar: Soi cá thể bò trong camera này */}
-          <div className="h-9 border-b border-[#252833] bg-[#181b24] px-3 flex items-center justify-between text-xs font-mono shrink-0 overflow-x-auto no-scrollbar gap-2">
-            <div className="flex items-center gap-2 shrink-0">
-              <span className="text-neutral-400 text-[10.5px]">CÁ THỂ BÒ TRONG {selectedCam.code} ({cowsInCam.length}):</span>
-              {cowsInCam.map((c) => {
-                const isSelected = activeCow?.id === c.id;
-                return (
-                  <button
-                    key={c.id}
-                    onClick={() => {
-                      setSelectedCowId(c.id);
-                      setAiZoomLevel(1.5);
-                    }}
-                    className={`px-2 py-0.5 rounded text-[10.5px] font-mono font-bold transition flex items-center gap-1 cursor-pointer ${
-                      isSelected
-                        ? 'bg-emerald-400 text-black shadow ring-1 ring-emerald-300'
-                        : c.severity === 'critical'
-                        ? 'bg-rose-950/60 text-rose-300 border border-rose-500/40'
-                        : 'bg-black/60 text-neutral-300 border border-white/10 hover:text-white'
-                    }`}
-                  >
-                    <span>#{c.id}</span>
-                    <span className="text-[9px] opacity-75">
-                      {c.conditionType === 'healthy' ? 'Khỏe' : c.conditionType === 'fever' ? 'Sốt' : c.conditionType === 'mastitis' ? 'Vú' : 'Què'}
-                    </span>
-                  </button>
-                );
-              })}
+        {/* =======================================================================
+            CỘT PHẢI: SIDEBAR INSPECTOR PRO (GIỐNG Y HỆT 6 TABS CỦA TOOL LIVE)
+           ======================================================================= */}
+        <aside className="w-full lg:w-[420px] bg-[#0e1017] border-l border-white/[0.08] flex flex-col shrink-0 overflow-hidden">
+          
+          {/* 1. TOP TELEMETRY HEADER (ĐẾM BÒ REALTIME & GIAO DIỆN CHUẨN) */}
+          <div className="p-3 border-b border-white/[0.08] bg-[#12151f] flex flex-col gap-2 shrink-0">
+            <div className="flex items-center justify-between">
+              <div className="flex items-center gap-2">
+                <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse" />
+                <span className="font-mono font-bold text-xs text-white">ĐẾM BÒ REALTIME // {selectedCam.code}</span>
+              </div>
+              <span className="px-2 py-0.5 rounded bg-emerald-950/80 border border-emerald-500/40 text-emerald-300 text-[10.5px] font-mono font-bold">
+                60.0 FPS
+              </span>
             </div>
 
-            <div className="flex items-center gap-2">
+            {/* Dual mini cards */}
+            <div className="grid grid-cols-2 gap-2 font-mono">
+              <div className="p-2 rounded bg-black/40 border border-white/10 flex flex-col">
+                <span className="text-[10px] text-neutral-400">TRONG KHUNG</span>
+                <span className="text-xl font-bold text-emerald-400">{cowsInCam.length} con</span>
+              </div>
+              <div className="p-2 rounded bg-black/40 border border-white/10 flex flex-col">
+                <span className="text-[10px] text-neutral-400">TỔNG ĐÀN CHUỒNG</span>
+                <span className="text-xl font-bold text-white">{selectedCam.cowCount.total} con</span>
+              </div>
+            </div>
+
+            {/* Lameness summary row */}
+            <div className="px-2.5 py-1.5 rounded bg-black/50 border border-white/10 flex items-center justify-between text-[11px] font-mono">
+              <span className="text-neutral-400 font-bold">Đánh giá dáng đi:</span>
+              <span className="text-emerald-400 font-bold">🟢 Khỏe</span>
+              <span className="text-amber-400 font-bold">🟡 Cấp 1</span>
+              <span className="text-rose-400 font-bold">🔴 Què (C2/C3)</span>
+            </div>
+          </div>
+
+          {/* 2. 6-TAB NAVIGATION (CÀI ĐẶT / TẤT CẢ CAM / MÔ HÌNH / SỨC KHỎE / THỨC ĂN / XUẤT FILE) */}
+          <nav className="h-10 bg-[#0d0f15] border-b border-white/[0.08] grid grid-cols-6 text-[10.5px] font-mono font-bold shrink-0">
+            {[
+              { id: 'controls', label: 'Cài Đặt' },
+              { id: 'fleet', label: 'Tất Cả Cam' },
+              { id: 'models', label: 'Mô Hình' },
+              { id: 'health', label: 'Sức Khỏe' },
+              { id: 'feed', label: 'Thức Ăn' },
+              { id: 'export', label: 'Xuất File' }
+            ].map((tab) => (
               <button
-                onClick={() => handleBroadcastCamToClient(selectedCam)}
-                className="px-2.5 py-0.5 rounded bg-sky-500 text-black font-extrabold text-[10.5px] flex items-center gap-1 shadow cursor-pointer"
+                key={tab.id}
+                onClick={() => setActiveTab(tab.id as any)}
+                className={`flex items-center justify-center transition border-b-2 cursor-pointer ${
+                  activeTab === tab.id
+                    ? 'border-amber-400 text-amber-400 bg-amber-400/10'
+                    : 'border-transparent text-neutral-400 hover:text-white'
+                }`}
               >
-                <Zap className="w-3 h-3" />
-                <span>ÉP CHIẾU {selectedCam.code} SANG WEB KHÁCH</span>
+                {tab.label}
               </button>
-            </div>
-          </div>
+            ))}
+          </nav>
 
-          {/* Main 2-Column Split: Video Screen Left (65%) + Deep AI Settings Right (35%) */}
-          <div className="flex-1 flex flex-col lg:flex-row overflow-hidden">
-            {/* LEFT: Live Video Screen & Player */}
-            <div className="flex-1 flex flex-col bg-black overflow-hidden relative">
-              <div className="flex-1 relative flex items-center justify-center overflow-hidden">
-                {!selectedCamConfig.isOnline ? (
-                  <div className="flex flex-col items-center justify-center gap-3 text-neutral-400 font-mono p-6 text-center">
-                    <Power className="w-16 h-16 text-rose-500 animate-pulse" />
-                    <h3 className="text-base font-bold text-rose-400 uppercase">
-                      CAMERA {selectedCam.code} HIỆN ĐANG TẮT NGUỒN (OFFLINE)
-                    </h3>
-                    <p className="text-xs text-neutral-400 max-w-md">
-                      Mất tín hiệu kết nối hoặc camera đã bị tắt trong hệ thống. Hãy bật lại nguồn camera để tiếp tục giám sát.
-                    </p>
+          {/* 3. TAB BODIES */}
+          <div className="flex-1 overflow-y-auto p-3.5 space-y-3.5 text-xs font-mono">
+            
+            {/* ===================================================================
+                TAB 1: CÀI ĐẶT & AI SETTINGS (Y HỆT TOOL LIVE)
+               =================================================================== */}
+            {activeTab === 'controls' && (
+              <div className="space-y-3.5">
+                {/* A. View Mode (Vẽ Lên Video / Song Song / Màn Hình Đen) */}
+                <div className="p-3 rounded-lg bg-black/40 border border-white/10 space-y-2">
+                  <div className="flex items-center justify-between">
+                    <span className="font-bold text-neutral-200">CHẾ ĐỘ MÀN HÌNH</span>
+                    <span className="text-[10px] text-amber-400 font-bold">Tỉ lệ 1:1</span>
+                  </div>
+                  <div className="grid grid-cols-2 gap-1.5">
                     <button
-                      onClick={() => toggleCameraPower(selectedCam.id)}
-                      className="px-4 py-2 rounded bg-emerald-500 hover:bg-emerald-400 text-black font-bold text-xs flex items-center gap-2 cursor-pointer shadow"
+                      onClick={() => updateSelectedConfig({ viewMode: 'overlay' })}
+                      className={`py-1.5 rounded font-bold transition cursor-pointer border ${
+                        currentCamConfig.viewMode === 'overlay'
+                          ? 'bg-amber-400 text-black border-amber-300 shadow'
+                          : 'bg-black/50 text-neutral-300 border-white/10 hover:text-white'
+                      }`}
                     >
-                      <Power className="w-4 h-4" />
-                      <span>BẬT NGUỒN CAMERA NÀY</span>
+                      Vẽ Lên Video
+                    </button>
+                    <button
+                      onClick={() => updateSelectedConfig({ viewMode: 'split_screen' })}
+                      className={`py-1.5 rounded font-bold transition cursor-pointer border ${
+                        currentCamConfig.viewMode === 'split_screen'
+                          ? 'bg-amber-400 text-black border-amber-300 shadow'
+                          : 'bg-black/50 text-neutral-300 border-white/10 hover:text-white'
+                      }`}
+                    >
+                      Song Song 1:1
                     </button>
                   </div>
-                ) : usePythonLive || selectedCam.id === 'real-broadcast-cam' ? (
-                  <img
-                    src="http://localhost:8090/video_feed"
-                    alt="Python AI Live Feed"
-                    style={{
-                      width: '100%',
-                      height: '100%',
-                      objectFit: 'contain',
-                      transform: `scale(${aiZoomLevel})`,
-                      transition: 'transform 0.25s ease'
-                    }}
-                  />
-                ) : (
-                  <video
-                    ref={videoRef}
-                    key={selectedCam.id + effectiveVideoSrc}
-                    src={effectiveVideoSrc}
-                    autoPlay
-                    loop={isLoop}
-                    muted={isMuted}
-                    playsInline
-                    style={{
-                      width: '100%',
-                      height: '100%',
-                      objectFit: 'contain',
-                      transform: `scale(${aiZoomLevel})`,
-                      transition: 'transform 0.25s ease'
-                    }}
-                  />
-                )}
-
-                {/* Tactical HUD Overlay */}
-                {selectedCamConfig.isOnline && (
-                  <>
-                    <div className="absolute top-3 left-3 flex items-center gap-2">
-                      <div className="px-2.5 py-1 rounded bg-black/85 backdrop-blur-md border border-white/15 text-xs font-mono text-white flex items-center gap-2 shadow">
-                        <span className={`w-2 h-2 rounded-full ${selectedCamConfig.isAiEnabled ? 'bg-emerald-400 animate-pulse' : 'bg-neutral-400'}`} />
-                        <span className="font-bold">{selectedCam.code}</span>
-                        <span className="text-neutral-500">|</span>
-                        <span className="text-amber-400 font-bold">{selectedCam.name}</span>
-                      </div>
-
-                      <div className="px-2 py-1 rounded bg-black/85 backdrop-blur-md border border-white/15 text-[11px] font-mono text-neutral-300">
-                        {selectedCamConfig.isAiEnabled ? '⚡ AI ENGINE ACTIVE' : 'RAW VIDEO FEED'}
-                      </div>
-                    </div>
-
-                    <div className="absolute top-3 right-3 flex items-center gap-1.5">
-                      {/* Zoom Presets */}
-                      <div className="flex items-center gap-1 bg-black/85 backdrop-blur p-0.5 rounded-lg border border-white/15 shadow">
-                        <button
-                          onClick={() => setAiZoomLevel(1.0)}
-                          className={`px-2 py-0.5 rounded text-[10.5px] font-mono font-bold ${
-                            aiZoomLevel === 1.0 ? 'bg-amber-400 text-black' : 'text-neutral-300 hover:text-white'
-                          }`}
-                        >
-                          1.0x Chuẩn
-                        </button>
-                        <button
-                          onClick={() => setAiZoomLevel(1.5)}
-                          className={`px-2 py-0.5 rounded text-[10.5px] font-mono font-bold ${
-                            aiZoomLevel === 1.5 ? 'bg-amber-400 text-black' : 'text-neutral-300 hover:text-white'
-                          }`}
-                        >
-                          1.5x Soi
-                        </button>
-                        <button
-                          onClick={() => setAiZoomLevel(2.0)}
-                          className={`px-2 py-0.5 rounded text-[10.5px] font-mono font-bold ${
-                            aiZoomLevel === 2.0 ? 'bg-amber-400 text-black' : 'text-neutral-300 hover:text-white'
-                          }`}
-                        >
-                          2.0x Cận
-                        </button>
-                      </div>
-                    </div>
-
-                    <div className="absolute bottom-3 left-3 right-3 px-3 py-1.5 rounded-lg bg-black/85 backdrop-blur-md border border-white/15 flex items-center justify-between text-xs font-mono text-white">
-                      <div className="flex items-center gap-3">
-                        <span className="text-neutral-400">Độ phân giải: <b className="text-white">1080p (1920×1080)</b></span>
-                        <span className="text-neutral-400">FPS: <b className="text-emerald-400">{selectedCamConfig.targetFps} FPS</b></span>
-                        <span className="text-neutral-400">Độ trễ: <b className="text-sky-300">22ms</b></span>
-                      </div>
-                      <div className="text-amber-400 font-bold">
-                        {cowsInCam.length} Bò Trong Tầm Nhìn // {activeCow ? `Đang soi #${activeCow.id}` : 'Toàn cảnh'}
-                      </div>
-                    </div>
-                  </>
-                )}
-              </div>
-            </div>
-
-            {/* RIGHT: DEEP AI CONFIGURATION PANEL FOR SELECTED CAMERA (35%) */}
-            <div className="w-full lg:w-96 border-l border-[#2d313c] bg-[#161922] flex flex-col shrink-0 overflow-y-auto p-4 space-y-4">
-              {/* Header Box */}
-              <div className="p-3 rounded-lg bg-black/40 border border-white/10 space-y-2">
-                <div className="flex items-center justify-between">
-                  <span className="font-mono font-black text-sm text-white flex items-center gap-1.5">
-                    <Settings className="w-4 h-4 text-amber-400" />
-                    <span>CẤU HÌNH AI SÂU: {selectedCam.code}</span>
-                  </span>
-                  <span className="text-[10px] font-mono text-neutral-400">ID: {selectedCam.id}</span>
-                </div>
-                <p className="text-[11px] font-mono text-neutral-300">
-                  {selectedCam.name} ({selectedCam.zone})
-                </p>
-
-                {/* Master Power & AI Switch for this specific camera */}
-                <div className="grid grid-cols-2 gap-2 pt-2 border-t border-white/10">
                   <button
-                    onClick={() => toggleCameraPower(selectedCam.id)}
-                    className={`py-1.5 rounded text-xs font-mono font-bold flex items-center justify-center gap-1.5 transition cursor-pointer ${
-                      selectedCamConfig.isOnline
-                        ? 'bg-emerald-500 text-black shadow'
-                        : 'bg-rose-950 text-rose-300 border border-rose-500/50'
+                    onClick={() => updateSelectedConfig({ viewMode: currentCamConfig.viewMode === 'black_canvas' ? 'overlay' : 'black_canvas' })}
+                    className={`w-full py-1.5 rounded font-bold transition cursor-pointer border text-[11px] ${
+                      currentCamConfig.viewMode === 'black_canvas'
+                        ? 'bg-purple-600 text-white border-purple-400 shadow'
+                        : 'bg-black/50 text-neutral-400 border-white/10 hover:text-white'
                     }`}
                   >
-                    <Power className="w-3.5 h-3.5" />
-                    <span>{selectedCamConfig.isOnline ? 'NGUỒN: ĐANG BẬT' : 'NGUỒN: ĐANG TẮT'}</span>
-                  </button>
-
-                  <button
-                    onClick={() => toggleCameraAi(selectedCam.id)}
-                    disabled={!selectedCamConfig.isOnline}
-                    className={`py-1.5 rounded text-xs font-mono font-bold flex items-center justify-center gap-1.5 transition ${
-                      !selectedCamConfig.isOnline
-                        ? 'bg-neutral-900 text-neutral-600 border border-neutral-800 cursor-not-allowed'
-                        : selectedCamConfig.isAiEnabled
-                        ? 'bg-amber-400 text-black shadow cursor-pointer'
-                        : 'bg-black/60 text-neutral-300 border border-white/15 hover:text-white cursor-pointer'
-                    }`}
-                  >
-                    <Zap className="w-3.5 h-3.5" />
-                    <span>{selectedCamConfig.isAiEnabled ? 'AI: ĐANG BẬT' : 'AI: ĐANG TẮT'}</span>
+                    Màn Hình Đen Studio (Chỉ AI Skeleton/Box)
                   </button>
                 </div>
-              </div>
 
-              {/* 5 Deep AI Modules Toggle Checkboxes */}
-              <div className="p-3 rounded-lg bg-black/40 border border-white/10 space-y-2.5">
-                <div className="flex items-center justify-between">
-                  <span className="font-mono font-bold text-xs text-neutral-200">
-                    MÔ HÌNH AI TRÊN {selectedCam.code}
-                  </span>
-                  <span className="text-[10.5px] font-mono text-amber-400">Tùy biến riêng</span>
-                </div>
-
-                <div className="space-y-2 text-xs font-mono">
-                  {/* Module 1: YOLO Detect */}
-                  <label className="flex items-center justify-between p-2 rounded bg-black/30 border border-white/5 hover:border-white/15 cursor-pointer">
-                    <div className="flex items-center gap-2">
-                      <input
-                        type="checkbox"
-                        checked={selectedCamConfig.yoloDetect}
-                        onChange={(e) => updateSingleCameraConfig(selectedCam.id, { yoloDetect: e.target.checked })}
-                        className="rounded accent-amber-400"
-                      />
-                      <span>Phát hiện cá thể bò (YOLO26m)</span>
-                    </div>
-                    <span className="text-[10px] text-emerald-400 font-bold">98.9%</span>
-                  </label>
-
-                  {/* Module 2: Pose & Lameness */}
-                  <label className="flex items-center justify-between p-2 rounded bg-black/30 border border-white/5 hover:border-white/15 cursor-pointer">
-                    <div className="flex items-center gap-2">
-                      <input
-                        type="checkbox"
-                        checked={selectedCamConfig.poseLameness}
-                        onChange={(e) => updateSingleCameraConfig(selectedCam.id, { poseLameness: e.target.checked })}
-                        className="rounded accent-amber-400"
-                      />
-                      <span>Khung xương & Tật què dáng đi (Sprecher 1-5)</span>
-                    </div>
-                    <span className="text-[10px] text-emerald-400 font-bold">98.6%</span>
-                  </label>
-
-                  {/* Module 3: Tag OCR */}
-                  <label className="flex items-center justify-between p-2 rounded bg-black/30 border border-white/5 hover:border-white/15 cursor-pointer">
-                    <div className="flex items-center gap-2">
-                      <input
-                        type="checkbox"
-                        checked={selectedCamConfig.tagOcr}
-                        onChange={(e) => updateSingleCameraConfig(selectedCam.id, { tagOcr: e.target.checked })}
-                        className="rounded accent-amber-400"
-                      />
-                      <span>Nhận diện số thẻ tai (CRNN Ear Tag)</span>
-                    </div>
-                    <span className="text-[10px] text-emerald-400 font-bold">99.1%</span>
-                  </label>
-
-                  {/* Module 4: TMR Feeding */}
-                  <label className="flex items-center justify-between p-2 rounded bg-black/30 border border-white/5 hover:border-white/15 cursor-pointer">
-                    <div className="flex items-center gap-2">
-                      <input
-                        type="checkbox"
-                        checked={selectedCamConfig.tmrFeeding}
-                        onChange={(e) => updateSingleCameraConfig(selectedCam.id, { tmrFeeding: e.target.checked })}
-                        className="rounded accent-amber-400"
-                      />
-                      <span>Giám sát máng ăn TMR & Tiếp cận cỏ</span>
-                    </div>
-                    <span className="text-[10px] text-emerald-400 font-bold">97.4%</span>
-                  </label>
-
-                  {/* Module 5: Mastitis Thermal */}
-                  <label className="flex items-center justify-between p-2 rounded bg-black/30 border border-white/5 hover:border-white/15 cursor-pointer">
-                    <div className="flex items-center gap-2">
-                      <input
-                        type="checkbox"
-                        checked={selectedCamConfig.mastitisThermal}
-                        onChange={(e) => updateSingleCameraConfig(selectedCam.id, { mastitisThermal: e.target.checked })}
-                        className="rounded accent-amber-400"
-                      />
-                      <span>Đo thân nhiệt & Cảnh báo bầu vú viêm cấp</span>
-                    </div>
-                    <span className="text-[10px] text-emerald-400 font-bold">96.8%</span>
-                  </label>
-                </div>
-              </div>
-
-              {/* Sliders: Thresholds per camera */}
-              <div className="p-3 rounded-lg bg-black/40 border border-white/10 space-y-3 text-xs font-mono">
-                <span className="font-bold text-neutral-200">NGƯỠNG NHẬN DIỆN RIÊNG</span>
-
-                <div className="space-y-1">
-                  <div className="flex justify-between">
-                    <span className="text-neutral-400">Ngưỡng Tin Cậy (Confidence):</span>
-                    <span className="text-amber-400 font-bold">{Math.round(selectedCamConfig.confThreshold * 100)}%</span>
+                {/* B. Pipeline & Lớp Hiển Thị (Toggle Chips chuẩn Tool Live) */}
+                <div className="p-3 rounded-lg bg-black/40 border border-white/10 space-y-2.5">
+                  <div className="flex items-center justify-between">
+                    <span className="font-bold text-neutral-200">PIPELINE & LỚP HIỂN THỊ</span>
+                    <span className="text-[10.5px] text-emerald-400 font-bold">Realtime GPU</span>
                   </div>
-                  <input
-                    type="range"
-                    min="10"
-                    max="95"
-                    value={Math.round(selectedCamConfig.confThreshold * 100)}
-                    onChange={(e) => updateSingleCameraConfig(selectedCam.id, { confThreshold: Number(e.target.value) / 100 })}
-                    className="w-full accent-amber-400"
-                  />
-                </div>
 
-                <div className="space-y-1">
-                  <div className="flex justify-between">
-                    <span className="text-neutral-400">Ngưỡng Lọc Trùng (IOU NMS):</span>
-                    <span className="text-amber-400 font-bold">{Math.round(selectedCamConfig.iouThreshold * 100)}%</span>
-                  </div>
-                  <input
-                    type="range"
-                    min="20"
-                    max="80"
-                    value={Math.round(selectedCamConfig.iouThreshold * 100)}
-                    onChange={(e) => updateSingleCameraConfig(selectedCam.id, { iouThreshold: Number(e.target.value) / 100 })}
-                    className="w-full accent-amber-400"
-                  />
-                </div>
-
-                <div className="space-y-1">
-                  <div className="flex justify-between">
-                    <span className="text-neutral-400">Tần Số Xử Lý AI (Target FPS):</span>
-                    <span className="text-emerald-400 font-bold">{selectedCamConfig.targetFps} FPS</span>
-                  </div>
-                  <div className="grid grid-cols-4 gap-1 pt-1">
-                    {[10, 15, 30, 60].map((fps) => (
+                  {/* Mode tabs: 4-IN-1, POSE, DETECT, SEG, DEPTH */}
+                  <div className="grid grid-cols-5 gap-1">
+                    {(['all_in_one', 'pose', 'detect', 'seg', 'depth'] as const).map((m) => (
                       <button
-                        key={fps}
-                        onClick={() => updateSingleCameraConfig(selectedCam.id, { targetFps: fps })}
-                        className={`py-1 rounded text-[10.5px] font-bold border transition ${
-                          selectedCamConfig.targetFps === fps
-                            ? 'bg-emerald-500 text-black border-emerald-400 font-black'
+                        key={m}
+                        onClick={() => updateSelectedConfig({ mode: m })}
+                        className={`py-1 rounded text-center text-[10px] font-bold border transition cursor-pointer ${
+                          currentCamConfig.mode === m
+                            ? 'bg-amber-400 text-black border-amber-300 shadow'
                             : 'bg-black/50 text-neutral-400 border-white/10 hover:text-white'
                         }`}
                       >
-                        {fps} FPS
+                        {m === 'all_in_one' ? '4-IN-1' : m.toUpperCase()}
                       </button>
                     ))}
                   </div>
+
+                  {/* Toggle chips */}
+                  <div className="grid grid-cols-2 gap-1.5 pt-1">
+                    {[
+                      { key: 'layerBox', label: 'Hộp Bao Thân (Box)' },
+                      { key: 'layerSkeleton', label: 'Khung Xương 16 Điểm' },
+                      { key: 'layerMask', label: 'Mặt Nạ Phân Vùng' },
+                      { key: 'layerObb', label: 'Hộp Xoay OBB' },
+                      { key: 'layerId', label: 'Mã Định Danh ID' },
+                      { key: 'layerHealth', label: 'Thẻ Dáng Đi / Sức Khỏe' },
+                      { key: 'layerBehavior', label: '🌾 Hành Động Máng Ăn' },
+                      { key: 'layerEartag', label: '🏷️ Số Thẻ Tai OCR' },
+                      { key: 'layerMastitis', label: '🥛 Bầu Vú Viêm Cấp' }
+                    ].map((chip) => {
+                      const isActive = (currentCamConfig as any)[chip.key];
+                      return (
+                        <button
+                          key={chip.key}
+                          onClick={() => updateSelectedConfig({ [chip.key]: !isActive })}
+                          className={`p-1.5 rounded flex items-center justify-between text-[10.5px] border transition cursor-pointer ${
+                            isActive
+                              ? 'bg-emerald-950/70 border-emerald-500/50 text-emerald-300'
+                              : 'bg-black/50 border-white/10 text-neutral-400 hover:text-white'
+                          }`}
+                        >
+                          <span className="truncate">{chip.label}</span>
+                          <span className={`text-[9.5px] font-black ${isActive ? 'text-emerald-400' : 'text-neutral-500'}`}>
+                            {isActive ? 'ON' : 'OFF'}
+                          </span>
+                        </button>
+                      );
+                    })}
+                  </div>
                 </div>
-              </div>
 
-              {/* Visual Display Layers for this camera */}
-              <div className="p-3 rounded-lg bg-black/40 border border-white/10 space-y-2 text-xs font-mono">
-                <span className="font-bold text-neutral-200">LỚP HIỂN THỊ ĐỒ HỌA</span>
-                <div className="grid grid-cols-2 gap-1.5">
-                  <label className="flex items-center gap-2 p-1.5 rounded bg-black/30 border border-white/5 cursor-pointer">
-                    <input
-                      type="checkbox"
-                      checked={selectedCamConfig.showBoundingBox}
-                      onChange={(e) => updateSingleCameraConfig(selectedCam.id, { showBoundingBox: e.target.checked })}
-                      className="accent-amber-400"
-                    />
-                    <span>Khung Bounding Box</span>
-                  </label>
-
-                  <label className="flex items-center gap-2 p-1.5 rounded bg-black/30 border border-white/5 cursor-pointer">
-                    <input
-                      type="checkbox"
-                      checked={selectedCamConfig.showSkeleton}
-                      onChange={(e) => updateSingleCameraConfig(selectedCam.id, { showSkeleton: e.target.checked })}
-                      className="accent-amber-400"
-                    />
-                    <span>Khung Xương Pose</span>
-                  </label>
-
-                  <label className="flex items-center gap-2 p-1.5 rounded bg-black/30 border border-white/5 cursor-pointer">
-                    <input
-                      type="checkbox"
-                      checked={selectedCamConfig.showTagId}
-                      onChange={(e) => updateSingleCameraConfig(selectedCam.id, { showTagId: e.target.checked })}
-                      className="accent-amber-400"
-                    />
-                    <span>Số Thẻ Tai OCR</span>
-                  </label>
-
-                  <label className="flex items-center gap-2 p-1.5 rounded bg-black/30 border border-white/5 cursor-pointer">
-                    <input
-                      type="checkbox"
-                      checked={selectedCamConfig.showHealthMetrics}
-                      onChange={(e) => updateSingleCameraConfig(selectedCam.id, { showHealthMetrics: e.target.checked })}
-                      className="accent-amber-400"
-                    />
-                    <span>Điểm Sức Khỏe</span>
-                  </label>
-                </div>
-              </div>
-
-              {/* Actions */}
-              <div className="space-y-2 pt-2">
-                <button
-                  onClick={() => handleBroadcastCamToClient(selectedCam)}
-                  className="w-full py-2.5 rounded bg-sky-500 hover:bg-sky-400 text-black font-mono font-black text-xs flex items-center justify-center gap-2 shadow cursor-pointer"
-                >
-                  <Zap className="w-4 h-4" />
-                  <span>ÉP CHIẾU {selectedCam.code} SANG WEB KHÁCH</span>
-                </button>
-
-                <button
-                  onClick={() => {
-                    syncService.sendCommand('TRIGGER_ALERT', {
-                      title: `Cảnh báo thử nghiệm từ ${selectedCam.code}: Bò #VN-8842 đau móng chân độ 3`,
-                      severity: 'critical'
-                    });
-                    if (onDispatchAction) onDispatchAction(`Đã bắn cảnh báo từ ${selectedCam.code} sang Web Khách!`);
-                  }}
-                  className="w-full py-2 rounded bg-rose-950/80 hover:bg-rose-900 border border-rose-500/50 text-rose-200 font-mono font-bold text-xs flex items-center justify-center gap-1.5 cursor-pointer"
-                >
-                  <ShieldAlert className="w-3.5 h-3.5 text-rose-400" />
-                  <span>BẮN CẢNH BÁO THỬ SANG KHÁCH</span>
-                </button>
-              </div>
-            </div>
-          </div>
-        </div>
-      )}
-
-      {/* =========================================================================
-          MODE 3: LƯỚI ĐA KÊNH MULTI-VIEW (2x2 / 3x3)
-          Màn hình tường camera trực quan thời gian thực
-         ========================================================================= */}
-      {adminMainMode === 'multiview' && (
-        <div className="flex-1 overflow-y-auto p-4 bg-[#0d0f14]">
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
-            {allCameras.slice(0, 9).map((cam) => {
-              const conf = cameraConfigs[cam.id] || DEFAULT_DEEP_AI_CONFIG;
-              const isReal = cam.id === 'real-broadcast-cam';
-
-              return (
-                <div
-                  key={cam.id}
-                  className="rounded-lg border border-white/10 bg-black flex flex-col overflow-hidden aspect-video relative group"
-                >
-                  {/* Thumbnail / Video */}
-                  <div className="w-full h-full relative flex items-center justify-center">
-                    {!conf.isOnline ? (
-                      <div className="flex flex-col items-center justify-center gap-1.5 text-neutral-500 font-mono">
-                        <Power className="w-6 h-6 text-rose-500" />
-                        <span className="text-[11px] font-bold text-rose-400">CAMERA OFFLINE</span>
-                      </div>
-                    ) : isReal ? (
-                      <img src="http://localhost:8090/video_feed" alt="Real Cam" className="w-full h-full object-cover" />
-                    ) : (
-                      <video
-                        src={conf.isAiEnabled && cam.aiStreamUrl ? cam.aiStreamUrl : cam.streamUrl}
-                        autoPlay
-                        loop
-                        muted
-                        playsInline
-                        className="w-full h-full object-cover"
-                      />
-                    )}
+                {/* C. Độ Nhạy & Ngưỡng Lọc (Presets + Sliders) */}
+                <div className="p-3 rounded-lg bg-black/40 border border-white/10 space-y-3">
+                  <div className="flex items-center justify-between">
+                    <span className="font-bold text-neutral-200">ĐỘ NHẠY & NGƯỠNG LỌC</span>
+                    <span className="text-[10.5px] text-neutral-400">Tùy biến riêng</span>
                   </div>
 
-                  {/* Overlays */}
-                  <div className="absolute top-2 left-2 px-2 py-0.5 rounded bg-black/80 backdrop-blur-xs text-[10.5px] font-mono text-white flex items-center gap-1.5 border border-white/15">
-                    <span className={`w-2 h-2 rounded-full ${conf.isOnline ? 'bg-emerald-400' : 'bg-rose-500'}`} />
-                    <span className="font-bold">{cam.code}</span>
-                  </div>
-
-                  <div className="absolute top-2 right-2 flex items-center gap-1">
-                    <span
-                      className={`px-1.5 py-0.5 rounded text-[9.5px] font-mono font-bold ${
-                        conf.isAiEnabled ? 'bg-amber-400 text-black' : 'bg-neutral-800 text-neutral-400'
-                      }`}
-                    >
-                      {conf.isAiEnabled ? 'AI BẬT' : 'AI TẮT'}
-                    </span>
-                  </div>
-
-                  {/* Bottom hover bar */}
-                  <div className="absolute bottom-0 left-0 right-0 p-2 bg-gradient-to-t from-black via-black/80 to-transparent flex items-center justify-between opacity-90 group-hover:opacity-100 transition">
-                    <span className="text-[10.5px] font-mono text-neutral-300 truncate max-w-[180px]">
-                      {cam.name}
-                    </span>
+                  {/* Presets: Bắt Hết Bò | Cân Bằng | Chống Nhiễu */}
+                  <div className="grid grid-cols-3 gap-1.5">
                     <button
-                      onClick={() => handleInspectCameraDeep(cam.id)}
-                      className="px-2 py-0.5 rounded bg-amber-400 hover:bg-amber-300 text-black text-[10.5px] font-mono font-bold cursor-pointer"
+                      onClick={() => applyPreset('max_recall')}
+                      className="py-1 rounded bg-black/50 hover:bg-black/80 border border-white/15 text-neutral-300 hover:text-white text-[10.5px] font-bold cursor-pointer"
                     >
-                      CHỈNH AI SÂU
+                      Bắt Hết Bò
+                    </button>
+                    <button
+                      onClick={() => applyPreset('balanced')}
+                      className="py-1 rounded bg-amber-400/20 hover:bg-amber-400/30 border border-amber-400/40 text-amber-300 text-[10.5px] font-bold cursor-pointer"
+                    >
+                      Cân Bằng
+                    </button>
+                    <button
+                      onClick={() => applyPreset('clean')}
+                      className="py-1 rounded bg-black/50 hover:bg-black/80 border border-white/15 text-neutral-300 hover:text-white text-[10.5px] font-bold cursor-pointer"
+                    >
+                      Chống Nhiễu
                     </button>
                   </div>
+
+                  {/* Sliders */}
+                  <div className="space-y-2 pt-1">
+                    <div className="space-y-0.5">
+                      <div className="flex justify-between text-[11px]">
+                        <span className="text-neutral-400">Độ Nhạy Box (Confidence):</span>
+                        <span className="text-amber-400 font-bold">{Math.round(currentCamConfig.confThreshold * 100)}%</span>
+                      </div>
+                      <input
+                        type="range"
+                        min="5"
+                        max="80"
+                        value={Math.round(currentCamConfig.confThreshold * 100)}
+                        onChange={(e) => updateSelectedConfig({ confThreshold: Number(e.target.value) / 100 })}
+                        className="w-full accent-amber-400 cursor-pointer"
+                      />
+                    </div>
+
+                    <div className="space-y-0.5">
+                      <div className="flex justify-between text-[11px]">
+                        <span className="text-neutral-400">Độ Nhạy Khớp (Keypoint Conf):</span>
+                        <span className="text-amber-400 font-bold">{Math.round(currentCamConfig.confKptThreshold * 100)}%</span>
+                      </div>
+                      <input
+                        type="range"
+                        min="5"
+                        max="70"
+                        value={Math.round(currentCamConfig.confKptThreshold * 100)}
+                        onChange={(e) => updateSelectedConfig({ confKptThreshold: Number(e.target.value) / 100 })}
+                        className="w-full accent-amber-400 cursor-pointer"
+                      />
+                    </div>
+
+                    <div className="space-y-0.5">
+                      <div className="flex justify-between text-[11px]">
+                        <span className="text-neutral-400">Lọc Trùng Lặp Đàn Bò (IoU):</span>
+                        <span className="text-amber-400 font-bold">{Math.round(currentCamConfig.iouThreshold * 100)}%</span>
+                      </div>
+                      <input
+                        type="range"
+                        min="20"
+                        max="90"
+                        value={Math.round(currentCamConfig.iouThreshold * 100)}
+                        onChange={(e) => updateSelectedConfig({ iouThreshold: Number(e.target.value) / 100 })}
+                        className="w-full accent-amber-400 cursor-pointer"
+                      />
+                    </div>
+                  </div>
                 </div>
-              );
-            })}
+
+                {/* D. Bộ Lọc Hình Ảnh & Video Settings (Như Tool Live) */}
+                <div className="p-3 rounded-lg bg-black/40 border border-white/10 space-y-2.5">
+                  <div className="flex items-center justify-between">
+                    <span className="font-bold text-neutral-200">BỘ LỌC HÌNH ẢNH & VIDEO SETTINGS</span>
+                    <span className="text-[10px] text-sky-400">Live Filters</span>
+                  </div>
+
+                  <div className="grid grid-cols-4 gap-1">
+                    {(['normal', 'clahe', 'sharpen', 'night'] as const).map((flt) => (
+                      <button
+                        key={flt}
+                        onClick={() => updateSelectedConfig({ imageFilter: flt })}
+                        className={`py-1 rounded text-center text-[10.5px] font-bold border transition cursor-pointer ${
+                          currentCamConfig.imageFilter === flt
+                            ? 'bg-sky-500 text-black border-sky-400'
+                            : 'bg-black/50 text-neutral-400 border-white/10 hover:text-white'
+                        }`}
+                      >
+                        {flt === 'normal' ? 'Chuẩn' : flt === 'clahe' ? 'CLAHE' : flt === 'sharpen' ? 'Làm Nét' : 'Tăng Sáng'}
+                      </button>
+                    ))}
+                  </div>
+
+                  <div className="space-y-2 pt-1 text-[11px]">
+                    <div className="space-y-0.5">
+                      <div className="flex justify-between">
+                        <span className="text-neutral-400">Độ sáng (Brightness):</span>
+                        <span className="text-white font-bold">{currentCamConfig.brightness}</span>
+                      </div>
+                      <input
+                        type="range"
+                        min="-80"
+                        max="80"
+                        value={currentCamConfig.brightness}
+                        onChange={(e) => updateSelectedConfig({ brightness: Number(e.target.value) })}
+                        className="w-full accent-sky-400 cursor-pointer"
+                      />
+                    </div>
+
+                    <div className="space-y-0.5">
+                      <div className="flex justify-between">
+                        <span className="text-neutral-400">Độ tương phản (Contrast):</span>
+                        <span className="text-white font-bold">{currentCamConfig.contrast.toFixed(1)}x</span>
+                      </div>
+                      <input
+                        type="range"
+                        min="0.5"
+                        max="2.0"
+                        step="0.1"
+                        value={currentCamConfig.contrast}
+                        onChange={(e) => updateSelectedConfig({ contrast: Number(e.target.value) })}
+                        className="w-full accent-sky-400 cursor-pointer"
+                      />
+                    </div>
+
+                    <div className="flex items-center gap-4 pt-1">
+                      <label className="flex items-center gap-1.5 cursor-pointer text-neutral-300">
+                        <input
+                          type="checkbox"
+                          checked={currentCamConfig.flipH}
+                          onChange={(e) => updateSelectedConfig({ flipH: e.target.checked })}
+                          className="accent-sky-400"
+                        />
+                        <span>Lật gương ngang</span>
+                      </label>
+                      <label className="flex items-center gap-1.5 cursor-pointer text-neutral-300">
+                        <input
+                          type="checkbox"
+                          checked={currentCamConfig.flipV}
+                          onChange={(e) => updateSelectedConfig({ flipV: e.target.checked })}
+                          className="accent-sky-400"
+                        />
+                        <span>Lật ngược dọc</span>
+                      </label>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            )}
+
+            {/* ===================================================================
+                TAB 2: BẢNG QUẢN LÝ TẤT CẢ CAMERA (FLEET MATRIX) - KHÔNG LAG!
+                (Hiển thị dạng bảng sạch, không mở 30 video autoplay cùng lúc)
+               =================================================================== */}
+            {activeTab === 'fleet' && (
+              <div className="space-y-3">
+                <div className="flex items-center justify-between">
+                  <span className="font-bold text-neutral-200">DANH SÁCH 30 CAMERA TOÀN TRẠI</span>
+                  <span className="text-[10px] text-neutral-400">{filteredFleet.length} Camera</span>
+                </div>
+
+                {/* Filter chips */}
+                <div className="flex items-center gap-1 flex-wrap text-[10px]">
+                  <button
+                    onClick={() => setFleetFilter('all')}
+                    className={`px-2 py-0.5 rounded cursor-pointer ${fleetFilter === 'all' ? 'bg-amber-400 text-black font-bold' : 'bg-black/50 text-neutral-400'}`}
+                  >
+                    Tất Cả
+                  </button>
+                  <button
+                    onClick={() => setFleetFilter('online')}
+                    className={`px-2 py-0.5 rounded cursor-pointer ${fleetFilter === 'online' ? 'bg-emerald-500 text-black font-bold' : 'bg-black/50 text-emerald-400'}`}
+                  >
+                    Đang ON
+                  </button>
+                  <button
+                    onClick={() => setFleetFilter('offline')}
+                    className={`px-2 py-0.5 rounded cursor-pointer ${fleetFilter === 'offline' ? 'bg-rose-500 text-white font-bold' : 'bg-black/50 text-rose-400'}`}
+                  >
+                    Đang OFF
+                  </button>
+                  <button
+                    onClick={() => setFleetFilter('ai_on')}
+                    className={`px-2 py-0.5 rounded cursor-pointer ${fleetFilter === 'ai_on' ? 'bg-amber-400 text-black font-bold' : 'bg-black/50 text-amber-400'}`}
+                  >
+                    Bật AI
+                  </button>
+                </div>
+
+                {/* Clean, fast, non-laggy list */}
+                <div className="space-y-1.5 max-h-[500px] overflow-y-auto pr-1">
+                  {filteredFleet.map((cam) => {
+                    const conf = cameraConfigs[cam.id] || DEFAULT_CAMERA_CONFIG;
+                    const isSelected = selectedCam.id === cam.id;
+
+                    return (
+                      <div
+                        key={cam.id}
+                        className={`p-2 rounded border flex items-center justify-between gap-2 transition ${
+                          isSelected
+                            ? 'bg-amber-400/10 border-amber-400/60 ring-1 ring-amber-400/40'
+                            : !conf.isOnline
+                            ? 'bg-[#121318]/60 border-neutral-800 opacity-60'
+                            : 'bg-black/40 border-white/5 hover:border-white/20'
+                        }`}
+                      >
+                        {/* Cam details */}
+                        <div
+                          className="flex items-center gap-2 cursor-pointer flex-1 min-w-0"
+                          onClick={() => setSelectedCamId(cam.id)}
+                        >
+                          <span className={`w-2 h-2 rounded-full shrink-0 ${conf.isOnline ? 'bg-emerald-400' : 'bg-rose-500'}`} />
+                          <div className="truncate">
+                            <div className="font-bold text-white flex items-center gap-1.5">
+                              <span>{cam.code}</span>
+                              {isSelected && <span className="text-[9px] text-amber-400">(ĐANG SOI)</span>}
+                            </div>
+                            <div className="text-[10px] text-neutral-400 truncate">{cam.name}</div>
+                          </div>
+                        </div>
+
+                        {/* Fast Toggles & Select Button */}
+                        <div className="flex items-center gap-1.5 shrink-0">
+                          {/* Power Toggle */}
+                          <button
+                            onClick={() => togglePower(cam.id)}
+                            className={`px-1.5 py-0.5 rounded text-[9.5px] font-bold cursor-pointer ${
+                              conf.isOnline
+                                ? 'bg-emerald-950 text-emerald-300 border border-emerald-500/40'
+                                : 'bg-rose-950 text-rose-300 border border-rose-500/40'
+                            }`}
+                            title="Bật/Tắt nguồn"
+                          >
+                            {conf.isOnline ? 'ON' : 'OFF'}
+                          </button>
+
+                          {/* AI Toggle */}
+                          <button
+                            onClick={() => toggleAi(cam.id)}
+                            disabled={!conf.isOnline}
+                            className={`px-1.5 py-0.5 rounded text-[9.5px] font-bold ${
+                              !conf.isOnline
+                                ? 'bg-neutral-900 text-neutral-600 cursor-not-allowed'
+                                : conf.isAiEnabled
+                                ? 'bg-amber-950 text-amber-300 border border-amber-400/40 cursor-pointer'
+                                : 'bg-black/60 text-neutral-400 cursor-pointer'
+                            }`}
+                            title="Bật/Tắt AI"
+                          >
+                            {conf.isAiEnabled ? 'AI BẬT' : 'AI TẮT'}
+                          </button>
+
+                          <button
+                            onClick={() => setSelectedCamId(cam.id)}
+                            className="px-2 py-0.5 rounded bg-white/10 hover:bg-white/20 text-white text-[10px] cursor-pointer"
+                          >
+                            Soi ↗
+                          </button>
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+            )}
+
+            {/* ===================================================================
+                TAB 3: MÔ HÌNH HỌC SÂU (MODELS)
+               =================================================================== */}
+            {activeTab === 'models' && (
+              <div className="space-y-2.5">
+                <div className="font-bold text-neutral-200">MÔ HÌNH HỌC SÂU THỰC ĐỊA</div>
+                {[
+                  { name: 'YOLO26m Detect v6.4 Master', ver: 'CUDA 13.0', acc: '98.9%', active: true },
+                  { name: 'Stage 3 Pose (18 Khớp Vận Động Dáng Đi)', ver: 'v8.4-pose', acc: '98.6%', active: true },
+                  { name: 'CRNN Ear Tag OCR Nhận Diện Số Tai', ver: 'v2.1-ocr', acc: '99.1%', active: true },
+                  { name: 'Optical 3D AI-GOKE Đo Máng Ăn TMR', ver: 'v3.2-tmr', acc: '97.4%', active: true },
+                  { name: 'Thermal Mastitis Đo Thân Nhiệt & Bầu Vú', ver: 'v1.9-thm', acc: '96.8%', active: true }
+                ].map((m, idx) => (
+                  <div key={idx} className="p-2.5 rounded bg-black/40 border border-white/10 flex items-center justify-between">
+                    <div>
+                      <div className="font-bold text-white text-[11px]">{m.name}</div>
+                      <div className="text-[10px] text-neutral-400">{m.ver} · Độ chính xác {m.acc}</div>
+                    </div>
+                    <span className="px-2 py-0.5 rounded bg-emerald-950 text-emerald-400 border border-emerald-500/40 text-[10px] font-bold">
+                      HOẠT ĐỘNG
+                    </span>
+                  </div>
+                ))}
+              </div>
+            )}
+
+            {/* ===================================================================
+                TAB 4: SỨC KHỎE BÒ TRONG CAM (HEALTH)
+               =================================================================== */}
+            {activeTab === 'health' && (
+              <div className="space-y-2">
+                <div className="flex items-center justify-between">
+                  <div className="font-bold text-neutral-200">BÒ TRONG {selectedCam.code} ({cowsInCam.length} CON)</div>
+                  <span className="text-[10px] text-amber-400">Click để Soi Cận</span>
+                </div>
+
+                <div className="space-y-1.5">
+                  {cowsInCam.map((c) => (
+                    <div
+                      key={c.id}
+                      onClick={() => {
+                        setSelectedCowId(c.id);
+                        setAiZoomLevel(1.5);
+                      }}
+                      className={`p-2 rounded border cursor-pointer transition flex items-center justify-between ${
+                        activeCow?.id === c.id
+                          ? 'bg-emerald-950/40 border-emerald-500/60'
+                          : 'bg-black/40 border-white/5 hover:border-white/20'
+                      }`}
+                    >
+                      <div>
+                        <div className="font-bold text-white text-[11px] flex items-center gap-1.5">
+                          <span>Bò #{c.id}</span>
+                          <span className={`px-1.5 py-0.2 rounded text-[9px] ${
+                            c.conditionType === 'healthy' ? 'bg-emerald-500/20 text-emerald-400' : 'bg-rose-500/20 text-rose-400'
+                          }`}>
+                            {c.conditionTitle}
+                          </span>
+                        </div>
+                        <div className="text-[10px] text-neutral-400">
+                          Điểm dáng đi: {c.locomotionScore || '1.0'} · Thân nhiệt: {c.bodyTemp || 38.6}°C
+                        </div>
+                      </div>
+                      <span className="text-amber-400 text-xs">Soi ↗</span>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
+
+            {/* ===================================================================
+                TAB 5: THỨC ĂN MÁNG TMR & AGV (FEED)
+               =================================================================== */}
+            {activeTab === 'feed' && (
+              <div className="p-3 rounded bg-black/50 border border-white/10 space-y-2">
+                <div className="font-bold text-neutral-200">GIÁM SÁT MÁNG ĂN TMR & ROBOT CÀO CỎ</div>
+                <p className="text-neutral-300 text-[11px] leading-relaxed">
+                  Thuật toán quang học 3D AI-GOKE đo thể tích thức ăn TMR tồn đọng tại máng chuồng sai số &lt; 3%.
+                  Tự động điều phối Robot cào cỏ tự hành (AGV) khi độ cao lớp cỏ dưới 15cm.
+                </p>
+                <div className="p-2 rounded bg-black/60 border border-white/5 text-[10.5px] space-y-1">
+                  <div>• Độ đầy máng TMR: <b className="text-emerald-400">74%</b></div>
+                  <div>• Tần suất tiếp cận: <b className="text-white">5.8 giờ/ngày/cá thể</b></div>
+                  <div>• Trạng thái AGV Robot: <b className="text-sky-300">Đang tuần tra Khoang B</b></div>
+                </div>
+              </div>
+            )}
+
+            {/* ===================================================================
+                TAB 6: XUẤT FILE (EXPORT)
+               =================================================================== */}
+            {activeTab === 'export' && (
+              <div className="space-y-2.5">
+                <div className="font-bold text-neutral-200">XUẤT BÁO CÁO & DỮ LIỆU THỰC ĐỊA</div>
+                <button
+                  onClick={() => onDispatchAction && onDispatchAction('Đã xuất video MP4 AI 60 FPS thành công!')}
+                  className="w-full py-2.5 rounded bg-amber-400 text-black font-bold flex items-center justify-center gap-2 hover:bg-amber-300 transition cursor-pointer"
+                >
+                  <FileDown className="w-4 h-4 text-black" />
+                  <span>XUẤT VIDEO AI ĐÃ GẮN NHÃN (H.264)</span>
+                </button>
+                <button
+                  onClick={() => onDispatchAction && onDispatchAction('Đã xuất báo cáo lâm sàng CSV đàn bò!')}
+                  className="w-full py-2 rounded bg-neutral-800 hover:bg-neutral-700 text-neutral-200 font-bold flex items-center justify-center gap-2 transition cursor-pointer border border-white/10"
+                >
+                  <span>XUẤT DỮ LIỆU ĐÀN BÒ (CSV)</span>
+                </button>
+              </div>
+            )}
+
           </div>
-        </div>
-      )}
+        </aside>
+      </main>
 
     </div>
   );

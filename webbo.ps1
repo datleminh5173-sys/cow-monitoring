@@ -9,6 +9,16 @@ $aiPort = 8090
 
 $SubCommand = if ($args.Count -gt 0) { $args[0].ToLower() } else { "start" }
 
+function Start-HiddenProcess([string]$cmdLine, [string]$workDir) {
+    $startup = New-CimInstance -ClassName Win32_ProcessStartup -Property @{ ShowWindow = [uint16]0 } -ClientOnly
+    $procArgs = @{
+        CommandLine = $cmdLine
+        CurrentDirectory = $workDir
+        ProcessStartupInformation = $startup
+    }
+    Invoke-CimMethod -ClassName Win32_Process -MethodName Create -Arguments $procArgs | Out-Null
+}
+
 function Stop-WebboServices {
     Write-Host '[*] Dang dung cac tien trinh webbo tren cong 5174, 8090 va Cloudflare...' -ForegroundColor Yellow
     $ports = @($port, $aiPort)
@@ -67,7 +77,7 @@ if (-not $aiRunning) {
     if (Test-Path "$rootDir\.venv\Scripts\python.exe") {
         $pythonBin = "$rootDir\.venv\Scripts\python.exe"
     }
-    Start-Process -FilePath $pythonBin -ArgumentList "-m src.live_stream.server --port $aiPort" -WorkingDirectory $rootDir -WindowStyle Hidden
+    Start-HiddenProcess "cmd.exe /c cd /d `"$rootDir`" && `"$pythonBin`" -m src.live_stream.server --port $aiPort" $rootDir
     Start-Sleep -Seconds 2
 } else {
     Write-Host "[OK] Python AI Backend (YOLO/Pose/OCR) dang chay san sang tren port $aiPort." -ForegroundColor Green
@@ -78,13 +88,7 @@ $viteRunning = Get-PortStatus $port
 
 if (-not $viteRunning) {
     Write-Host "[*] Dang khoi chay may chu Dashboard tren port $port (chay ngam)..." -ForegroundColor Yellow
-    $nodeExe = (Get-Command node -ErrorAction SilentlyContinue).Source
-    $viteScript = Join-Path $webDir "node_modules\vite\bin\vite.js"
-    if ($nodeExe -and (Test-Path $viteScript)) {
-        Start-Process -FilePath $nodeExe -ArgumentList "`"$viteScript`" --port $port --host" -WorkingDirectory $webDir -WindowStyle Hidden
-    } else {
-        Start-Process -FilePath "cmd.exe" -ArgumentList "/c npx vite --port $port --host" -WorkingDirectory $webDir -WindowStyle Hidden
-    }
+    Start-HiddenProcess "cmd.exe /c cd /d `"$webDir`" && npx vite --port $port --host" $webDir
     Start-Sleep -Seconds 2
 } else {
     Write-Host "[OK] May chu Dashboard dang chay san sang tren port $port." -ForegroundColor Green
@@ -119,7 +123,7 @@ if (-not $cfRunning) {
     if (-not $pythonw) { $pythonw = "pythonw.exe" }
     $daemonPy = Join-Path $rootDir "tunnel_daemon.py"
 
-    Start-Process -FilePath $pythonw -ArgumentList "`"$daemonPy`"" -WorkingDirectory $rootDir -WindowStyle Hidden
+    Start-HiddenProcess "`"$pythonw`" `"$daemonPy`"" $rootDir
 
     $tunnelUrl = ""
     for ($i = 0; $i -lt 40; $i++) {
