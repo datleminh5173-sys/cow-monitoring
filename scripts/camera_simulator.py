@@ -5,6 +5,14 @@ at real-time 25-30 FPS, providing live MJPEG streams, snapshots, and REST API.
 from __future__ import annotations
 
 import sys
+try:
+    if hasattr(sys.stdout, "reconfigure"):
+        sys.stdout.reconfigure(encoding="utf-8", errors="replace")
+    if hasattr(sys.stderr, "reconfigure"):
+        sys.stderr.reconfigure(encoding="utf-8", errors="replace")
+except Exception:
+    pass
+
 import os
 import time
 import threading
@@ -263,7 +271,8 @@ def get_stream(cam_id: str):
 
 if __name__ == "__main__":
     print("=" * 70)
-    print("🐄 VIRTUAL IP CAMERA FEED SIMULATOR (FARM RTSP/MJPEG SERVER)")
+    print("[*] VIRTUAL IP CAMERA FEED SIMULATOR (FARM RTSP/MJPEG SERVER)")
     print("Port: 8554 | http://localhost:8554")
     print("=" * 70)
     uvicorn.run(app, host="0.0.0.0", port=8554, log_level="warning")
+

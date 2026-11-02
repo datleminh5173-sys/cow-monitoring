@@ -45,3 +45,4 @@ echo =======================================================================
 echo.
 echo Nhấn phím bất kỳ để đóng cửa sổ launcher (các tiến trình vẫn chạy ngầm).
 pause
+
