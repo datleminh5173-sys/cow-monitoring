@@ -1,15 +1,15 @@
 # Multi-stage Dockerfile for Cow Monitoring IOC Dashboard
-FROM node:20-alpine AS builder
+FROM node:22-alpine AS builder
 
 WORKDIR /app
 COPY package*.json ./
-RUN npm ci
+RUN npm ci --no-audit --no-fund --fetch-retries=5 --fetch-retry-mintimeout=2000
 
 COPY . .
 RUN npm run build
 
 # Stage 2: Lightweight Node server with SPA fallback, HTTP 206 Range, SSE sync hub & API proxy
-FROM node:20-alpine AS runner
+FROM node:22-alpine AS runner
 
 WORKDIR /app
 ENV NODE_ENV=production
