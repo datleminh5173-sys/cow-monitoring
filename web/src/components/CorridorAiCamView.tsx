@@ -58,10 +58,10 @@ const CORRIDOR_CAMERAS: CorridorCameraPreset[] = [
   },
   {
     id: 'CAM-HL03',
-    name: 'Cam Hành Lang 03 · Đọc thẻ tai OCR',
+    name: 'Cam Hành Lang 03 · Định danh & Theo dõi',
     location: 'Cổng phân luồng thú y · Cửa vào Chuồng B-01',
-    videoUrl: '/media/demo_eartag.mp4',
-    purpose: 'Định danh tự động qua thẻ tai & khớp hồ sơ sức khỏe',
+    videoUrl: '/media/real_model_cbvd700_ai.mp4',
+    purpose: 'Định danh tự động & theo dõi liên tục cá thể bò qua hành lang',
   },
 ];
 
