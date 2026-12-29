@@ -719,6 +719,9 @@
   color: #047857 !important;
 }
 
+.badge-count {
+  color: #ffffff;
+}
 
 /* 12. Biểu đồ SVG trong Chế độ sáng (Overview & Analytics) */
 .theme-light svg:not(.cad-blueprint-svg) line[stroke="rgba(255,255,255,0.07)"],
