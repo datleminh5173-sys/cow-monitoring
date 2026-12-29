@@ -27,6 +27,7 @@ import {
   DEFAULT_AI_VISION_CONFIG,
   saveStoredAiVisionConfig
 } from '../lib/settingsStore';
+import BreakParen from './BreakParen';
 import { aiUrl } from '../lib/apiConfig';
 
 interface AiVisionSettingsModalProps {
@@ -288,7 +289,7 @@ export default function AiVisionSettingsModal({
             }`}
           >
             <Sparkles className="w-3.5 h-3.5 text-emerald-400" />
-            <span>1. CHẾ ĐỘ MÔ HÌNH (MODE)</span>
+            <span className="text-left"><BreakParen text="1. CHẾ ĐỘ MÔ HÌNH (MODE)" /></span>
           </button>
 
           <button
@@ -300,7 +301,7 @@ export default function AiVisionSettingsModal({
             }`}
           >
             <Video className="w-3.5 h-3.5 text-cyan-400" />
-            <span>2. NGUỒN VIDEO THỰC TẾ (VIDEO FEED)</span>
+            <span className="text-left"><BreakParen text="2. NGUỒN VIDEO THỰC TẾ (VIDEO FEED)" /></span>
           </button>
 
           <button
@@ -312,7 +313,7 @@ export default function AiVisionSettingsModal({
             }`}
           >
             <Layers className="w-3.5 h-3.5 text-amber-400" />
-            <span>3. LỚP ĐỒ HỌA (LAYERS)</span>
+            <span className="text-left"><BreakParen text="3. LỚP ĐỒ HỌA (LAYERS)" /></span>
           </button>
 
           <button
@@ -324,7 +325,7 @@ export default function AiVisionSettingsModal({
             }`}
           >
             <Sliders className="w-3.5 h-3.5 text-indigo-400" />
-            <span>4. SIÊU THAM SỐ & NPU (PARAMETERS)</span>
+            <span className="text-left"><BreakParen text="4. SIÊU THAM SỐ & NPU (PARAMETERS)" /></span>
           </button>
         </div>
 
@@ -361,11 +362,11 @@ export default function AiVisionSettingsModal({
                             <Icon className="w-4.5 h-4.5" />
                           </div>
                           <div>
-                            <div className="flex items-center gap-2">
+                            <div className="flex flex-wrap items-start gap-x-2 gap-y-1">
                               <span className="font-bold text-sm text-white font-mono">
-                                {opt.title}
+                                <BreakParen text={opt.title} />
                               </span>
-                              <span className="text-[10px] font-mono px-2 py-0.2 rounded bg-white/10 text-neutral-300">
+                              <span className="text-[10px] font-mono px-2 py-0.5 rounded bg-white/10 text-neutral-300 whitespace-nowrap">
                                 {opt.badge}
                               </span>
                             </div>
@@ -398,7 +399,7 @@ export default function AiVisionSettingsModal({
               {/* View Mode: Overlay vs Split-Screen vs Black Canvas */}
               <div className="mt-4 p-4 rounded-xl bg-[#141519] border border-[#28292f]">
                 <label className="text-xs font-mono font-bold text-white uppercase block mb-2">
-                  KIỂU HIỂN THỊ TRỰC QUAN (VIEW MODE)
+                  <BreakParen text="KIỂU HIỂN THỊ TRỰC QUAN (VIEW MODE)" />
                 </label>
                 <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
                   {[
@@ -415,7 +416,7 @@ export default function AiVisionSettingsModal({
                           : 'bg-black/30 border-[#28292f] text-neutral-300 hover:bg-white/5'
                       }`}
                     >
-                      <div className="font-bold text-xs font-mono">{vm.title}</div>
+                      <div className="font-bold text-xs font-mono"><BreakParen text={vm.title} /></div>
                       <div className="text-[10px] text-neutral-400 mt-0.5">{vm.desc}</div>
                     </button>
                   ))}
@@ -451,7 +452,7 @@ export default function AiVisionSettingsModal({
                         <div>
                           <div className="flex items-center gap-2 flex-wrap">
                             <span className="font-bold text-sm text-white font-mono">
-                              {v.title}
+                              <BreakParen text={v.title} />
                             </span>
                             <span className="text-[10px] font-mono px-2 py-0.2 rounded bg-cyan-500/20 text-cyan-300 border border-cyan-500/30">
                               {v.barnTag}
@@ -562,7 +563,7 @@ export default function AiVisionSettingsModal({
                       <div className="flex-1 min-w-0">
                         <div className="flex items-center justify-between gap-1">
                           <span className={`text-xs font-mono font-bold ${isChecked ? 'text-white' : 'text-neutral-400'}`}>
-                            {layer.title}
+                            <BreakParen text={layer.title} />
                           </span>
                           <span className={`px-1.5 py-0.2 rounded text-[9px] font-mono font-bold uppercase ${
                             isChecked ? 'bg-emerald-400 text-black' : 'bg-white/10 text-neutral-400'
@@ -595,7 +596,7 @@ export default function AiVisionSettingsModal({
               <div className="p-3.5 rounded-xl bg-[#141519] border border-[#28292f] space-y-2">
                 <div className="flex items-center justify-between">
                   <label className="text-xs font-mono font-bold text-white uppercase">
-                    CẤU HÌNH NHANH (AI PRESET PROFILE)
+                    <BreakParen text="CẤU HÌNH NHANH (AI PRESET PROFILE)" />
                   </label>
                   <span className="text-[11px] text-amber-400 font-mono font-bold">
                     {localCfg.conf === 0.25 && localCfg.imgsz === 1080 ? '⭐ CÂN BẰNG (1080P/600P)' : localCfg.conf <= 0.18 ? 'BẮT HẾT BÒ' : 'CHỐNG NHIỄU'}
@@ -641,7 +642,7 @@ export default function AiVisionSettingsModal({
               <div className="p-4 rounded-xl bg-[#141519] border border-[#28292f] space-y-4">
                 <div>
                   <div className="flex items-center justify-between text-xs font-mono mb-1">
-                    <span className="font-bold text-white">NGƯỠNG TIN CẬY DETECT (CONF THRESHOLD)</span>
+                    <span className="font-bold text-white"><BreakParen text="NGƯỠNG TIN CẬY DETECT (CONF THRESHOLD)" /></span>
                     <span className="text-emerald-400 font-bold">{localCfg.conf.toFixed(2)}</span>
                   </div>
                   <input
@@ -662,7 +663,7 @@ export default function AiVisionSettingsModal({
 
                 <div>
                   <div className="flex items-center justify-between text-xs font-mono mb-1">
-                    <span className="font-bold text-white">NGƯỠNG KHỚP XƯƠNG POSE (CONF_KPT THRESHOLD)</span>
+                    <span className="font-bold text-white"><BreakParen text="NGƯỠNG KHỚP XƯƠNG POSE (CONF_KPT THRESHOLD)" /></span>
                     <span className="text-cyan-400 font-bold">{localCfg.confKpt.toFixed(2)}</span>
                   </div>
                   <input
@@ -683,7 +684,7 @@ export default function AiVisionSettingsModal({
 
                 <div>
                   <div className="flex items-center justify-between text-xs font-mono mb-1">
-                    <span className="font-bold text-white">NGƯỠNG GIAO NHAU NMS (IOU FILTER THRESHOLD)</span>
+                    <span className="font-bold text-white"><BreakParen text="NGƯỠNG GIAO NHAU NMS (IOU FILTER THRESHOLD)" /></span>
                     <span className="text-amber-400 font-bold">{localCfg.iou.toFixed(2)}</span>
                   </div>
                   <input
@@ -707,7 +708,7 @@ export default function AiVisionSettingsModal({
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div className="p-3.5 rounded-xl bg-[#141519] border border-[#28292f]">
                   <label className="text-xs font-mono font-bold text-white uppercase block mb-2">
-                    1080 TOÀN CẢNH (IMGSZ)
+                    <BreakParen text="1080 TOÀN CẢNH (IMGSZ)" />
                   </label>
                   <div className="grid grid-cols-4 gap-1.5">
                     {([640, 896, 1024, 1080] as const).map((sz) => (
@@ -734,7 +735,7 @@ export default function AiVisionSettingsModal({
 
                 <div className="p-3.5 rounded-xl bg-[#141519] border border-[#28292f]">
                   <label className="text-xs font-mono font-bold text-white uppercase block mb-2">
-                    600 ZOOM-IN CROP (CROP_IMGSZ)
+                    <BreakParen text="600 ZOOM-IN CROP (CROP_IMGSZ)" />
                   </label>
                   <div className="grid grid-cols-4 gap-1.5">
                     {([384, 480, 600, 720] as const).map((sz) => (
@@ -761,7 +762,7 @@ export default function AiVisionSettingsModal({
 
                 <div className="p-3.5 rounded-xl bg-[#141519] border border-[#28292f]">
                   <label className="text-xs font-mono font-bold text-white uppercase block mb-2">
-                    BACKEND TĂNG TỐC (ENGINE)
+                    <BreakParen text="BACKEND TĂNG TỐC (ENGINE)" />
                   </label>
                   <div className="grid grid-cols-3 gap-1.5">
                     {[
@@ -798,7 +799,7 @@ export default function AiVisionSettingsModal({
                   </div>
                   <div>
                     <div className="text-xs font-bold text-white font-mono uppercase">
-                      CHẾ ĐỘ TURBO TỐC ĐỘ CAO (INTERLEAVED INFERENCE)
+                      <BreakParen text="CHẾ ĐỘ TURBO TỐC ĐỘ CAO (INTERLEAVED INFERENCE)" />
                     </div>
                     <div className="text-[11px] text-neutral-400">
                       Tự động xen kẽ khung hình phân tích Pose và Detect để duy trì tốc độ stream 45-60 FPS mượt mà

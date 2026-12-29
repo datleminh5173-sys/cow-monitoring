@@ -4,6 +4,7 @@ import {
   Grid2X2, 
   Video, 
   Network, 
+  ChevronLeft,
   ChevronRight,
   ChevronDown,
   X,
@@ -44,6 +45,7 @@ export type MainNavView =
 export interface SidebarDrawerProps {
   isOpen: boolean;
   onClose?: () => void;
+  onToggleCollapse?: () => void;
   activeView: MainNavView;
   onSelectView: (view: MainNavView) => void;
   alertsCount?: number;
@@ -71,6 +73,7 @@ interface NavGroupConfig {
 export default function SidebarDrawer({
   isOpen,
   onClose,
+  onToggleCollapse,
   activeView,
   onSelectView,
   alertsCount = 3,
@@ -354,10 +357,36 @@ export default function SidebarDrawer({
               <span className={isLight ? 'text-slate-500' : 'text-neutral-500'}>Re-ID Model</span>
               <span className={isLight ? 'text-slate-700' : 'text-neutral-300'}>YOLO26s · 256D</span>
             </div>
+            {onToggleCollapse && (
+              <button
+                type="button"
+                onClick={onToggleCollapse}
+                className={`w-full h-9 px-3 rounded-lg border flex items-center gap-2.5 text-[12.5px] font-medium transition-colors cursor-pointer ${isLight ? 'bg-white hover:bg-slate-50 border-slate-200 text-slate-800' : 'bg-[#1f1f1f] hover:bg-[#262626] border-white/10 text-neutral-200'}`}
+                title="Thu gọn thanh menu"
+              >
+                <ChevronLeft className="w-4 h-4" />
+                <span>Thu gọn</span>
+              </button>
+            )}
           </div>
 
         </div>
       </aside>
+
+      {/* Khi đã thu gọn trên desktop: dải hẹp với nút mở lại menu */}
+      {!isOpen && onToggleCollapse && (
+        <div className={`hidden lg:flex w-12 h-full shrink-0 flex-col items-center justify-end pb-3 border-r ${isLight ? 'bg-white border-slate-200' : 'bg-[#171717] border-[#262626]'}`}>
+          <button
+            type="button"
+            onClick={onToggleCollapse}
+            className={`w-9 h-9 rounded-lg border flex items-center justify-center transition-colors cursor-pointer ${isLight ? 'bg-white hover:bg-slate-50 border-slate-200 text-slate-800' : 'bg-[#1f1f1f] hover:bg-[#262626] border-white/10 text-neutral-200'}`}
+            title="Mở rộng thanh menu"
+            aria-label="Mở rộng thanh menu"
+          >
+            <ChevronRight className="w-4 h-4" />
+          </button>
+        </div>
+      )}
     </>
   );
 }

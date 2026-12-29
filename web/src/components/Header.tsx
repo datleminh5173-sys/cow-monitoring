@@ -194,6 +194,14 @@ export default function Header({
     setTimeout(() => setHandoverSavedToast(false), 2000);
   };
 
+  // Kiểu chung cho các nút trên thanh menu: cùng cỡ 36px, không viền, chỉ nổi nền khi rê / đang mở
+  const navBtn = (active: boolean) =>
+    `h-9 rounded-lg flex items-center justify-center shrink-0 transition-colors cursor-pointer ${
+      active
+        ? (isLight ? 'bg-emerald-50 text-emerald-700' : 'bg-white/15 text-white')
+        : (isLight ? 'text-slate-600 hover:bg-slate-100 hover:text-slate-900' : 'text-neutral-300 hover:bg-white/10 hover:text-white')
+    }`;
+
   return (
     <header className={`h-16 border-b px-4 flex items-center justify-between z-30 select-none shrink-0 relative ${isLight ? "bg-white border-slate-200 text-slate-800 shadow-2xs" : "bg-[#141414] border-[#262626] text-neutral-200"}`}>
       {/* LEFT: Mobile Hamburger + Larger Prominent Logos */}
@@ -254,7 +262,7 @@ export default function Header({
         <div className="hidden md:flex items-center gap-2.5 flex-1 max-w-md mx-4">
           <button
             onClick={onOpenCommandPalette}
-            className={`w-full h-8 px-3 rounded-md border flex items-center justify-between gap-2 text-[12px] transition-colors cursor-pointer ${
+            className={`w-full h-9 px-3 rounded-lg border flex items-center justify-between gap-2 text-[12px] transition-colors cursor-pointer ${
               isLight
                 ? 'bg-slate-50 hover:bg-slate-100 border-slate-200 text-slate-500'
                 : 'bg-[#1b1b1b] hover:bg-[#222222] border-[#2c2c2c] hover:border-[#3a3a3a] text-neutral-400'
@@ -277,7 +285,7 @@ export default function Header({
           </button>
           <button
             onClick={() => (onOpenReIdModal ? onOpenReIdModal() : onNavigateToView?.('cow_health'))}
-            className={`hidden xl:inline-flex items-center gap-1.5 h-8 px-2.5 rounded-md border text-[11px] font-mono tabular-nums shrink-0 transition-colors cursor-pointer ${
+            className={`hidden xl:inline-flex items-center gap-1.5 h-9 px-3 rounded-lg border text-[11px] font-mono tabular-nums shrink-0 transition-colors cursor-pointer ${
               isLight
                 ? 'bg-emerald-50 hover:bg-emerald-100 border-emerald-200 text-emerald-700'
                 : 'bg-[#1a2b22] hover:bg-[#21382c] border-[#274634] text-emerald-300'
@@ -315,40 +323,33 @@ export default function Header({
         {onToggleTheme && (
           <button
             onClick={onToggleTheme}
-            className={`p-2.5 rounded-xl border transition-all cursor-pointer shadow-sm ${isLight ? 'bg-slate-100 hover:bg-slate-200 border-slate-200 text-slate-800' : 'bg-[#18191d] hover:bg-[#25262c] text-neutral-300 hover:text-white border border-[#28292f] hover:border-[#71717a] shadow-xs'
-              }`}
+            className={`${navBtn(false)} w-9`}
             title={theme === 'dark' ? "Chuyển sang Chế độ Sáng" : "Chuyển sang Chế độ Tối"}
           >
-            {theme === 'dark' ? <Sun className="w-4 h-4 text-amber-300" /> : <Moon className="w-4 h-4 text-slate-700" />}
+            {theme === 'dark' ? <Sun className="w-[18px] h-[18px] text-amber-300" /> : <Moon className="w-[18px] h-[18px]" />}
           </button>
         )}
 
         <button
           onClick={() => togglePopup('settings')}
-          className={`p-2.5 rounded-xl transition-all cursor-pointer border ${activePopup === 'settings'
-              ? (isLight ? 'bg-slate-200 text-slate-800 border-2 border-slate-300 shadow-xs' : 'bg-[#45454a] text-white border-2 border-[#71717a] shadow-md')
-              : (isLight ? 'bg-slate-100 hover:bg-slate-200 text-slate-800 border-slate-200' : 'bg-[#18191d] hover:bg-[#25262c] text-neutral-300 hover:text-white border border-[#28292f] hover:border-[#71717a] shadow-xs hover:-translate-y-0.5')
-            }`}
+          className={`${navBtn(activePopup === 'settings')} w-9`}
           title="Cài đặt mô hình AI & Tham số hệ thống"
           aria-label="Cài đặt"
         >
-          <Settings className={`w-4 h-4 ${isLight ? (activePopup === "settings" ? "text-slate-800" : "text-slate-700") : "text-white"}`} />
+          <Settings className="w-[18px] h-[18px]" />
         </button>
 
         {/* 2. NÚT CHUÔNG THÔNG BÁO THỜI GIAN THỰC */}
         <div className="relative">
           <button
             onClick={() => togglePopup('notifications')}
-            className={`p-2.5 rounded-xl transition-all cursor-pointer border relative ${activePopup === 'notifications'
-                ? (isLight ? 'bg-slate-200 text-slate-800 border-2 border-slate-300 shadow-xs' : 'bg-[#45454a] text-white border-2 border-[#71717a] shadow-md')
-                : (isLight ? 'bg-slate-100 hover:bg-slate-200 text-slate-800 border-slate-200' : 'bg-[#18191d] hover:bg-[#25262c] text-neutral-300 hover:text-white border border-[#28292f] hover:border-[#71717a] shadow-xs hover:-translate-y-0.5')
-              }`}
+            className={`${navBtn(activePopup === 'notifications')} w-9 relative`}
             title="Trung tâm cảnh báo chuồng trại thời gian thực"
             aria-label="Thông báo"
           >
-            <Bell className={`w-4 h-4 ${isLight ? (activePopup === "notifications" ? "text-slate-800" : "text-slate-700") : "text-white"}`} />
+            <Bell className="w-[18px] h-[18px]" />
             {unreadCount > 0 && (
-              <span className="absolute -top-1 -right-1 px-1.5 py-0.2 min-w-[18px] h-[18px] rounded-full bg-white text-black text-[10px] font-mono font-black flex items-center justify-center border-2 border-[#0e0e0e] shadow-sm animate-pulse">
+              <span className="absolute top-0 right-0 px-1 min-w-[16px] h-4 rounded-full bg-rose-600 badge-count text-[10px] font-bold flex items-center justify-center">
                 {unreadCount}
               </span>
             )}
@@ -358,28 +359,24 @@ export default function Header({
         {/* 3. NÚT TÀI KHOẢN & CA TRỰC HÌNH NGƯỜI */}
         <button
           onClick={() => togglePopup('user')}
-          className={`px-2.5 py-2 rounded-xl transition-all cursor-pointer border flex items-center gap-2 ${
-            activePopup === 'user'
-              ? (isLight ? 'bg-slate-200 text-slate-800 border-2 border-slate-300 shadow-xs' : 'bg-[#45454a] text-white border-2 border-[#71717a] shadow-md')
-              : (isLight ? 'bg-slate-100 hover:bg-slate-200 text-slate-800 border-slate-200' : 'bg-[#18191d] hover:bg-[#25262c] text-neutral-300 hover:text-white border border-[#28292f] hover:border-[#71717a] shadow-xs hover:-translate-y-0.5')
-          }`}
+          className={`${navBtn(activePopup === 'user')} gap-2 pl-1 pr-2.5`}
           title="Thông tin tài khoản & Bàn giao ca trực"
           aria-label="Tài khoản"
         >
-          <div className="w-5 h-5 rounded-md bg-amber-400 text-black font-black text-[10px] flex items-center justify-center font-mono">
+          <div className="w-7 h-7 rounded-full bg-amber-400 text-black font-bold text-[11px] flex items-center justify-center font-mono">
             {authUser?.username ? 'AD' : <User className="w-3.5 h-3.5" />}
           </div>
-          <span className="hidden md:inline-block text-xs font-mono font-bold">
+          <span className="hidden md:inline-block text-[13px] font-semibold">
             {authUser?.username || 'admin'}
           </span>
-          <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse hidden sm:block" />
+          <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 hidden sm:block" />
         </button>
 
         {/* ============================================================== */}
         {/* POPUP 1: CÀI ĐẶT THỊ GIÁC AI & HỆ THỐNG                       */}
         {/* ============================================================== */}
         {activePopup === 'settings' && (
-          <div className={`absolute right-4 top-14 w-[380px] sm:w-[420px] rounded-2xl border-2 p-4 z-50 shadow-2xl max-h-[85vh] overflow-y-auto scrollbar-thin animate-fadeIn ${isLight ? "bg-white text-slate-800 border-slate-300" : "bg-[#141519] border-[#2e3037] text-white"}`}>
+          <div className={`absolute right-4 top-[68px] w-[380px] sm:w-[420px] rounded-2xl border-2 p-4 z-50 shadow-2xl max-h-[85vh] overflow-y-auto scrollbar-thin animate-fadeIn ${isLight ? "bg-white text-slate-800 border-slate-300" : "bg-[#141519] border-[#2e3037] text-white"}`}>
 
           {/* Header */}
           <div className={`flex items-center justify-between pb-3 border-b ${isLight ? "border-slate-200" : "border-[#666666]"}`}>
@@ -652,7 +649,7 @@ export default function Header({
       {/* POPUP 2: TRUNG TÂM CẢNH BÁO THỜI GIAN THỰC                     */}
       {/* ============================================================== */}
       {activePopup === 'notifications' && (
-        <div className={`absolute right-4 top-14 w-[380px] sm:w-[420px] rounded-2xl border-2 p-4 z-50 shadow-2xl max-h-[85vh] overflow-y-auto scrollbar-thin animate-fadeIn ${isLight ? "bg-white text-slate-800 border-slate-300" : "bg-[#141519] border-[#2e3037] text-white"}`}>
+        <div className={`absolute right-4 top-[68px] w-[380px] sm:w-[420px] rounded-2xl border-2 p-4 z-50 shadow-2xl max-h-[85vh] overflow-y-auto scrollbar-thin animate-fadeIn ${isLight ? "bg-white text-slate-800 border-slate-300" : "bg-[#141519] border-[#2e3037] text-white"}`}>
 
           {/* Header */}
           <div className={`flex items-center justify-between pb-3 border-b ${isLight ? "border-slate-200" : "border-[#666666]"}`}>
@@ -796,7 +793,7 @@ export default function Header({
       {/* POPUP 3: TÀI KHOẢN VẬN HÀNH & QUẢN LÝ CA TRỰC                  */}
       {/* ============================================================== */}
       {activePopup === 'user' && (
-        <div className={`absolute right-4 top-14 w-[380px] sm:w-[420px] rounded-2xl border-2 p-4 z-50 shadow-2xl max-h-[85vh] overflow-y-auto scrollbar-thin animate-fadeIn ${isLight ? "bg-white text-slate-800 border-slate-300" : "bg-[#141519] border-[#2e3037] text-white"}`}>
+        <div className={`absolute right-4 top-[68px] w-[380px] sm:w-[420px] rounded-2xl border-2 p-4 z-50 shadow-2xl max-h-[85vh] overflow-y-auto scrollbar-thin animate-fadeIn ${isLight ? "bg-white text-slate-800 border-slate-300" : "bg-[#141519] border-[#2e3037] text-white"}`}>
 
           {/* Header */}
           <div className={`flex items-center justify-between pb-3 border-b ${isLight ? "border-slate-200" : "border-[#666666]"}`}>
