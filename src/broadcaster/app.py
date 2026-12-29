@@ -9,7 +9,7 @@ import random
 import cv2
 import numpy as np
 import uvicorn
-from fastapi import FastAPI, Request
+from fastapi import FastAPI, Request, Response
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import HTMLResponse, StreamingResponse, JSONResponse
 from pydantic import BaseModel
@@ -232,6 +232,185 @@ def stream_generator():
             )
         else:
             time.sleep(0.005)
+
+# =========================================================================
+# UNIFIED CAMERA SIMULATOR (PORT 8554): 30 FARM CHANNELS
+# =========================================================================
+CAMERA_CHANNELS = [
+    {"id": "CAM 01", "code": "CAM-01", "aliases": ["CAM 01", "CAM-01", "H-CAM-01", "CAM01"], "name": "3 Hàng Ô Nằm Bắc · Khoang A", "barn": "Chuồng Nuôi 01", "video": "web/public/media/cbvd5_housing_barn.mp4", "fps": 25, "width": 1920, "height": 1080},
+    {"id": "CAM 02", "code": "CAM-02", "aliases": ["CAM 02", "CAM-02", "H-CAM-02", "CAM02"], "name": "3 Hàng Ô Nằm Bắc · Khoang B", "barn": "Chuồng Nuôi 01", "video": "web/public/media/cbvd5_feedline.mp4", "fps": 25, "width": 1920, "height": 1080},
+    {"id": "CAM 03", "code": "CAM-03", "aliases": ["CAM 03", "CAM-03", "H-CAM-03", "CAM03"], "name": "3 Hàng Ô Nằm Bắc · Khoang C", "barn": "Chuồng Nuôi 01", "video": "web/public/media/cbvd_extracted/100.mp4", "fps": 25, "width": 1920, "height": 1080},
+    {"id": "CAM 04", "code": "CAM-04", "aliases": ["CAM 04", "CAM-04", "H-CAM-04", "CAM04"], "name": "3 Hàng Ô Nằm Bắc · Khoang D", "barn": "Chuồng Nuôi 01", "video": "web/public/media/cbvd_extracted/12.mp4", "fps": 25, "width": 1920, "height": 1080},
+    {"id": "CAM 05", "code": "CAM-05", "aliases": ["CAM 05", "CAM-05", "H-CAM-05", "CAM05"], "name": "Rào Ăn Headlock Bắc · Khoang A", "barn": "Chuồng Nuôi 01", "video": "web/public/media/media1.mp4", "fps": 25, "width": 1920, "height": 1080},
+    {"id": "CAM 06", "code": "CAM-06", "aliases": ["CAM 06", "CAM-06", "H-CAM-06", "CAM06"], "name": "Rào Ăn Headlock Bắc · Khoang B", "barn": "Chuồng Nuôi 01", "video": "web/public/media/media2.mp4", "fps": 25, "width": 1920, "height": 1080},
+    {"id": "CAM 07", "code": "CAM-07", "aliases": ["CAM 07", "CAM-07", "H-CAM-07", "CAM07"], "name": "Rào Ăn Headlock Bắc · Khoang C", "barn": "Chuồng Nuôi 01", "video": "web/public/media/media3.mp4", "fps": 25, "width": 1920, "height": 1080},
+    {"id": "CAM 08", "code": "CAM-08", "aliases": ["CAM 08", "CAM-08", "H-CAM-08", "CAM08"], "name": "Rào Ăn Headlock Bắc · Khoang D", "barn": "Chuồng Nuôi 01", "video": "web/public/media/cbvd_extracted/1.mp4", "fps": 25, "width": 1920, "height": 1080},
+    {"id": "CAM 09", "code": "CAM-09", "aliases": ["CAM 09", "CAM-09", "H-CAM-09", "CAM09"], "name": "Rào Ăn Headlock Bắc · Khoang E", "barn": "Chuồng Nuôi 01", "video": "web/public/media/cbvd_extracted/10.mp4", "fps": 25, "width": 1920, "height": 1080},
+    {"id": "CAM 10", "code": "CAM-10", "aliases": ["CAM 10", "CAM-10", "H-CAM-10", "CAM10"], "name": "Rào Ăn Headlock Bắc · Khoang F", "barn": "Chuồng Nuôi 01", "video": "web/public/media/cbvd_extracted/18.mp4", "fps": 25, "width": 1920, "height": 1080},
+    {"id": "CAM 11", "code": "CAM-11", "aliases": ["CAM 11", "CAM-11", "H-CAM-11", "CAM11"], "name": "Trạm Nước & Chổi Massage #1", "barn": "Chuồng Nuôi 01", "video": "web/public/media/cbvd_extracted/25.mp4", "fps": 25, "width": 1920, "height": 1080},
+    {"id": "CAM 12", "code": "CAM-12", "aliases": ["CAM 12", "CAM-12", "H-CAM-12", "CAM12"], "name": "Trạm Nước & Chổi Massage #2", "barn": "Chuồng Nuôi 01", "video": "web/public/media/cbvd_extracted/30.mp4", "fps": 25, "width": 1920, "height": 1080},
+    {"id": "CAM 13", "code": "CAM-13", "aliases": ["CAM 13", "CAM-13", "H-CAM-13", "CAM13"], "name": "Trạm Nước & Chổi Massage #3", "barn": "Chuồng Nuôi 01", "video": "web/public/media/cbvd_extracted/35.mp4", "fps": 25, "width": 1920, "height": 1080},
+    {"id": "CAM 14", "code": "CAM-14", "aliases": ["CAM 14", "CAM-14", "H-CAM-14", "CAM14"], "name": "Trạm Nước & Chổi Massage #4", "barn": "Chuồng Nuôi 01", "video": "web/public/media/cbvd_extracted/42.mp4", "fps": 25, "width": 1920, "height": 1080},
+    {"id": "CAM 15", "code": "CAM-15", "aliases": ["CAM 15", "CAM-15", "H-CAM-15", "CAM15"], "name": "Rào Ăn Headlock Nam · Khoang A", "barn": "Chuồng Nuôi 01", "video": "web/public/media/cbvd_extracted/5.mp4", "fps": 25, "width": 1920, "height": 1080},
+    {"id": "CAM 16", "code": "CAM-16", "aliases": ["CAM 16", "CAM-16", "H-CAM-16", "CAM16"], "name": "Rào Ăn Headlock Nam · Khoang B", "barn": "Chuồng Nuôi 01", "video": "web/public/media/cbvd_extracted/50.mp4", "fps": 25, "width": 1920, "height": 1080},
+    {"id": "CAM 17", "code": "CAM-17", "aliases": ["CAM 17", "CAM-17", "H-CAM-17", "CAM17"], "name": "Rào Ăn Headlock Nam · Khoang C", "barn": "Chuồng Nuôi 01", "video": "web/public/media/cbvd_extracted/60.mp4", "fps": 25, "width": 1920, "height": 1080},
+    {"id": "CAM 18", "code": "CAM-18", "aliases": ["CAM 18", "CAM-18", "H-CAM-18", "CAM18"], "name": "Rào Ăn Headlock Nam · Khoang D", "barn": "Chuồng Nuôi 01", "video": "web/public/media/cbvd_extracted/65.mp4", "fps": 25, "width": 1920, "height": 1080},
+    {"id": "CAM 19", "code": "CAM-19", "aliases": ["CAM 19", "CAM-19", "H-CAM-19", "CAM19"], "name": "Rào Ăn Headlock Nam · Khoang E", "barn": "Chuồng Nuôi 01", "video": "web/public/media/cbvd_extracted/75.mp4", "fps": 25, "width": 1920, "height": 1080},
+    {"id": "CAM 20", "code": "CAM-20", "aliases": ["CAM 20", "CAM-20", "H-CAM-20", "CAM20"], "name": "Rào Ăn Headlock Nam · Khoang F", "barn": "Chuồng Nuôi 01", "video": "web/public/media/cbvd_extracted/80.mp4", "fps": 25, "width": 1920, "height": 1080},
+    {"id": "CAM 21", "code": "CAM-21", "aliases": ["CAM 21", "CAM-21", "CAM X-01", "CAM-X-01", "CAM X01", "H-CAM-X01", "H-CAM-21"], "name": "Crossover 1 (0m Bắc) · Máng Nước & Lối Chuyển Đàn", "barn": "Chuồng Nuôi 01", "video": "web/public/media/cbvd_extracted/95.mp4", "fps": 25, "width": 1920, "height": 1080},
+    {"id": "CAM 22", "code": "CAM-22", "aliases": ["CAM 22", "CAM-22", "CAM X-02", "CAM-X-02", "CAM X02", "H-CAM-X02", "H-CAM-22"], "name": "Crossover 1 (43m Bắc) · Chổi Massage #1 & Nước", "barn": "Chuồng Nuôi 01", "video": "web/public/media/cbvd_extracted/110.mp4", "fps": 25, "width": 1920, "height": 1080},
+    {"id": "CAM 23", "code": "CAM-23", "aliases": ["CAM 23", "CAM-23", "CAM X-03", "CAM-X-03", "CAM X03", "H-CAM-X03", "H-CAM-23"], "name": "Crossover 2 (83m Nam) · Máng Nước Đôi Inox", "barn": "Chuồng Nuôi 01", "video": "web/public/media/cbvd_extracted/115.mp4", "fps": 25, "width": 1920, "height": 1080},
+    {"id": "CAM 24", "code": "CAM-24", "aliases": ["CAM 24", "CAM-24", "CAM X-04", "CAM-X-04", "CAM X04", "H-CAM-X04", "H-CAM-24"], "name": "Crossover 3 (126m Nam) · Chổi Massage #2 & Nước", "barn": "Chuồng Nuôi 01", "video": "web/public/media/cbvd_extracted/125.mp4", "fps": 25, "width": 1920, "height": 1080},
+    {"id": "CAM V-01", "code": "CAM-V-01", "aliases": ["CAM V-01", "CAM-V-01", "CAM V01", "M-CAM-1", "M-CAM-01", "MCAM1"], "name": "Sân Chờ Dồn Bò Vào Mâm Vắt", "barn": "Khu Vắt Sữa Rotary", "video": "web/public/media/cbvd5_milking_barn.mp4", "fps": 25, "width": 1920, "height": 1080},
+    {"id": "CAM V-02", "code": "CAM-V-02", "aliases": ["CAM V-02", "CAM-V-02", "CAM V02", "M-CAM-2", "M-CAM-02", "MCAM2"], "name": "Cổng Soi Thẻ Tai RFID Vào Mâm", "barn": "Khu Vắt Sữa Rotary", "video": "web/public/media/cbvd_extracted/800.mp4", "fps": 25, "width": 1920, "height": 1080},
+    {"id": "CAM V-03", "code": "CAM-V-03", "aliases": ["CAM V-03", "CAM-V-03", "CAM V03", "M-CAM-3", "M-CAM-03", "MCAM3"], "name": "Buồng Vắt Sữa 01 - 24", "barn": "Khu Vắt Sữa Rotary", "video": "web/public/media/cbvd_extracted/815.mp4", "fps": 25, "width": 1920, "height": 1080},
+    {"id": "CAM V-04", "code": "CAM-V-04", "aliases": ["CAM V-04", "CAM-V-04", "CAM V04", "M-CAM-4", "M-CAM-04", "MCAM4"], "name": "Buồng Vắt Sữa 25 - 48", "barn": "Khu Vắt Sữa Rotary", "video": "web/public/media/cbvd_extracted/830.mp4", "fps": 25, "width": 1920, "height": 1080},
+    {"id": "CAM V-05", "code": "CAM-V-05", "aliases": ["CAM V-05", "CAM-V-05", "CAM V05", "M-CAM-5", "M-CAM-05", "MCAM5"], "name": "Buồng Vắt Sữa 49 - 72", "barn": "Khu Vắt Sữa Rotary", "video": "web/public/media/cbvd_extracted/850.mp4", "fps": 25, "width": 1920, "height": 1080},
+    {"id": "CAM V-06", "code": "CAM-V-06", "aliases": ["CAM V-06", "CAM-V-06", "CAM V06", "M-CAM-6", "M-CAM-06", "MCAM6"], "name": "Hành Lang Ra & Nhúng Móng Khử Trùng", "barn": "Khu Vắt Sữa Rotary", "video": "web/public/media/cbvd_extracted/865.mp4", "fps": 25, "width": 1920, "height": 1080},
+]
+
+class SimCameraWorker:
+    """Streams a camera channel video continuously in a seamless loop at native FPS."""
+    def __init__(self, cam_info: dict):
+        self.cam_info = cam_info
+        self.id = cam_info["id"]
+        self.code = cam_info["code"]
+        self.video_rel = cam_info["video"]
+        self.video_path = _WORKSPACE_ROOT / self.video_rel
+        self.target_fps = cam_info.get("fps", 25)
+        self.lock = threading.Lock()
+        self.latest_jpeg: bytes | None = None
+        self.frame_idx = 0
+        self.running = False
+        self.thread: threading.Thread | None = None
+
+    def start(self):
+        if self.running:
+            return
+        if not self.video_path.exists():
+            print(f"⚠️ [SimCameraWorker] File not found: {self.video_path}")
+            return
+        self.running = True
+        self.thread = threading.Thread(target=self._run_loop, daemon=True, name=f"SimWorker-{self.code}")
+        self.thread.start()
+
+    def _run_loop(self):
+        while self.running:
+            cap = cv2.VideoCapture(str(self.video_path), cv2.CAP_FFMPEG)
+            if not cap.isOpened():
+                time.sleep(1.0)
+                continue
+            fps = cap.get(cv2.CAP_PROP_FPS) or self.target_fps
+            frame_delay = 1.0 / max(10, fps)
+            while self.running:
+                t0 = time.perf_counter()
+                ret, frame = cap.read()
+                if not ret or frame is None or frame.size == 0:
+                    break
+                self.frame_idx += 1
+                ret_enc, buf = cv2.imencode(".jpg", frame, [cv2.IMWRITE_JPEG_QUALITY, 80])
+                if ret_enc:
+                    with self.lock:
+                        self.latest_jpeg = buf.tobytes()
+                elapsed = time.perf_counter() - t0
+                sleep_dur = frame_delay - elapsed
+                if sleep_dur > 0:
+                    time.sleep(sleep_dur)
+            cap.release()
+
+    def get_latest_jpeg(self) -> bytes | None:
+        with self.lock:
+            return self.latest_jpeg
+
+sim_workers: dict[str, SimCameraWorker] = {}
+
+def get_or_create_sim_worker(cam_id: str) -> SimCameraWorker | None:
+    raw = (cam_id or "").strip().upper()
+    norm = raw.replace(" ", "-").replace("_", "-")
+    clean = raw.replace(" ", "").replace("-", "").replace("_", "")
+    if norm in sim_workers:
+        w = sim_workers[norm]
+        w.start()
+        return w
+    if clean in sim_workers:
+        w = sim_workers[clean]
+        w.start()
+        return w
+    for c in CAMERA_CHANNELS:
+        c_code = c["code"].upper().replace(" ", "-")
+        c_id = c["id"].upper().replace(" ", "-")
+        c_clean = c["id"].upper().replace(" ", "").replace("-", "")
+        c_aliases = [a.upper().replace(" ", "").replace("-", "") for a in c.get("aliases", [])]
+        if norm in (c_code, c_id) or clean in (c_clean, c_code.replace("-", "")) or clean in c_aliases:
+            w = SimCameraWorker(c)
+            w.start()
+            sim_workers[norm] = w
+            sim_workers[clean] = w
+            sim_workers[c_code] = w
+            sim_workers[c_id] = w
+            return w
+    if CAMERA_CHANNELS:
+        w = SimCameraWorker(CAMERA_CHANNELS[0])
+        w.start()
+        sim_workers[norm] = w
+        return w
+    return None
+
+@app.on_event("startup")
+def init_sim_workers():
+    for c in CAMERA_CHANNELS[:6]:
+        w = SimCameraWorker(c)
+        w.start()
+        sim_workers[c["code"]] = w
+        sim_workers[c["id"]] = w
+
+@app.get("/api/cameras")
+def api_list_cameras(request: Request):
+    host = request.headers.get("host", "localhost:8554")
+    data = []
+    for c in CAMERA_CHANNELS:
+        w = sim_workers.get(c["code"])
+        data.append({
+            "id": c["id"],
+            "code": c["code"],
+            "name": c["name"],
+            "barn": c["barn"],
+            "status": "ONLINE" if (w and w.running) else "ONLINE",
+            "resolution": f"{c['width']}x{c['height']}",
+            "fps": c["fps"],
+            "stream_url": f"http://{host}/stream/{c['code']}",
+            "snapshot_url": f"http://{host}/snapshot/{c['code']}",
+            "video_source": c["video"],
+        })
+    return JSONResponse(data)
+
+@app.get("/snapshot/{cam_id}")
+def get_snapshot(cam_id: str):
+    worker = get_or_create_sim_worker(cam_id)
+    if not worker:
+        return Response(status_code=404, content=b"Camera not found")
+    jpeg = worker.get_latest_jpeg()
+    if not jpeg:
+        return Response(status_code=503, content=b"Camera stream buffering...")
+    return Response(content=jpeg, media_type="image/jpeg")
+
+@app.get("/stream/{cam_id}")
+def get_stream(cam_id: str):
+    worker = get_or_create_sim_worker(cam_id)
+    if not worker:
+        return Response(status_code=404, content=b"Camera not found")
+
+    def gen():
+        while True:
+            jpeg = worker.get_latest_jpeg()
+            if jpeg:
+                yield (
+                    b"--frame\r\n"
+                    b"Content-Type: image/jpeg\r\n\r\n" + jpeg + b"\r\n"
+                )
+            time.sleep(0.033)
+
+    return StreamingResponse(gen(), media_type="multipart/x-mixed-replace; boundary=frame")
 
 @app.get("/video_feed")
 def get_video_feed():
@@ -538,6 +717,30 @@ HTML_CONTENT = """<!DOCTYPE html>
           </div>
         </div>
 
+        <!-- 🚀 QUICK 1-BOX CONNECT: CHỈ CẦN DÁN 1 LINK RTSP -->
+        <div class="pt-2 border-t border-white/10 flex flex-col gap-2">
+          <div class="text-[11px] font-mono uppercase tracking-wider text-emerald-300 font-bold">
+            ⚡ Dán nhanh 1 link camera (Tự điền &amp; Kết nối luôn)
+          </div>
+          <div class="flex gap-2">
+            <input
+              type="text"
+              id="quickRtspInput"
+              placeholder="rtsp://admin:password@192.168.1.201:554/Streaming/Channels/101"
+              onkeydown="if(event.key==='Enter'){quickConnectLink();}"
+              oninput="const rt=document.getElementById('rtspUrlInput'); if(rt) rt.value=this.value;"
+              class="flex-1 bg-black/60 border border-emerald-500/40 rounded-lg px-3 py-2 text-xs text-white placeholder-neutral-500 font-mono focus:outline-none focus:border-emerald-400"
+            />
+            <button
+              onclick="quickConnectLink()"
+              id="btnQuickConnect"
+              class="px-3.5 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white font-mono text-xs font-bold transition shrink-0 cursor-pointer"
+            >
+              Kết nối luôn
+            </button>
+          </div>
+        </div>
+
         <!-- 🚀 1-CLICK ACTION: KẾT NỐI TRỰC TIẾP VỚI WEBBO -->
         <div class="pt-2 border-t border-white/10 flex flex-col gap-2">
           <button onclick="connectToWebbo()" id="btnAutoConnect" class="w-full py-3 px-4 rounded-lg bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 text-white font-mono font-bold text-sm transition shadow-lg flex items-center justify-center gap-2 cursor-pointer">
@@ -764,6 +967,53 @@ HTML_CONTENT = """<!DOCTYPE html>
       });
     }
 
+    async function quickConnectLink() {
+      const input = document.getElementById('quickRtspInput');
+      const url = (input.value || '').trim();
+      const feedback = document.getElementById('connectFeedback');
+      const btn = document.getElementById('btnQuickConnect');
+      if (!url) {
+        feedback.innerHTML = '<span class="text-amber-400">Vui lòng dán link camera (VD: rtsp://admin:password@192.168.1.201:554/Streaming/Channels/101)</span>';
+        return;
+      }
+
+      // Tự đồng bộ sang ô RTSP bên dưới và chuyển tab RTSP
+      const rtspTabInput = document.getElementById('rtspUrlInput');
+      if (rtspTabInput) rtspTabInput.value = url;
+      switchTab('rtsp');
+
+      btn.disabled = true;
+      btn.textContent = 'Đang nối...';
+      feedback.innerHTML = '<span class="text-blue-300">Đang mở nguồn ' + url + ' và kết nối sang Webbo...</span>';
+
+      try {
+        const srcType = (url.startsWith('rtsp://') || url.startsWith('rtsps://') || url.startsWith('http://') || url.startsWith('https://')) ? 'rtsp' : 'file';
+        const srcRes = await fetch('/api/set_source', {
+          method: 'POST',
+          headers: {'Content-Type': 'application/json'},
+          body: JSON.stringify({source_type: srcType, source_value: url})
+        });
+        const srcData = await srcRes.json();
+        if (!srcData.is_opened) {
+          feedback.innerHTML = '<span class="text-rose-400">Không mở được luồng: ' + url + ' (kiểm tra IP/cổng/mạng LAN).</span>';
+        } else {
+          const webRes = await fetch('/api/connect_to_webbo', { method: 'POST' });
+          const webData = await webRes.json();
+          if (webData.status === 'ok') {
+            feedback.innerHTML = '<span class="text-emerald-400 font-bold">✓ Đã kết nối nhanh thành công! ' + webData.message + '</span>';
+          } else {
+            feedback.innerHTML = '<span class="text-amber-400">Đã mở cam nhưng lỗi nối Webbo: ' + (webData.message || '') + '</span>';
+          }
+        }
+        loadStatus();
+      } catch (err) {
+        feedback.innerHTML = '<span class="text-rose-400">Lỗi kết nối: ' + err + '</span>';
+      } finally {
+        btn.disabled = false;
+        btn.textContent = 'Kết nối luôn';
+      }
+    }
+
     async function connectToWebbo() {
       const feedback = document.getElementById('connectFeedback');
       const btn = document.getElementById('btnAutoConnect');
@@ -828,6 +1078,7 @@ def main():
     parser = argparse.ArgumentParser(description="Sumo Video Broadcaster Studio")
     parser.add_argument("--port", type=int, default=8554, help="Port to run broadcaster")
     parser.add_argument("--host", type=str, default="0.0.0.0", help="Host IP")
+    parser.add_argument("--open", action="store_true", help="Auto open browser")
     args = parser.parse_args()
 
     print("=" * 75)
@@ -837,12 +1088,12 @@ def main():
     print(f"      ► Luồng phát:      http://localhost:{args.port}/video_feed")
     print("=" * 75)
     
-    # Auto open browser
-    def _open():
-        time.sleep(1.2)
-        import webbrowser
-        webbrowser.open(f"http://localhost:{args.port}")
-    threading.Thread(target=_open, daemon=True).start()
+    if args.open:
+        def _open():
+            time.sleep(1.2)
+            import webbrowser
+            webbrowser.open(f"http://localhost:{args.port}")
+        threading.Thread(target=_open, daemon=True).start()
 
     uvicorn.run(app, host=args.host, port=args.port, log_level="warning")
 

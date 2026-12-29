@@ -317,9 +317,20 @@ class RealAiService {
 
   constructor() {
     this.pollBackend();
-    setInterval(() => this.pollBackend(), 2500);
-    setInterval(() => this.pollDetections(), 400); // 2.5 Hz refresh for bounding box & skeleton updates
-    setInterval(() => this.pollHealthData(), 2000); // Refresh clinical health & alerts
+    setInterval(() => {
+      if (typeof document !== 'undefined' && document.hidden) return;
+      this.pollBackend();
+    }, 5000);
+    setInterval(() => {
+      if (typeof document !== 'undefined' && document.hidden) return;
+      if (this.listeners.length === 0) return;
+      this.pollDetections();
+    }, 1000); // 1 Hz refresh for bounding box & skeleton updates
+    setInterval(() => {
+      if (typeof document !== 'undefined' && document.hidden) return;
+      if (this.listeners.length === 0) return;
+      this.pollHealthData();
+    }, 5000); // Refresh clinical health & alerts
   }
 
   public subscribe(cb: () => void) {

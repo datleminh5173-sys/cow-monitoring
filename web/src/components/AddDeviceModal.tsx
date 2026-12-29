@@ -40,11 +40,128 @@ export default function AddDeviceModal({ isOpen, onClose, onAddDevice }: AddDevi
     'pose_18kp'
   ]);
 
+  // Quick 1-link auto-fill & connect state
+  const [quickLink, setQuickLink] = useState('');
+  const [quickConnecting, setQuickConnecting] = useState(false);
+
   // Test connection state
   const [testState, setTestState] = useState<'idle' | 'testing' | 'success' | 'failed'>('idle');
   const [testMessage, setTestMessage] = useState('');
 
   if (!isOpen) return null;
+
+  const parseAndFillFromLink = (raw: string) => {
+    setQuickLink(raw);
+    const trimmed = raw.trim();
+    if (!trimmed) return null;
+    try {
+      const normalized = /^[a-zA-Z]+:\/\//.test(trimmed) ? trimmed : `rtsp://${trimmed}`;
+      const u = new URL(normalized);
+      const scheme = u.protocol.replace(':', '').toUpperCase();
+      const mappedProto: ProtocolType =
+        scheme === 'RTSP' || scheme === 'RTSPS' ? 'RTSP'
+          : scheme === 'HTTP' || scheme === 'HTTPS' ? 'HTTP'
+          : scheme === 'WS' || scheme === 'WSS' ? 'WebRTC'
+          : 'RTSP';
+      const parsedPort = u.port ? Number(u.port) : (mappedProto === 'RTSP' ? 554 : 80);
+      const parsedPath = (u.pathname || '/') + (u.search || '');
+      const parsedUser = u.username ? decodeURIComponent(u.username) : '';
+      const parsedPass = u.password ? decodeURIComponent(u.password) : '';
+      const lastOctet = u.hostname.split('.').pop() || 'CAM';
+      const autoName = `Camera ${mappedProto} (${u.hostname})`;
+      const autoLoc = `Luồng ${parsedPath || '/live'}`;
+
+      setProtocol(mappedProto);
+      setIpAddress(u.hostname);
+      setPort(parsedPort);
+      setRtspPath(parsedPath);
+      if (parsedUser) setUsername(parsedUser);
+      if (parsedPass) setPassword(parsedPass);
+      setName(autoName);
+      setLocationName(autoLoc);
+      setBarnId(`CAM-${lastOctet}`);
+      setTestState('idle');
+      setTestMessage(`Đã tự điền từ link: ${u.hostname}:${parsedPort}${parsedPath}`);
+
+      return {
+        fullUrl: normalized,
+        camCode: `CAM-${lastOctet}`,
+        name: autoName,
+        locationName: autoLoc,
+        hostname: u.hostname,
+        port: parsedPort,
+        protocol: mappedProto,
+        rtspPath: parsedPath,
+        username: parsedUser,
+        password: parsedPass,
+      };
+    } catch {
+      setTestMessage('Link chưa đúng định dạng (VD: rtsp://admin:password@192.168.1.201:554/Streaming/Channels/101)');
+      return null;
+    }
+  };
+
+  const handleQuickConnect = async () => {
+    const parsed = parseAndFillFromLink(quickLink);
+    if (!parsed) {
+      setTestState('failed');
+      setTestMessage('Vui lòng dán link hợp lệ, VD: rtsp://admin:password@192.168.1.201:554/Streaming/Channels/101');
+      return;
+    }
+    setQuickConnecting(true);
+    setTestState('testing');
+    setTestMessage(`Đang tự động kết nối ${parsed.fullUrl} vào hệ thống AI...`);
+    try {
+      const res = await fetch('/ai-api/api/camera/connect_tool', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          cam_code: parsed.camCode,
+          stream_url: parsed.fullUrl,
+          location: parsed.name,
+        }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (res.ok && data.status !== 'error') {
+        setTestState('success');
+        setTestMessage(data.message || `Đã kết nối thành công ${parsed.camCode}!`);
+        const newDevice: Device = {
+          id: `DEV-${Math.random().toString(36).substring(2, 7).toUpperCase()}`,
+          name: parsed.name,
+          type: deviceType,
+          clusterId,
+          clusterName: clusterId === 'C1' ? 'Cụm Trang Trại #1' : (clusterId === 'C2' ? 'Cụm Trang Trại #2' : 'Cụm Trang Trại #3'),
+          barnId: parsed.camCode,
+          locationName: parsed.locationName,
+          ipAddress: parsed.hostname,
+          port: parsed.port,
+          protocol: parsed.protocol,
+          rtspUrl: parsed.fullUrl,
+          status: 'online',
+          aiCapabilities: selectedCapabilities,
+          streamUrl: parsed.fullUrl,
+          fps: 30,
+          latencyMs: 90,
+          resolution: 'AUTO',
+          lastPing: 'Vừa kết nối (0s)',
+          uptime: '1 phút',
+          hardwareModel: hardwareModel || 'IP Camera RTSP',
+          firmwareVersion: 'AUTO',
+          macAddress: `00:1A:2B:${Math.floor(Math.random()*89+10)}:${Math.floor(Math.random()*89+10)}:${Math.floor(Math.random()*89+10)}`
+        };
+        onAddDevice(newDevice);
+        onClose();
+      } else {
+        setTestState('failed');
+        setTestMessage(data.message || `Không mở được luồng ${parsed.fullUrl}. Kiểm tra mạng LAN/port.`);
+      }
+    } catch {
+      setTestState('failed');
+      setTestMessage('Không kết nối được tới AI Backend (port 8090).');
+    } finally {
+      setQuickConnecting(false);
+    }
+  };
 
   const toggleCapability = (cap: AICapability) => {
     setSelectedCapabilities(prev => 
@@ -130,6 +247,46 @@ export default function AddDeviceModal({ isOpen, onClose, onAddDevice }: AddDevi
 
         {/* Form Body */}
         <form onSubmit={handleSubmit} className="p-6 space-y-5 max-h-[80vh] overflow-y-auto">
+          {/* Quick 1-Link Auto-Fill & Connect Box */}
+          <div className="p-4 rounded-lg border border-emerald-500/40 bg-emerald-500/5 space-y-2">
+            <div className="flex items-center justify-between">
+              <label className="text-xs font-semibold text-emerald-400 uppercase tracking-wider">
+                Kết nối nhanh (Chỉ cần dán 1 link)
+              </label>
+              <span className="text-[10px] font-mono text-neutral-400">Tự điền IP, Port, Path, Tài khoản</span>
+            </div>
+            <div className="flex flex-col sm:flex-row gap-2">
+              <input
+                type="text"
+                value={quickLink}
+                onChange={e => parseAndFillFromLink(e.target.value)}
+                onPaste={e => {
+                  const pasted = e.clipboardData.getData('text');
+                  if (pasted) {
+                    e.preventDefault();
+                    parseAndFillFromLink(pasted);
+                  }
+                }}
+                onKeyDown={e => {
+                  if (e.key === 'Enter') {
+                    e.preventDefault();
+                    handleQuickConnect();
+                  }
+                }}
+                placeholder="rtsp://admin:password@192.168.1.201:554/Streaming/Channels/101"
+                className="flex-1 px-3 py-2 bg-neutral-900 border border-emerald-500/30 rounded text-xs text-white placeholder-neutral-500 font-mono focus:outline-none focus:border-emerald-400"
+              />
+              <button
+                type="button"
+                onClick={handleQuickConnect}
+                disabled={quickConnecting || !quickLink.trim()}
+                className="px-4 py-2 bg-emerald-500 hover:bg-emerald-400 disabled:opacity-50 text-black font-semibold rounded text-xs transition-colors shrink-0 cursor-pointer"
+              >
+                {quickConnecting ? 'Đang kết nối...' : 'Kết nối luôn'}
+              </button>
+            </div>
+          </div>
+
           {/* Step 1: Device Type */}
           <div>
             <label className="block text-xs font-medium text-neutral-300 uppercase tracking-wider mb-2">

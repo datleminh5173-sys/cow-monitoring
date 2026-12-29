@@ -485,7 +485,10 @@ export default function OverviewView({ alerts: _alerts, devices: _devices, onNav
       }
     };
     fetchRealAlerts();
-    const interval = setInterval(fetchRealAlerts, 5000);
+    const interval = setInterval(() => {
+      if (typeof document !== 'undefined' && document.hidden) return;
+      fetchRealAlerts();
+    }, 10000);
     return () => {
       active = false;
       clearInterval(interval);
@@ -609,7 +612,10 @@ export default function OverviewView({ alerts: _alerts, devices: _devices, onNav
       }
     };
     checkLiveCam();
-    const interval = setInterval(checkLiveCam, 3000);
+    const interval = setInterval(() => {
+      if (typeof document !== 'undefined' && document.hidden) return;
+      checkLiveCam();
+    }, 8000);
     return () => {
       active = false;
       clearInterval(interval);
@@ -829,17 +835,8 @@ export default function OverviewView({ alerts: _alerts, devices: _devices, onNav
             ))}
           </div>
 
-          {/* Centered Record Header (Kestrel circular badge + title) */}
+          {/* Centered Record Header */}
           <div className="px-6 pt-6 pb-4 text-center">
-            <div className={`w-11 h-11 mx-auto rounded-full border flex items-center justify-center text-[15px] font-mono font-semibold mb-3 ${
-              isResolved
-                ? 'bg-[#1a2b22] border-[#284836] text-[#4ade80]'
-                : isSevere
-                  ? 'bg-[#2e1c20] border-[#47272e] text-[#fb7185]'
-                  : 'bg-[#1f2926] border-[#2e403a] text-[#5eead4]'
-            }`}>
-              #
-            </div>
             <h2 className={`text-[18px] font-semibold tracking-tight leading-snug line-clamp-2 ${isLight ? 'text-slate-900' : 'text-neutral-100'}`}>
               {activeAlert ? `#${activeAlert.cowId} — ${activeAlert.title}` : 'Giám sát đàn bò thời gian thực'}
             </h2>
@@ -993,7 +990,7 @@ export default function OverviewView({ alerts: _alerts, devices: _devices, onNav
         {/* ================================================================= */}
         <div className="order-1 lg:order-2 lg:col-span-7 flex flex-col p-3 sm:p-4 lg:p-5 gap-3 overflow-y-auto" style={dotGridStyle}>
           {/* Canvas Top Status Pill */}
-          <div className="flex items-center justify-between gap-2">
+          <div className="flex items-center justify-between gap-2 shrink-0">
             <span className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-[11.5px] font-medium border ${
               isLight ? 'bg-emerald-50 border-emerald-200 text-emerald-700' : 'bg-[#1a2b22] border-[#254434] text-[#4ade80]'
             }`}>
@@ -1025,7 +1022,7 @@ export default function OverviewView({ alerts: _alerts, devices: _devices, onNav
           </div>
 
           {/* NODE 1: LIVE CAMERA FEED CARD (Trigger Node) */}
-          <div className={`rounded-lg overflow-hidden ${nodeCardClass}`}>
+          <div className={`rounded-lg overflow-hidden shrink-0 ${nodeCardClass}`}>
             <div className={`px-3.5 py-2 border-b flex items-center justify-between gap-2 ${isLight ? 'border-slate-200' : 'border-[#262626]'}`}>
               <div className="flex items-center gap-2 min-w-0">
                 <Video className={`w-3.5 h-3.5 shrink-0 ${isLight ? 'text-slate-600' : 'text-neutral-400'}`} />
@@ -1038,18 +1035,20 @@ export default function OverviewView({ alerts: _alerts, devices: _devices, onNav
               </span>
             </div>
 
-            <div className="relative bg-black aspect-video flex items-center justify-center">
+            <div className="relative bg-black aspect-video w-full flex items-center justify-center">
               {isLiveFeed ? (
-                <img src={videoFeedUrl()} alt="Live AI Camera Feed" className="w-full h-full object-cover" />
+                <img src={videoFeedUrl()} alt="Live AI Camera Feed" className="w-full h-full object-contain" />
               ) : (
                 <video
                   key={currentCamera.streamUrl + selectedAlertId}
                   src={currentCamera.streamUrl}
+                  poster={activeAlert?.posterUrl || '/media/demo_pose_cow.jpg'}
+                  preload="metadata"
                   autoPlay
                   loop
                   muted
                   playsInline
-                  className="w-full h-full object-cover"
+                  className="w-full h-full object-contain"
                 />
               )}
               <button
@@ -1085,7 +1084,7 @@ export default function OverviewView({ alerts: _alerts, devices: _devices, onNav
           </div>
 
           {/* KESTREL VERTICAL CONNECTED AI PIPELINE NODES (ẩn trên điện thoại nhỏ cho gọn) */}
-          <div className="hidden sm:flex flex-col items-center">
+          <div className="hidden sm:flex flex-col items-center shrink-0 pb-2">
             {[
               { step: 'Trigger', title: 'Phát hiện & bám vết đối tượng', meta: 'YOLO26m Detect · ByteTrack', done: true },
               { step: 'Action', title: 'Nhận diện vân bò (Open-Set Re-ID)', meta: 'YOLO26s 256-D · Rank-1 98.9%', done: true },
@@ -1289,12 +1288,12 @@ export default function OverviewView({ alerts: _alerts, devices: _devices, onNav
           }`}
         >
           {/* Header */}
-          <div className="flex items-center justify-between text-xs mb-1">
-            <span className={`font-semibold flex items-center gap-1.5 ${isLight ? 'text-slate-900' : 'text-neutral-200'}`}>
-              <span className="w-2 h-2 rounded-full bg-rose-500 shadow-sm shadow-rose-500/50" />
-              <span>Khảo Sát Dáng Đi & Tật Móng</span>
+          <div className="flex items-start justify-between gap-2 text-xs mb-1">
+            <span className={`font-semibold flex items-center gap-1.5 min-w-0 leading-snug ${isLight ? 'text-slate-900' : 'text-neutral-200'}`}>
+              <span className="w-2 h-2 rounded-full bg-rose-500 shadow-sm shadow-rose-500/50 shrink-0" />
+              <span className="truncate">Dáng Đi & Tật Móng</span>
             </span>
-            <span className={`px-2 py-0.5 rounded-md font-semibold font-mono text-[11px] tabular-nums ${isLight ? 'bg-rose-50 border border-rose-500/40 text-rose-700' : 'bg-rose-500/10 border border-rose-500/30 text-rose-400'}`}>
+            <span className={`px-2 py-0.5 rounded-md font-semibold font-mono text-[10.5px] whitespace-nowrap shrink-0 tabular-nums ${isLight ? 'bg-rose-50 border border-rose-500/40 text-rose-700' : 'bg-rose-500/10 border border-rose-500/30 text-rose-400'}`}>
               Sprecher 1-5
             </span>
           </div>
@@ -1315,11 +1314,11 @@ export default function OverviewView({ alerts: _alerts, devices: _devices, onNav
             />
 
             <div className="flex-1 min-w-0">
-              <div className="flex items-baseline justify-between mb-1.5">
-                <div className="text-xl sm:text-2xl font-extrabold font-mono tracking-tight text-rose-500 tabular-nums">
+              <div className="flex flex-col gap-0.5 mb-1.5">
+                <div className="text-xl sm:text-2xl font-extrabold font-mono tracking-tight text-rose-500 tabular-nums leading-none">
                   {lamenessCount} <span className={`text-[11px] font-normal font-sans ${isLight ? 'text-slate-500' : 'text-neutral-400'}`}>ca cần gọt móng</span>
                 </div>
-                <span className={`text-xs font-mono tabular-nums ${isLight ? 'text-slate-600' : 'text-neutral-400'}`}>
+                <span className={`text-[11px] font-mono tabular-nums ${isLight ? 'text-slate-500' : 'text-neutral-400'}`}>
                   1,829 bình thường
                 </span>
               </div>
@@ -1367,12 +1366,12 @@ export default function OverviewView({ alerts: _alerts, devices: _devices, onNav
           }`}
         >
           {/* Header */}
-          <div className="flex items-center justify-between text-xs mb-1">
-            <span className={`font-semibold flex items-center gap-1.5 ${isLight ? 'text-slate-900' : 'text-neutral-200'}`}>
-              <span className="w-2 h-2 rounded-full bg-cyan-400 shadow-sm shadow-cyan-400/50" />
-              <span>Phân Bố Tư Thế & Vận Động</span>
+          <div className="flex items-start justify-between gap-2 text-xs mb-1">
+            <span className={`font-semibold flex items-center gap-1.5 min-w-0 leading-snug ${isLight ? 'text-slate-900' : 'text-neutral-200'}`}>
+              <span className="w-2 h-2 rounded-full bg-cyan-400 shadow-sm shadow-cyan-400/50 shrink-0" />
+              <span className="truncate">Tư Thế & Vận Động</span>
             </span>
-            <span className={`px-2 py-0.5 rounded-md font-semibold font-mono text-[11px] tabular-nums ${isLight ? 'bg-cyan-50 border border-cyan-500/40 text-cyan-700' : 'bg-cyan-500/10 border border-cyan-500/30 text-cyan-400'}`}>
+            <span className={`px-2 py-0.5 rounded-md font-semibold font-mono text-[10.5px] whitespace-nowrap shrink-0 tabular-nums ${isLight ? 'bg-cyan-50 border border-cyan-500/40 text-cyan-700' : 'bg-cyan-500/10 border border-cyan-500/30 text-cyan-400'}`}>
               Thời Gian Thực
             </span>
           </div>
@@ -1394,11 +1393,11 @@ export default function OverviewView({ alerts: _alerts, devices: _devices, onNav
             />
 
             <div className="flex-1 min-w-0">
-              <div className="flex items-baseline justify-between mb-1.5">
-                <div className="text-xl sm:text-2xl font-extrabold font-mono tracking-tight text-cyan-500 tabular-nums">
+              <div className="flex flex-col gap-0.5 mb-1.5">
+                <div className="text-xl sm:text-2xl font-extrabold font-mono tracking-tight text-cyan-500 tabular-nums leading-none">
                   62% <span className={`text-[11px] font-normal font-sans ${isLight ? 'text-slate-500' : 'text-neutral-400'}`}>nhai lại</span>
                 </div>
-                <span className={`text-xs font-mono tabular-nums ${isLight ? 'text-slate-600' : 'text-neutral-400'}`}>
+                <span className={`text-[11px] font-mono tabular-nums ${isLight ? 'text-slate-500' : 'text-neutral-400'}`}>
                   22% ăn máng TMR
                 </span>
               </div>
@@ -1446,12 +1445,12 @@ export default function OverviewView({ alerts: _alerts, devices: _devices, onNav
           }`}
         >
           {/* Header */}
-          <div className="flex items-center justify-between text-xs mb-1">
-            <span className={`font-semibold flex items-center gap-1.5 ${isLight ? 'text-slate-900' : 'text-neutral-200'}`}>
-              <span className="w-2 h-2 rounded-full bg-amber-400 shadow-sm shadow-amber-400/50" />
-              <span>Chu Kỳ Động Dục & Phối Tinh</span>
+          <div className="flex items-start justify-between gap-2 text-xs mb-1">
+            <span className={`font-semibold flex items-center gap-1.5 min-w-0 leading-snug ${isLight ? 'text-slate-900' : 'text-neutral-200'}`}>
+              <span className="w-2 h-2 rounded-full bg-amber-400 shadow-sm shadow-amber-400/50 shrink-0" />
+              <span className="truncate">Động Dục & Phối Tinh</span>
             </span>
-            <span className={`px-2 py-0.5 rounded-md font-semibold font-mono text-[11px] tabular-nums ${isLight ? 'bg-amber-50 border border-amber-500/40 text-amber-700' : 'bg-amber-500/10 border border-amber-500/30 text-amber-400'}`}>
+            <span className={`px-2 py-0.5 rounded-md font-semibold font-mono text-[10.5px] whitespace-nowrap shrink-0 tabular-nums ${isLight ? 'bg-amber-50 border border-amber-500/40 text-amber-700' : 'bg-amber-500/10 border border-amber-500/30 text-amber-400'}`}>
               Giờ Phối AM-PM
             </span>
           </div>
@@ -1472,11 +1471,11 @@ export default function OverviewView({ alerts: _alerts, devices: _devices, onNav
             />
 
             <div className="flex-1 min-w-0">
-              <div className="flex items-baseline justify-between mb-1.5">
-                <div className="text-xl sm:text-2xl font-extrabold font-mono tracking-tight text-amber-500 tabular-nums">
+              <div className="flex flex-col gap-0.5 mb-1.5">
+                <div className="text-xl sm:text-2xl font-extrabold font-mono tracking-tight text-amber-500 tabular-nums leading-none">
                   {estrusCount} <span className={`text-[11px] font-normal font-sans ${isLight ? 'text-slate-500' : 'text-neutral-400'}`}>ca nhảy đè</span>
                 </div>
-                <span className={`text-xs font-mono font-medium ${isLight ? 'text-slate-600' : 'text-neutral-400'}`}>
+                <span className={`text-[11px] font-mono font-medium ${isLight ? 'text-slate-500' : 'text-neutral-400'}`}>
                   18/18 thẻ tai OCR
                 </span>
               </div>
@@ -1915,86 +1914,84 @@ export default function OverviewView({ alerts: _alerts, devices: _devices, onNav
           {/* ===================================================================== */}
           {/* BENTO CARD 3: CHỈ SỐ THỊ GIÁC AI & TẦM SOÁT THỰC TẾ (1/3 COL)         */}
           {/* ===================================================================== */}
-          <div className={`flex flex-col justify-between gap-2 p-3 rounded-lg border-2 border-[#28292f] h-full shadow-sm ${isLight ? "bg-slate-50/70 text-slate-800" : "bg-[#0f1013] text-white"}`}>
+          <div className={`flex flex-col justify-between gap-2 p-3 rounded-lg border h-full shadow-sm ${isLight ? "bg-slate-50/70 text-slate-800 border-slate-200" : "bg-[#0f1013] text-white border-[#28292f]"}`}>
             {/* Header */}
-            <div className={`flex items-center justify-between text-xs pb-2 border-b border-[#24252a] ${isLight ? "text-slate-900" : "text-white"}`}>
-
-
-              <span className="font-semibold text-white">Chỉ Số Thị Giác AI & Tầm Soát</span>
-              <span className={`font-mono text-[11px] font-bold px-1.5 py-0.2 rounded ${isLight ? "bg-emerald-50 border border-emerald-300 text-emerald-700" : "bg-emerald-950/40 border border-emerald-500/30 text-emerald-400"}`}>
+            <div className={`flex items-center justify-between gap-2 text-xs pb-2 border-b ${isLight ? "border-slate-200 text-slate-900" : "border-[#24252a] text-white"}`}>
+              <span className={`font-semibold truncate ${isLight ? "text-slate-900" : "text-white"}`}>Chỉ Số Thị Giác AI & Tầm Soát</span>
+              <span className={`font-mono text-[10.5px] font-bold px-1.5 py-0.5 rounded whitespace-nowrap shrink-0 ${isLight ? "bg-emerald-50 border border-emerald-300 text-emerald-700" : "bg-emerald-950/40 border border-emerald-500/30 text-emerald-400"}`}>
                 4 Cụm Edge AI 30 FPS
               </span>
             </div>
 
             {/* 4 Diagnostic Computer Vision Widgets (NO FABRICATED COLLAR METRICS) */}
             <div className="space-y-2 flex-1 justify-center flex flex-col py-0.5 text-[11px] font-mono">
-              {/* Metric 1: Độ tin cậy nhận diện thẻ tai Ear Tag OCR 2.5K */}
-              <div className={`p-2 rounded border border-[#28292f] flex flex-col gap-1 ${isLight ? "bg-white text-slate-800 shadow-2xs" : "bg-[#666666]/15 text-neutral-200"}`}>
-                <div className="flex justify-between items-center">
-                  <span className="text-neutral-300 font-medium font-sans">Độ Tin Cậy Thẻ Tai (Ear Tag OCR 2.5K)</span>
-                  <div className="flex items-center gap-1.5">
-                    <span className="text-emerald-400 font-bold tabular-nums">99.4%</span>
-                    <span className="text-neutral-400">(1,829 / 1,840 con)</span>
+              {/* Metric 1: Độ tin cậy nhận diện thẻ tai Ear Tag OCR 2.5K (trong ngoặc xuống dòng) */}
+              <div className={`p-2.5 rounded-lg border flex flex-col gap-1.5 ${isLight ? "bg-white border-slate-200 text-slate-800 shadow-2xs" : "bg-[#666666]/15 border-[#28292f] text-neutral-200"}`}>
+                <div className="flex justify-between items-start gap-2">
+                  <div className="min-w-0 font-sans leading-snug">
+                    <div className={`font-semibold text-[11.5px] ${isLight ? "text-slate-800" : "text-neutral-200"}`}>Độ Tin Cậy Thẻ Tai</div>
+                    <div className={`text-[10.5px] font-mono ${isLight ? "text-slate-500" : "text-neutral-400"}`}>(Ear Tag OCR 2.5K)</div>
+                  </div>
+                  <div className="text-right shrink-0 whitespace-nowrap leading-snug">
+                    <div className="text-emerald-600 dark:text-emerald-400 font-bold tabular-nums">99.4%</div>
+                    <div className={`text-[10px] ${isLight ? "text-slate-500" : "text-neutral-400"}`}>(1,829 / 1,840 con)</div>
                   </div>
                 </div>
                 <div className={`w-full h-2 rounded-full overflow-hidden relative ${isLight ? "bg-slate-200" : "bg-[#20222a]"}`}>
-
-                  <div className="bg-emerald-400 h-full rounded-full transition-all duration-500" style={{ width: '99.4%' }} />
+                  <div className="bg-emerald-500 h-full rounded-full transition-all duration-500" style={{ width: '99.4%' }} />
                 </div>
-                <div className="flex justify-between text-[11px] text-neutral-400 font-mono">
+                <div className={`flex justify-between gap-2 text-[10.5px] font-mono ${isLight ? "text-slate-500" : "text-neutral-400"}`}>
                   <span>Camera 2.5K cự ly 27m</span>
-                  <span className="text-emerald-400 font-semibold">Khử chói phản quang đạt chuẩn</span>
+                  <span className="text-emerald-600 dark:text-emerald-400 font-semibold whitespace-nowrap">Khử chói đạt chuẩn</span>
                 </div>
               </div>
 
               {/* Metric 2: Tầm soát dáng đi & tật móng */}
-              <div className={`p-2 rounded border border-[#28292f] flex flex-col gap-1 ${isLight ? "bg-white text-slate-800 shadow-2xs" : "bg-[#666666]/15 text-neutral-200"}`}>
-                <div className="flex justify-between items-center">
-                  <span className="text-neutral-300 font-medium font-sans">Tầm Soát Dáng Đi & Tật Móng</span>
-                  <div className="flex items-center gap-1.5">
-                    <span className="text-rose-400 font-bold tabular-nums">11 ca cảnh báo</span>
-                    <span className="text-neutral-400">/ 1,829 bình thường</span>
+              <div className={`p-2.5 rounded-lg border flex flex-col gap-1.5 ${isLight ? "bg-white border-slate-200 text-slate-800 shadow-2xs" : "bg-[#666666]/15 border-[#28292f] text-neutral-200"}`}>
+                <div className="flex justify-between items-start gap-2">
+                  <span className={`font-semibold text-[11.5px] font-sans leading-snug ${isLight ? "text-slate-800" : "text-neutral-200"}`}>Tầm Soát Dáng Đi & Tật Móng</span>
+                  <div className="text-right shrink-0 whitespace-nowrap leading-snug">
+                    <div className="text-rose-500 font-bold tabular-nums">11 ca cảnh báo</div>
+                    <div className={`text-[10px] ${isLight ? "text-slate-500" : "text-neutral-400"}`}>/ 1,829 bình thường</div>
                   </div>
                 </div>
                 <div className={`w-full h-2 rounded-full overflow-hidden flex ${isLight ? "bg-slate-200" : "bg-[#20222a]"}`}>
-
                   <div className="bg-emerald-500 h-full" style={{ width: '99.4%' }} title="Bình thường (Điểm 1-2)" />
                   <div className="bg-rose-500 h-full" style={{ width: '0.6%' }} title="Cảnh báo (Điểm 3-4)" />
                 </div>
-                <div className="flex justify-between text-[11px] text-neutral-400 font-mono">
+                <div className={`flex justify-between gap-2 text-[10.5px] font-mono ${isLight ? "text-slate-500" : "text-neutral-400"}`}>
                   <span>Theo dõi góc cong sống lưng</span>
-                  <span className="text-rose-400 font-medium">11 ca Sprecher &ge; 3.0</span>
+                  <span className="text-rose-500 font-medium whitespace-nowrap">11 ca Sprecher &ge; 3.0</span>
                 </div>
               </div>
 
               {/* Metric 3: Giám sát hành vi & động dục Mounting Vision */}
-              <div className={`p-2 rounded border border-[#28292f] flex flex-col gap-1 ${isLight ? "bg-white text-slate-800 shadow-2xs" : "bg-[#666666]/15 text-neutral-200"}`}>
-                <div className="flex justify-between items-center">
-                  <span className="text-neutral-300 font-medium font-sans">Giám Sát Hành Vi & Động Dục</span>
-                  <div className="flex items-center gap-1.5">
-                    <span className="text-amber-300 font-bold tabular-nums">18 lượt phát hiện</span>
-                    <span className={`px-1.5 py-0.2 rounded text-[11px] ${isLight ? "bg-amber-100 text-amber-800" : "bg-[#1e2026] text-amber-300"}`}>Khu chổi cọ CAM 09</span>
+              <div className={`p-2.5 rounded-lg border flex flex-col gap-1.5 ${isLight ? "bg-white border-slate-200 text-slate-800 shadow-2xs" : "bg-[#666666]/15 border-[#28292f] text-neutral-200"}`}>
+                <div className="flex justify-between items-start gap-2">
+                  <span className={`font-semibold text-[11.5px] font-sans leading-snug ${isLight ? "text-slate-800" : "text-neutral-200"}`}>Giám Sát Hành Vi & Động Dục</span>
+                  <div className="flex flex-col items-end gap-1 shrink-0 whitespace-nowrap">
+                    <span className="text-amber-600 dark:text-amber-300 font-bold tabular-nums">18 lượt phát hiện</span>
+                    <span className={`px-1.5 py-0.5 rounded text-[10px] font-medium ${isLight ? "bg-amber-100 text-amber-800" : "bg-[#1e2026] text-amber-300"}`}>Khu chổi cọ CAM 09</span>
                   </div>
                 </div>
                 <div className={`w-full h-2 rounded-full overflow-hidden ${isLight ? "bg-slate-200" : "bg-[#20222a]"}`}>
-
                   <div className="bg-amber-400 h-full rounded-full transition-all duration-500" style={{ width: '85%' }} />
                 </div>
-                <div className="flex justify-between text-[11px] text-neutral-400 font-mono">
+                <div className={`flex justify-between gap-2 text-[10.5px] font-mono ${isLight ? "text-slate-500" : "text-neutral-400"}`}>
                   <span>Phát hiện nhảy đè & đứng yên</span>
-                  <span className="text-amber-300">Cửa sổ phối giống 14h - 18h</span>
+                  <span className="text-amber-600 dark:text-amber-300 whitespace-nowrap">Phối giống 14h - 18h</span>
                 </div>
               </div>
 
               {/* Metric 4: Thân nhiệt FLIR hồng ngoại & Máng ăn TMR */}
-              <div className={`p-2 rounded border border-[#28292f] flex justify-between items-center ${isLight ? "bg-white text-slate-800 shadow-2xs" : "bg-[#666666]/15 text-neutral-200"}`}>
-                <div className="flex flex-col gap-0.5">
-                  <span className="text-neutral-300 font-medium font-sans text-xs">Thân Nhiệt IR & Máng Ăn TMR</span>
-                  <span className="text-[11px] text-neutral-400">FLIR nhiệt trán + Camera 3D thể tích máng</span>
+              <div className={`p-2.5 rounded-lg border flex justify-between items-center gap-2 ${isLight ? "bg-white border-slate-200 text-slate-800 shadow-2xs" : "bg-[#666666]/15 border-[#28292f] text-neutral-200"}`}>
+                <div className="flex flex-col gap-0.5 min-w-0">
+                  <span className={`font-semibold font-sans text-[11.5px] ${isLight ? "text-slate-800" : "text-neutral-200"}`}>Thân Nhiệt IR & Máng Ăn TMR</span>
+                  <span className={`text-[10.5px] ${isLight ? "text-slate-500" : "text-neutral-400"}`}>FLIR nhiệt trán + Camera 3D thể tích máng</span>
                 </div>
-                <div className="text-right font-mono">
-                  <div className="text-yellow-300 font-bold tabular-nums text-xs">2 ca sốt &gt;39.5°C</div>
-                  <div className="text-[11px] text-emerald-400">Máng ăn đầy 92.4%</div>
+                <div className="text-right font-mono shrink-0 whitespace-nowrap">
+                  <div className="text-amber-600 dark:text-yellow-300 font-bold tabular-nums text-xs">2 ca sốt &gt;39.5°C</div>
+                  <div className="text-[10.5px] text-emerald-600 dark:text-emerald-400">Máng ăn đầy 92.4%</div>
                 </div>
               </div>
             </div>

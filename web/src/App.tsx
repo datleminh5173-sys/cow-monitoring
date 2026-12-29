@@ -1,21 +1,23 @@
-import { useState, useCallback, useRef, useEffect } from 'react';
+import { useState, useCallback, useRef, useEffect, lazy, Suspense } from 'react';
 import Header from './components/Header';
 import SidebarDrawer, { MainNavView } from './components/SidebarDrawer';
 import OverviewView from './components/OverviewView';
-import BarnOverview from './components/BarnOverview';
-import VideoWallView from './components/VideoWallView';
-import BarnMistingCamView from './components/BarnMistingCamView';
-import CorridorAiCamView from './components/CorridorAiCamView';
-import CameraSetupView from './components/CameraSetupView';
-import CowHealthView from './components/CowHealthView';
-import AdminPortalView from './components/AdminPortalView';
-import AdminLiveStudioView from './components/AdminLiveStudioView';
-import AddDeviceModal from './components/AddDeviceModal';
-import IntroScreen from './components/IntroScreen';
 import LoginScreen from './components/LoginScreen';
-import CommandPalette from './components/CommandPalette';
 import MobileBottomNav from './components/MobileBottomNav';
-import ReIdIdentifyModal from './components/ReIdIdentifyModal';
+
+// Lazy-load secondary heavy views & modals to speed up initial load
+const BarnOverview = lazy(() => import('./components/BarnOverview'));
+const VideoWallView = lazy(() => import('./components/VideoWallView'));
+const BarnMistingCamView = lazy(() => import('./components/BarnMistingCamView'));
+const CorridorAiCamView = lazy(() => import('./components/CorridorAiCamView'));
+const CameraSetupView = lazy(() => import('./components/CameraSetupView'));
+const CowHealthView = lazy(() => import('./components/CowHealthView'));
+const AdminPortalView = lazy(() => import('./components/AdminPortalView'));
+const AdminLiveStudioView = lazy(() => import('./components/AdminLiveStudioView'));
+const AddDeviceModal = lazy(() => import('./components/AddDeviceModal'));
+const IntroScreen = lazy(() => import('./components/IntroScreen'));
+const CommandPalette = lazy(() => import('./components/CommandPalette'));
+const ReIdIdentifyModal = lazy(() => import('./components/ReIdIdentifyModal'));
 
 import { initialDevices, initialAlerts } from './data/mockData';
 import { Device, CowAlert } from './types';
@@ -88,6 +90,7 @@ export default function App() {
       if (v === 'video' || v === 'video_wall') return 'video_wall';
       if (v === 'video_wall_barn') return 'video_wall_barn';
       if (v === 'video_wall_corridor') return 'video_wall_corridor';
+      if (v === 'camera_setup' || v === 'cameras') return 'camera_setup';
     }
     return 'overview';
   });
@@ -291,31 +294,44 @@ export default function App() {
   // Nếu đang ở chế độ Admin Live Studio (Sumo Admin Tool riêng biệt)
   if (isAdminStudio) {
     return (
-      <AdminLiveStudioView
-        onDispatchAction={showToast}
-        onBackToClientWeb={() => {
-          setIsAdminStudio(false);
-          if (typeof window !== 'undefined') {
-            const url = new URL(window.location.href);
-            url.searchParams.delete('admin');
-            url.searchParams.delete('studio');
-            window.history.replaceState({}, '', url.toString());
-          }
-        }}
-        onNavigateToView={(view: MainNavView) => {
-          setIsAdminStudio(false);
-          handleSelectView(view);
-        }}
-      />
+      <Suspense fallback={<div className="h-[100dvh] w-screen flex items-center justify-center bg-[#121212] text-neutral-400 text-xs font-mono">Đang tải Admin Live Studio...</div>}>
+        <AdminLiveStudioView
+          onDispatchAction={showToast}
+          onBackToClientWeb={() => {
+            setIsAdminStudio(false);
+            if (typeof window !== 'undefined') {
+              const url = new URL(window.location.href);
+              url.searchParams.delete('admin');
+              url.searchParams.delete('studio');
+              window.history.replaceState({}, '', url.toString());
+            }
+          }}
+          onNavigateToView={(view: MainNavView) => {
+            setIsAdminStudio(false);
+            handleSelectView(view);
+          }}
+        />
+      </Suspense>
     );
   }
+
+  const viewFallback = (
+    <div className={`flex-1 flex items-center justify-center text-xs font-mono ${theme === 'light' ? 'text-slate-500' : 'text-neutral-400'}`}>
+      <div className="flex items-center gap-2">
+        <span className="w-2 h-2 rounded-full bg-amber-400 animate-ping" />
+        <span>Đang tải module...</span>
+      </div>
+    </div>
+  );
 
   return (
     <div className={`h-[100dvh] w-screen flex flex-col ${theme === 'light' ? 'theme-light bg-[#f1f5f9] text-[#0f172a]' : 'theme-dark bg-[#121212] text-neutral-100'} overflow-hidden select-none relative font-sans`}>
       
       {/* 🎬 1. Intro Screen */}
       {isIntroActive && (
-        <IntroScreen onComplete={() => setIsIntroActive(false)} />
+        <Suspense fallback={null}>
+          <IntroScreen onComplete={() => setIsIntroActive(false)} />
+        </Suspense>
       )}
 
       {/* 🔝 2. Header Thanh Trên */}
@@ -336,10 +352,11 @@ export default function App() {
 
       {/* 🖥️ 3. Vùng Làm Việc Chính kèm Thanh Menu Bên Trái */}
       <div className="flex-1 flex overflow-hidden relative">
-        {/* 🧭 Thanh Menu Bên Trái (Nhấn nút 3 gạch ở thanh trên để đóng/mở) */}
+        {/* 🧭 Thanh Menu Bên Trái (Nhấn nút Thu gọn ở dưới để thu vô/mở ra) */}
         <SidebarDrawer
           isOpen={isMenuOpen}
           onClose={() => setIsMenuOpen(false)}
+          onToggleCollapse={() => setIsMenuOpen((prev) => !prev)}
           activeView={activeView}
           onSelectView={handleSelectView}
           alertsCount={criticalAlertsCount}
@@ -350,6 +367,7 @@ export default function App() {
         <main className={`flex-1 flex flex-col overflow-hidden relative min-w-0 ${theme === 'light' ? 'bg-[#f0f2f5]' : 'bg-[#121212]'}`}>
           
           <div className="flex-1 flex overflow-hidden relative min-w-0">
+            <Suspense fallback={viewFallback}>
             {/* GROUP 1: VẬN HÀNH TRẠI */}
             {activeView === 'overview' && (
               <OverviewView
@@ -426,7 +444,7 @@ export default function App() {
                 theme={theme}
               />
             )}
-
+            </Suspense>
 
           </div>
         </main>
@@ -449,33 +467,45 @@ export default function App() {
       )}
 
       {/* ➕ Modal Thêm Thiết Bị Mới */}
-      <AddDeviceModal
-        isOpen={isAddDeviceOpen}
-        onClose={() => setIsAddDeviceOpen(false)}
-        onAddDevice={handleAddDevice}
-      />
+      {isAddDeviceOpen && (
+        <Suspense fallback={null}>
+          <AddDeviceModal
+            isOpen={isAddDeviceOpen}
+            onClose={() => setIsAddDeviceOpen(false)}
+            onAddDevice={handleAddDevice}
+          />
+        </Suspense>
+      )}
 
       {/* 🔎 Corso-style Command Palette (Ctrl+K) */}
-      <CommandPalette
-        isOpen={isCommandOpen}
-        onClose={() => setIsCommandOpen(false)}
-        onSelectView={handleSelectView}
-        onSelectCow={(cowId) => setSelectedCowId(cowId)}
-        onDispatchToast={showToast}
-        theme={theme}
-      />
+      {isCommandOpen && (
+        <Suspense fallback={null}>
+          <CommandPalette
+            isOpen={isCommandOpen}
+            onClose={() => setIsCommandOpen(false)}
+            onSelectView={handleSelectView}
+            onSelectCow={(cowId) => setSelectedCowId(cowId)}
+            onDispatchToast={showToast}
+            theme={theme}
+          />
+        </Suspense>
+      )}
 
       {/* 🧬 Real YOLO26s Coat-Pattern Re-ID Modal */}
-      <ReIdIdentifyModal
-        isOpen={isReIdModalOpen}
-        onClose={() => setIsReIdModalOpen(false)}
-        onOpenCowProfile={(cowId) => {
-          setSelectedCowId(cowId);
-          handleSelectView('cow_health');
-        }}
-        onDispatchToast={showToast}
-        theme={theme}
-      />
+      {isReIdModalOpen && (
+        <Suspense fallback={null}>
+          <ReIdIdentifyModal
+            isOpen={isReIdModalOpen}
+            onClose={() => setIsReIdModalOpen(false)}
+            onOpenCowProfile={(cowId) => {
+              setSelectedCowId(cowId);
+              handleSelectView('cow_health');
+            }}
+            onDispatchToast={showToast}
+            theme={theme}
+          />
+        </Suspense>
+      )}
 
       
     </div>

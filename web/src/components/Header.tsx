@@ -27,8 +27,7 @@ import {
   Sun,
   Moon,
   LogOut,
-  Search,
-  Download
+  Search
 } from 'lucide-react';
 import {
   AISettings,
@@ -70,8 +69,6 @@ export default function Header({
   onLogout,
   onOpenCommandPalette,
   onOpenReIdModal,
-  canInstallPwa = false,
-  onInstallPwa,
 }: HeaderProps) {
   const isLight = theme === 'light';
   const [activePopup, setActivePopup] = useState<'settings' | 'notifications' | 'user' | null>(null);
@@ -198,51 +195,56 @@ export default function Header({
   };
 
   return (
-    <header className={`h-13 border-b px-3.5 flex items-center justify-between z-30 select-none shrink-0 relative ${isLight ? "bg-white border-slate-200 text-slate-800 shadow-2xs" : "bg-[#141414] border-[#262626] text-neutral-200"}`}>
-      {/* LEFT: 3-Bar Hamburger Button + 2 Logos */}
-      <div className="flex items-center gap-3">
-        {/* Nút 3 gạch (Hamburger) để mở / đóng thanh menu bên trái */}
+    <header className={`h-16 border-b px-4 flex items-center justify-between z-30 select-none shrink-0 relative ${isLight ? "bg-white border-slate-200 text-slate-800 shadow-2xs" : "bg-[#141414] border-[#262626] text-neutral-200"}`}>
+      {/* LEFT: Mobile Hamburger + Larger Prominent Logos */}
+      <div className="flex items-center gap-3.5">
+        {/* Nút 3 gạch chỉ hiện trên điện thoại/tablet (trên desktop nút thu gọn nằm ở dưới thanh menu trái) */}
         <button
           onClick={onToggleMenu}
-          className={`p-2.5 rounded-xl transition-all cursor-pointer border ${isMenuOpen
-              ? (isLight ? 'bg-slate-200 text-slate-800 border-2 border-slate-300 shadow-xs' : 'bg-[#45454a] text-white border-2 border-[#71717a] shadow-md')
-              : (isLight ? 'bg-slate-100 hover:bg-slate-200 text-slate-800 border-slate-200' : 'bg-[#18191d] hover:bg-[#25262c] text-neutral-300 hover:text-white border border-[#28292f] hover:border-[#71717a] shadow-xs hover:-translate-y-0.5')
+          className={`lg:hidden p-2 rounded-xl transition-all cursor-pointer border ${isMenuOpen
+              ? (isLight ? 'bg-slate-200 text-slate-800 border-slate-300 shadow-xs' : 'bg-[#45454a] text-white border-[#71717a] shadow-md')
+              : (isLight ? 'bg-slate-100 hover:bg-slate-200 text-slate-800 border-slate-200' : 'bg-[#18191d] hover:bg-[#25262c] text-neutral-300 hover:text-white border-[#28292f]')
             }`}
           title="Bật/Tắt thanh menu"
           aria-label="Menu"
         >
-          <Menu className={`w-4 h-4 ${isLight ? (isMenuOpen ? "text-slate-800" : "text-slate-700") : "text-white"}`} />
+          <Menu className={`w-4 h-4 ${isLight ? "text-slate-800" : "text-white"}`} />
         </button>
 
-        {/* Logo 1: Sumo Robotics */}
+        {/* Logo 1: Sumo Robotics (To & Rõ hơn) */}
         <div
           onClick={() => onNavigateToView?.('overview')}
-          className="flex items-center gap-2 pl-1 cursor-pointer hover:opacity-80 transition-opacity"
+          className="flex items-center gap-2.5 cursor-pointer hover:opacity-85 transition-opacity"
           title="Về Màn Hình Tổng Quan Điều Hành"
         >
           <img
             src="/assets/logos/logo-yellow.png"
             alt="Sumo Robotics"
-            className="h-7 w-auto object-contain"
+            className="h-9 w-auto object-contain"
           />
-          <span className={`hidden sm:inline-block text-xs font-semibold ${isLight ? "text-slate-700" : "text-neutral-300"}`}>
-            Sumo Robotics
-          </span>
+          <div className="hidden sm:flex flex-col leading-tight">
+            <span className={`text-sm font-extrabold tracking-tight uppercase ${isLight ? "text-slate-900" : "text-white"}`}>
+              Sumo Robotics
+            </span>
+            <span className={`text-[10.5px] font-medium ${isLight ? "text-slate-500" : "text-neutral-400"}`}>
+              Nền tảng AI Giám sát đàn bò
+            </span>
+          </div>
         </div>
 
         {/* Subtle separator */}
-        <div className={`h-5 w-[1px] ${isLight ? "bg-slate-300" : "bg-white/10"} hidden sm:block`} />
+        <div className={`h-7 w-[1px] ${isLight ? "bg-slate-200" : "bg-white/10"} hidden sm:block`} />
 
         {/* Logo 2: TH True Milk */}
         <div
           onClick={() => onNavigateToView?.('overview')}
-          className="bg-white/95 rounded-lg px-2.5 py-1 flex items-center justify-center shadow-md cursor-pointer hover:opacity-85 transition-opacity"
+          className="bg-white rounded-lg px-3 py-1.5 flex items-center justify-center shadow-xs border border-slate-200/80 cursor-pointer hover:opacity-90 transition-opacity"
           title="Về Màn Hình Tổng Quan TH True Milk"
         >
           <img
             src="/assets/logos/th_milk_clean.png"
             alt="TH True Milk"
-            className="h-5 w-auto object-contain"
+            className="h-6 w-auto object-contain"
           />
         </div>
       </div>
@@ -288,7 +290,7 @@ export default function Header({
         </div>
       )}
 
-      {/* RIGHT: Action Buttons (Tìm nhanh mobile, Cài PWA, Sáng/Tối, Bánh răng, Chuông, Tài khoản) */}
+      {/* RIGHT: Action Buttons (Tìm nhanh mobile, Sáng/Tối, Bánh răng, Chuông, Tài khoản) */}
       <div className="flex items-center gap-1.5 sm:gap-2.5" ref={popupRef}>
 
         {/* Nút tìm nhanh gọn riêng cho Mobile */}
@@ -305,23 +307,6 @@ export default function Header({
             aria-label="Tìm nhanh"
           >
             <Search className="w-4 h-4" />
-          </button>
-        )}
-
-        {/* Nút cài đặt PWA khi trình duyệt hỗ trợ */}
-        {canInstallPwa && onInstallPwa && (
-          <button
-            type="button"
-            onClick={onInstallPwa}
-            className={`inline-flex items-center gap-1.5 h-8 sm:h-9 px-2.5 rounded-lg border text-[11.5px] font-medium transition-colors cursor-pointer ${
-              isLight
-                ? 'bg-emerald-50 hover:bg-emerald-100 border-emerald-200 text-emerald-700'
-                : 'bg-[#1a2b22] hover:bg-[#21382c] border-[#274634] text-emerald-300'
-            }`}
-            title="Cài đặt Cow IOC như ứng dụng"
-          >
-            <Download className="w-3.5 h-3.5" />
-            <span className="hidden sm:inline">Cài App</span>
           </button>
         )}
 
