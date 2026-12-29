@@ -3,6 +3,7 @@ services:
     build:
       context: ./web
       dockerfile: Dockerfile
+      network: host
     container_name: cow-monitoring-web
     restart: always
     ports:
