@@ -7,7 +7,15 @@ import {
   ChevronLeft, 
   ChevronRight,
   Grid2X2,
-  LayoutGrid
+  LayoutGrid,
+  Settings,
+  Power,
+  Sparkles,
+  Sliders,
+  Layers,
+  Cpu,
+  Eye,
+  EyeOff
 } from 'lucide-react';
 import { 
   VideoWallCamera, 
@@ -16,6 +24,15 @@ import {
   INITIAL_VIDEO_WALL_CAMERAS 
 } from '../data/videoWallData';
 import { Device } from '../types';
+import { aiUrl, camUrl, videoFeedUrl } from '../lib/apiConfig';
+import {
+  AiVisionConfig,
+  getStoredAiVisionConfig,
+  saveStoredAiVisionConfig,
+  AI_VISION_CONFIG_UPDATE_EVENT
+} from '../lib/settingsStore';
+import AiVisionSettingsModal from './AiVisionSettingsModal';
+
 
 interface VideoWallViewProps {
   devices?: Device[];
@@ -37,6 +54,105 @@ export default function VideoWallView({ onDispatchAction: _onDispatchAction, the
 
   // Focused camera modal
   const [focusedCamera, setFocusedCamera] = useState<VideoWallCamera | null>(null);
+
+  // Per-camera AI On/Off map
+  const [camAiEnabledMap, setCamAiEnabledMap] = useState<Record<string, boolean>>(() => {
+    try {
+      const saved = localStorage.getItem('videowall_cam_ai_enabled');
+      return saved ? JSON.parse(saved) : {};
+    } catch {
+      return {};
+    }
+  });
+
+  // AI Vision Configuration
+  const [aiConfig, setAiConfig] = useState<AiVisionConfig>(() => getStoredAiVisionConfig());
+  const [showAiSettingsModal, setShowAiSettingsModal] = useState<boolean>(false);
+  const [toastMsg, setToastMsg] = useState<string | null>(null);
+
+  // Sync AI vision config
+  useEffect(() => {
+    const handleConfigUpdate = (e: Event) => {
+      const customEvent = e as CustomEvent<AiVisionConfig>;
+      if (customEvent.detail) {
+        setAiConfig(customEvent.detail);
+      }
+    };
+    window.addEventListener(AI_VISION_CONFIG_UPDATE_EVENT, handleConfigUpdate);
+    return () => window.removeEventListener(AI_VISION_CONFIG_UPDATE_EVENT, handleConfigUpdate);
+  }, []);
+
+  const showToast = (msg: string) => {
+    setToastMsg(msg);
+    setTimeout(() => {
+      setToastMsg((prev) => (prev === msg ? null : prev));
+    }, 2500);
+  };
+
+  const isCurrentCamAiEnabled = focusedCamera ? (camAiEnabledMap[focusedCamera.id] ?? true) : true;
+
+  const toggleCurrentCamAi = () => {
+    if (!focusedCamera) return;
+    const nextVal = !isCurrentCamAiEnabled;
+    const updated = { ...camAiEnabledMap, [focusedCamera.id]: nextVal };
+    setCamAiEnabledMap(updated);
+    try {
+      localStorage.setItem('videowall_cam_ai_enabled', JSON.stringify(updated));
+    } catch {}
+    showToast(nextVal ? `✓ Đã BẬT AI cho ${focusedCamera.code} (YOLO26 + Pose)` : `○ Đã TẮT AI cho ${focusedCamera.code} (Camera RAW sạch)`);
+  };
+
+  const [aiStreamError, setAiStreamError] = useState(false);
+  const [streamRetryKey, setStreamRetryKey] = useState<number>(0);
+
+  const toggleQuickLayer = (layerKey: 'layerBox' | 'layerSkeleton' | 'layerEartag' | 'layerHealth') => {
+    const updated = { ...aiConfig, [layerKey]: !aiConfig[layerKey] };
+    setAiConfig(updated);
+    saveStoredAiVisionConfig(updated);
+    // Gửi trực tiếp sang PyTorch backend 8090
+    fetch(aiUrl('/api/settings'), {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        layer_box: updated.layerBox,
+        layer_skeleton: updated.layerSkeleton,
+        layer_eartag: updated.layerEartag,
+        layer_health: updated.layerHealth,
+        conf: updated.conf,
+        iou_filter_thresh: updated.iou
+      })
+    }).catch(() => {});
+  };
+
+  // Khi mở hoặc chuyển camera và AI đang BẬT:
+  // Tự động kết nối camera đó vào PyTorch AI Backend (Port 8090) để chạy nhận diện thật trên GPU RTX 5060 Ti
+  useEffect(() => {
+    if (!focusedCamera || !isCurrentCamAiEnabled) return;
+    setAiStreamError(false);
+    setStreamRetryKey(Date.now());
+
+    fetch(aiUrl('/api/camera/connect_tool'), {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        cam_code: focusedCamera.code,
+        stream_url: `http://127.0.0.1:8554/stream/${focusedCamera.code}`,
+        location: `${focusedCamera.barnName} · ${focusedCamera.sectionName}`
+      })
+    }).catch(() => {});
+  }, [focusedCamera?.id, isCurrentCamAiEnabled]);
+
+  // Live ticking real-time clock for authentic enterprise CCTV timestamp overlay
+  const [liveClock, setLiveClock] = useState<string>(() =>
+    new Date().toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit', second: '2-digit' })
+  );
+
+  useEffect(() => {
+    const timer = setInterval(() => {
+      setLiveClock(new Date().toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit', second: '2-digit' }));
+    }, 1000);
+    return () => clearInterval(timer);
+  }, []);
 
   // Filtered cameras
   const filteredCameras = useMemo(() => {
@@ -126,25 +242,40 @@ export default function VideoWallView({ onDispatchAction: _onDispatchAction, the
     return () => document.removeEventListener('fullscreenchange', handleFsChange);
   }, []);
 
-  // Lắng nghe phím ESC để đóng modal, mũi tên trái / phải để chuyển camera
+  // Lắng nghe phím ESC để đóng modal, mũi tên trái / phải để chuyển camera, A bật/tắt AI, S cài đặt AI
   useEffect(() => {
     if (!focusedCamera) return;
 
     const handleKeyDown = (e: KeyboardEvent) => {
+      if ((e.target as HTMLElement)?.tagName === 'INPUT' || (e.target as HTMLElement)?.tagName === 'TEXTAREA') return;
+
       if (e.key === 'Escape') {
-        setFocusedCamera(null);
+        if (showAiSettingsModal) {
+          setShowAiSettingsModal(false);
+        } else {
+          setFocusedCamera(null);
+        }
       } else if (e.key === 'ArrowLeft') {
         e.preventDefault();
         handlePrevCamera();
       } else if (e.key === 'ArrowRight') {
         e.preventDefault();
         handleNextCamera();
+      } else if (e.key === 'a' || e.key === 'A') {
+        e.preventDefault();
+        toggleCurrentCamAi();
+      } else if (e.key === 's' || e.key === 'S') {
+        e.preventDefault();
+        setShowAiSettingsModal(prev => !prev);
+      } else if (e.key === 'f' || e.key === 'F') {
+        e.preventDefault();
+        toggleNativeFullscreen();
       }
     };
 
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [focusedCamera, filteredCameras, currentFocusedIndex]);
+  }, [focusedCamera, filteredCameras, currentFocusedIndex, isCurrentCamAiEnabled, showAiSettingsModal]);
 
   return (
     <div className={`flex-1 flex flex-col h-full ${isLight ? 'bg-[#f0f2f5] text-slate-800' : 'bg-[#0a0a0c] text-white'} overflow-hidden select-none`}>
@@ -337,8 +468,32 @@ export default function VideoWallView({ onDispatchAction: _onDispatchAction, the
                       </span>
                     </div>
 
-                    {/* BADGE TRẠNG THÁI */}
-                    <div className="shrink-0 ml-2">
+                    {/* BADGE TRẠNG THÁI & NÚT AI */}
+                    <div className="shrink-0 ml-2 flex items-center gap-1.5">
+                      <button
+                        type="button"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          const current = camAiEnabledMap[cam.id] ?? true;
+                          const nextVal = !current;
+                          const updated = { ...camAiEnabledMap, [cam.id]: nextVal };
+                          setCamAiEnabledMap(updated);
+                          try {
+                            localStorage.setItem('videowall_cam_ai_enabled', JSON.stringify(updated));
+                          } catch {}
+                          showToast(nextVal ? `✓ Đã BẬT AI cho ${cam.code}` : `○ Đã TẮT AI cho ${cam.code}`);
+                        }}
+                        className={`px-1.5 py-0.5 rounded text-[10px] font-mono flex items-center gap-1 border transition cursor-pointer ${
+                          (camAiEnabledMap[cam.id] ?? true)
+                            ? (isLight ? 'bg-emerald-50 text-emerald-700 border-emerald-300 hover:bg-emerald-100' : 'bg-emerald-500/15 text-emerald-300 border-emerald-500/30 hover:bg-emerald-500/25')
+                            : (isLight ? 'bg-slate-100 text-slate-500 border-slate-200 hover:bg-slate-200' : 'bg-neutral-800 text-neutral-400 border-neutral-700 hover:bg-neutral-700')
+                        }`}
+                        title={(camAiEnabledMap[cam.id] ?? true) ? "AI đang BẬT. Nhấn để TẮT AI cho camera này" : "AI đang TẮT. Nhấn để BẬT AI cho camera này"}
+                      >
+                        <span className={`w-1 h-1 rounded-full ${(camAiEnabledMap[cam.id] ?? true) ? 'bg-emerald-400 animate-pulse' : 'bg-neutral-500'}`} />
+                        <span>{(camAiEnabledMap[cam.id] ?? true) ? 'AI' : 'RAW'}</span>
+                      </button>
+
                       {isCritical ? (
                         <span className="flex items-center gap-1 text-[11px] font-semibold text-red-500 bg-red-500/10 border border-red-500/30 px-2 py-0.5 rounded">
                           <span className="w-1.5 h-1.5 rounded-full bg-red-500 animate-pulse"></span>
@@ -358,17 +513,34 @@ export default function VideoWallView({ onDispatchAction: _onDispatchAction, the
                     </div>
                   </div>
 
-                  {/* KHUNG VIDEO CAMERA */}
+                  {/* KHUNG VIDEO CAMERA THỜI GIAN THỰC TỪ TOOL CAM (PORT 8554) */}
                   <div className="relative aspect-video bg-black overflow-hidden group">
+                    <img
+                      src={camUrl(`/stream/${cam.code}`)}
+                      alt={cam.name}
+                      className="w-full h-full object-cover select-none"
+                      onError={(e) => {
+                        // Fallback to local video if stream is offline
+                        (e.currentTarget as HTMLImageElement).style.display = 'none';
+                        const backupVid = document.getElementById(`backup_wall_${cam.id}`);
+                        if (backupVid) backupVid.style.display = 'block';
+                      }}
+                    />
                     <video
+                      id={`backup_wall_${cam.id}`}
                       src={cam.videoUrl}
                       poster={cam.videoUrl.replace('.mp4', '.jpg')}
                       autoPlay
                       loop
                       muted
                       playsInline
+                      style={{ display: 'none' }}
                       className="w-full h-full object-cover"
                     />
+                    <div className="absolute top-2 left-2 px-1.5 py-0.5 rounded bg-black/75 backdrop-blur-xs text-[9.5px] font-mono text-emerald-400 flex items-center gap-1 border border-emerald-500/30">
+                      <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse" />
+                      <span>LIVE CAM 8554</span>
+                    </div>
 
                     {/* Nút phóng to hiển thị khi hover */}
                     <div className="absolute inset-0 bg-black/30 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center pointer-events-none">
@@ -378,9 +550,9 @@ export default function VideoWallView({ onDispatchAction: _onDispatchAction, the
                       </span>
                     </div>
 
-                    {/* Nhãn thời gian góc dưới bên phải */}
+                    {/* Nhãn thời gian thực tế đang chạy */}
                     <div className="absolute bottom-1.5 right-1.5 bg-black/70 text-neutral-200 text-[10px] font-mono px-1.5 py-0.5 rounded">
-                      {cam.timestamp}
+                      {liveClock}
                     </div>
                   </div>
 
@@ -422,9 +594,13 @@ export default function VideoWallView({ onDispatchAction: _onDispatchAction, the
                   <h3 className={`text-base font-bold ${isLight ? 'text-slate-900' : 'text-white'} tracking-tight`}>
                     {focusedCamera.name}
                   </h3>
-                  <span className="text-[10px] font-mono uppercase bg-emerald-500/15 text-emerald-500 border border-emerald-500/30 px-1.5 py-0.5 rounded flex items-center gap-1 font-semibold">
-                    <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
-                    RTSP LIVE · 1080P
+                  <span className={`text-[10px] font-mono uppercase border px-1.5 py-0.5 rounded flex items-center gap-1 font-semibold ${
+                    isCurrentCamAiEnabled
+                      ? 'bg-emerald-500/15 text-emerald-400 border-emerald-500/30'
+                      : 'bg-neutral-800 text-neutral-400 border-neutral-700'
+                  }`}>
+                    <span className={`w-1.5 h-1.5 rounded-full ${isCurrentCamAiEnabled ? 'bg-emerald-500 animate-pulse' : 'bg-neutral-500'}`} />
+                    {isCurrentCamAiEnabled ? 'RTSP LIVE · 1080P · YOLO26 POSE' : 'RTSP LIVE · 1080P · RAW SẠCH'}
                   </span>
                 </div>
                 <p className={`text-xs ${isLight ? 'text-slate-500' : 'text-neutral-400'} mt-0.5`}>
@@ -433,7 +609,7 @@ export default function VideoWallView({ onDispatchAction: _onDispatchAction, the
               </div>
             </div>
 
-            <div className="flex items-center gap-3">
+            <div className="flex items-center gap-2 sm:gap-3">
               {/* Vị trí camera hiện tại / tổng số */}
               {currentFocusedIndex >= 0 && (
                 <div className={`hidden sm:flex items-center gap-1.5 text-xs font-mono ${isLight ? 'bg-slate-100 border-slate-200 text-slate-700' : 'bg-[#18191d] border-[#28292f] text-neutral-300'} border px-2.5 py-1 rounded`}>
@@ -445,38 +621,79 @@ export default function VideoWallView({ onDispatchAction: _onDispatchAction, the
               )}
 
               {/* Phím tắt gợi ý */}
-              <div className={`hidden lg:flex items-center gap-1.5 text-[11px] ${isLight ? 'text-slate-500 bg-slate-100 border-slate-200' : 'text-neutral-400 bg-[#16171b] border-[#232429]'} px-2.5 py-1 rounded border`}>
+              <div className={`hidden 2xl:flex items-center gap-1.5 text-[11px] ${isLight ? 'text-slate-500 bg-slate-100 border-slate-200' : 'text-neutral-400 bg-[#16171b] border-[#232429]'} px-2.5 py-1 rounded border`}>
                 <span>Phím:</span>
+                <kbd className="px-1 py-0.2 bg-black/30 border border-neutral-600 rounded text-neutral-200 font-mono text-[10px]">A</kbd>
+                <span>bật/tắt AI ·</span>
+                <kbd className="px-1 py-0.2 bg-black/30 border border-neutral-600 rounded text-neutral-200 font-mono text-[10px]">S</kbd>
+                <span>cài đặt ·</span>
                 <kbd className="px-1 py-0.2 bg-black/30 border border-neutral-600 rounded text-neutral-200 font-mono text-[10px]">←</kbd>
                 <kbd className="px-1 py-0.2 bg-black/30 border border-neutral-600 rounded text-neutral-200 font-mono text-[10px]">→</kbd>
-                <span>đổi cam ·</span>
-                <kbd className="px-1 py-0.2 bg-black/30 border border-neutral-600 rounded text-neutral-200 font-mono text-[10px]">ESC</kbd>
-                <span>thoát</span>
+                <span>đổi cam</span>
               </div>
 
               {/* Badge trạng thái */}
               {focusedCamera.status === 'critical' ? (
-                <span className="text-xs font-semibold text-red-500 bg-red-500/10 border border-red-500/30 px-3 py-1.5 rounded flex items-center gap-1.5">
+                <span className="text-xs font-semibold text-red-500 bg-red-500/10 border border-red-500/30 px-2.5 py-1.5 rounded flex items-center gap-1.5">
                   <span className="w-2 h-2 rounded-full bg-red-500 animate-pulse" />
                   BỆNH CẦN XỬ LÝ
                 </span>
               ) : focusedCamera.status === 'warning' ? (
-                <span className="text-xs font-semibold text-amber-600 bg-amber-500/10 border border-amber-500/30 px-3 py-1.5 rounded flex items-center gap-1.5">
+                <span className="text-xs font-semibold text-amber-600 bg-amber-500/10 border border-amber-500/30 px-2.5 py-1.5 rounded flex items-center gap-1.5">
                   <span className="w-2 h-2 rounded-full bg-amber-500" />
                   NGHI NGỜ THEO DÕI
                 </span>
               ) : (
-                <span className="text-xs text-emerald-600 bg-emerald-500/10 border border-emerald-500/30 px-3 py-1.5 rounded flex items-center gap-1.5">
+                <span className="text-xs text-emerald-600 bg-emerald-500/10 border border-emerald-500/30 px-2.5 py-1.5 rounded flex items-center gap-1.5">
                   <span className="w-2 h-2 rounded-full bg-emerald-500" />
                   HOẠT ĐỘNG BÌNH THƯỜNG
                 </span>
               )}
 
+              {/* 1. NÚT BẬT / TẮT AI CỦA CAMERA NÀY */}
+              <button
+                onClick={toggleCurrentCamAi}
+                className={`px-3 py-1.5 rounded-lg cursor-pointer transition-all flex items-center gap-2 text-xs font-mono font-bold border shadow-xs ${
+                  isCurrentCamAiEnabled
+                    ? (isLight
+                        ? 'bg-emerald-600 hover:bg-emerald-700 text-white border-emerald-700 shadow-emerald-500/20'
+                        : 'bg-emerald-500/20 hover:bg-emerald-500/30 text-emerald-300 border-emerald-500/40 shadow-[0_0_12px_rgba(16,185,129,0.25)]')
+                    : (isLight
+                        ? 'bg-slate-200 hover:bg-slate-300 text-slate-700 border-slate-300'
+                        : 'bg-[#202126] hover:bg-[#2c2d35] text-neutral-400 hover:text-neutral-200 border-[#32333b]')
+                }`}
+                title={isCurrentCamAiEnabled ? "Nhấn để TẮT AI (Chuyển sang luồng Camera RAW gốc) [Phím A]" : "Nhấn để BẬT AI (Hiển thị Bounding Box, Khung xương & Chẩn đoán) [Phím A]"}
+              >
+                <Power className={`w-3.5 h-3.5 ${isCurrentCamAiEnabled ? (isLight ? 'text-white' : 'text-emerald-400 animate-pulse') : 'text-neutral-400'}`} />
+                <span>{isCurrentCamAiEnabled ? 'AI: BẬT' : 'AI: TẮT'}</span>
+                <span className={`text-[9.5px] px-1 py-0.2 rounded font-sans uppercase font-bold ${
+                  isCurrentCamAiEnabled 
+                    ? (isLight ? 'bg-emerald-700 text-white' : 'bg-emerald-400/25 text-emerald-300')
+                    : 'bg-black/30 text-neutral-400'
+                }`}>
+                  {isCurrentCamAiEnabled ? 'YOLO26' : 'RAW'}
+                </span>
+              </button>
+
+              {/* 2. NÚT BÁNH RĂNG TÙY CHỈNH AI CỦA CAMERA NÀY */}
+              <button
+                onClick={() => setShowAiSettingsModal(true)}
+                className={`px-2.5 py-1.5 rounded-lg cursor-pointer transition-all flex items-center gap-1.5 text-xs font-medium border shadow-xs ${
+                  isLight
+                    ? 'bg-slate-100 hover:bg-slate-200 text-slate-800 border-slate-300'
+                    : 'bg-[#222329] hover:bg-[#32333b] border-[#34353f] text-neutral-200 hover:text-white'
+                }`}
+                title={`Cài đặt mô hình AI & thông số nhận diện cho camera ${focusedCamera.code} [Phím S]`}
+              >
+                <Settings className="w-4 h-4 text-amber-400 transition-transform hover:rotate-90 duration-300" />
+                <span className="hidden sm:inline font-mono font-semibold">Tùy Chỉnh AI</span>
+              </button>
+
               {/* Nút Toàn màn hình F11 */}
               <button
                 onClick={toggleNativeFullscreen}
                 className={`p-2 rounded-lg cursor-pointer ${isLight ? 'bg-slate-100 hover:bg-slate-200 border-slate-300 text-slate-700' : 'bg-[#222329] hover:bg-[#32333b] border-[#34353f] text-neutral-300 hover:text-white'} border transition-all flex items-center gap-1 text-xs`}
-                title={isNativeFullscreen ? "Thoát toàn màn hình trình duyệt" : "Toàn màn hình trình duyệt (F11)"}
+                title={isNativeFullscreen ? "Thoát toàn màn hình trình duyệt (F11)" : "Toàn màn hình trình duyệt (F11)"}
               >
                 {isNativeFullscreen ? <Minimize2 className="w-4 h-4" /> : <Maximize2 className="w-4 h-4" />}
                 <span className="hidden xl:inline">{isNativeFullscreen ? 'Thu nhỏ' : 'Toàn màn hình'}</span>
@@ -496,22 +713,139 @@ export default function VideoWallView({ onDispatchAction: _onDispatchAction, the
 
           {/* Modal Video Player: Chiếm toàn bộ không gian còn lại của màn hình */}
           <div className="flex-1 relative w-full h-full bg-black flex items-center justify-center overflow-hidden min-h-0">
-            <video
-              src={focusedCamera.videoUrl}
-              poster={focusedCamera.videoUrl.replace('.mp4', '.jpg')}
-              autoPlay
-              loop
-              muted
-              playsInline
-              controls
-              className="w-full h-full object-contain"
-            />
+            {isCurrentCamAiEnabled ? (
+              // LUỒNG AI THẬT: Xử lý trực tiếp trên GPU RTX 5060 Ti qua PyTorch Backend (Port 8090)
+              // Bounding box, Skeleton khung xương, Thẻ tai & Tracking được mô hình AI vẽ trực tiếp theo thời gian thực
+              aiStreamError ? (
+                <video
+                  src="/media/cow_ai_all_in_one_real.mp4"
+                  poster={focusedCamera.videoUrl.replace('.mp4', '.jpg')}
+                  autoPlay
+                  loop
+                  muted
+                  playsInline
+                  controls
+                  className="w-full h-full object-contain"
+                />
+              ) : (
+                <img
+                  key={`ai-stream-${focusedCamera.code}-${streamRetryKey}`}
+                  src={videoFeedUrl(`cam=${focusedCamera.code}&t=${streamRetryKey}`)}
+                  alt={`AI Realtime Stream - ${focusedCamera.name}`}
+                  className="w-full h-full object-contain select-none"
+                  onError={() => {
+                    console.warn(`[AI Stream] Lỗi kết nối luồng AI port 8090 cho ${focusedCamera.code}, chuyển sang fallback video.`);
+                    setAiStreamError(true);
+                  }}
+                />
+              )
+            ) : (
+              // LUỒNG CAMERA RAW GỐC: Phát sạch từ broadcaster 8554 (không vẽ bất kỳ lớp phủ AI nào)
+              <>
+                <img
+                  key={`raw-stream-${focusedCamera.code}`}
+                  src={camUrl(`/stream/${focusedCamera.code}`)}
+                  alt={focusedCamera.name}
+                  className="w-full h-full object-contain select-none"
+                  onError={(e) => {
+                    (e.currentTarget as HTMLImageElement).style.display = 'none';
+                    const backupModal = document.getElementById('backup_modal_raw');
+                    if (backupModal) backupModal.style.display = 'block';
+                  }}
+                />
+                <video
+                  id="backup_modal_raw"
+                  src={focusedCamera.videoUrl}
+                  poster={focusedCamera.videoUrl.replace('.mp4', '.jpg')}
+                  autoPlay
+                  loop
+                  muted
+                  playsInline
+                  controls
+                  style={{ display: 'none' }}
+                  className="w-full h-full object-contain"
+                />
+              </>
+            )}
+
+            {/* AI HUD Overlay khi AI BẬT */}
+            {isCurrentCamAiEnabled && (
+              <div className="absolute top-3 left-4 right-4 flex items-center justify-between pointer-events-auto z-10">
+                <div className="px-3 py-1.5 rounded-lg backdrop-blur-md bg-black/80 border border-emerald-500/40 text-xs font-mono text-white flex items-center gap-2 shadow-lg">
+                  <span className="w-2 h-2 rounded-full bg-emerald-400 animate-ping" />
+                  <span className="font-bold text-emerald-400">AI INFERENCE THẬT (GPU)</span>
+                  <span className="text-neutral-500">|</span>
+                  <span className="text-neutral-200 hidden sm:inline">YOLO26 + POSE v8.5</span>
+                  <span className="text-neutral-500 hidden sm:inline">|</span>
+                  <span className="text-neutral-300 hidden md:inline">RTX 5060 Ti</span>
+                  <span className="text-neutral-500 hidden sm:inline">|</span>
+                  <span className="text-amber-300 font-semibold">CONF: {(aiConfig.conf * 100).toFixed(0)}%</span>
+                  {aiStreamError && (
+                    <span className="ml-2 px-1.5 py-0.5 rounded bg-amber-500/20 text-amber-300 text-[10px] border border-amber-500/40">
+                      Fallback Video
+                    </span>
+                  )}
+                </div>
+
+                {/* Quick Layer Toggles Pill - Đồng bộ trực tiếp sang backend 8090 */}
+                <div className="flex items-center gap-1 px-2.5 py-1 rounded-lg backdrop-blur-md bg-black/80 border border-white/15 text-[11px] font-mono shadow-lg">
+                  <span className="text-neutral-400 mr-1 text-[10px] hidden sm:inline">LỚP AI:</span>
+                  <button
+                    onClick={() => toggleQuickLayer('layerBox')}
+                    className={`px-2 py-0.5 rounded cursor-pointer transition text-xs ${aiConfig.layerBox ? 'bg-emerald-500/30 text-emerald-300 font-bold border border-emerald-500/50' : 'text-neutral-400 hover:text-white border border-transparent'}`}
+                    title="Bật/Tắt Khung Bounding Box (YOLO26)"
+                  >
+                    Box
+                  </button>
+                  <button
+                    onClick={() => toggleQuickLayer('layerSkeleton')}
+                    className={`px-2 py-0.5 rounded cursor-pointer transition text-xs ${aiConfig.layerSkeleton ? 'bg-emerald-500/30 text-emerald-300 font-bold border border-emerald-500/50' : 'text-neutral-400 hover:text-white border border-transparent'}`}
+                    title="Bật/Tắt Khung Xương 18 Khớp (YOLO-Pose)"
+                  >
+                    Pose
+                  </button>
+                  <button
+                    onClick={() => toggleQuickLayer('layerEartag')}
+                    className={`px-2 py-0.5 rounded cursor-pointer transition text-xs ${aiConfig.layerEartag ? 'bg-emerald-500/30 text-emerald-300 font-bold border border-emerald-500/50' : 'text-neutral-400 hover:text-white border border-transparent'}`}
+                    title="Bật/Tắt Nhận Diện Số Tai RFID"
+                  >
+                    Thẻ Tai
+                  </button>
+                  <button
+                    onClick={() => toggleQuickLayer('layerHealth')}
+                    className={`px-2 py-0.5 rounded cursor-pointer transition text-xs ${aiConfig.layerHealth ? 'bg-emerald-500/30 text-emerald-300 font-bold border border-emerald-500/50' : 'text-neutral-400 hover:text-white border border-transparent'}`}
+                    title="Bật/Tắt Chẩn Đoán Bệnh & Thân Nhiệt"
+                  >
+                    Bệnh
+                  </button>
+                  <button
+                    onClick={() => setShowAiSettingsModal(true)}
+                    className="p-1 rounded hover:bg-white/15 text-amber-400 hover:text-amber-300 transition cursor-pointer ml-1 border border-amber-500/30"
+                    title={`Mở toàn bộ bảng tùy chỉnh AI cho ${focusedCamera.code} [Phím S]`}
+                  >
+                    <Sliders className="w-3.5 h-3.5" />
+                  </button>
+                </div>
+              </div>
+            )}
+
+            {/* When AI is OFF: Clean RAW Camera Banner */}
+            {!isCurrentCamAiEnabled && (
+              <div className="absolute top-3 left-4 pointer-events-none z-10">
+                <div className="px-3 py-1.5 rounded-lg backdrop-blur-md bg-black/80 border border-white/20 text-xs font-mono text-neutral-300 flex items-center gap-2 shadow-lg">
+                  <span className="w-2 h-2 rounded-full bg-neutral-400" />
+                  <span className="font-semibold text-white">CAMERA RAW GỐC SẠCH</span>
+                  <span className="text-neutral-500">|</span>
+                  <span className="text-neutral-400 hidden sm:inline">ĐÃ TẮT TOÀN BỘ LỚP PHỦ AI · CHẾ ĐỘ GIÁM SÁT GỐC</span>
+                </div>
+              </div>
+            )}
 
             {/* Phím điều hướng Prev / Next Cam to rõ nằm 2 bên lề */}
             <button
               onClick={handlePrevCamera}
               title="Camera trước (Phím mũi tên trái ←)"
-              className="absolute left-4 top-1/2 -translate-y-1/2 p-3.5 bg-black/70 hover:bg-black/95 text-white/80 hover:text-white rounded-full border border-white/20 hover:border-white/40 backdrop-blur-md transition-all hover:scale-110 active:scale-95 shadow-2xl group cursor-pointer"
+              className="absolute left-4 top-1/2 -translate-y-1/2 p-3.5 bg-black/70 hover:bg-black/95 text-white/80 hover:text-white rounded-full border border-white/20 hover:border-white/40 backdrop-blur-md transition-all hover:scale-110 active:scale-95 shadow-2xl group cursor-pointer z-20"
             >
               <ChevronLeft className="w-8 h-8 transition-transform group-hover:-translate-x-0.5" />
             </button>
@@ -519,7 +853,7 @@ export default function VideoWallView({ onDispatchAction: _onDispatchAction, the
             <button
               onClick={handleNextCamera}
               title="Camera kế tiếp (Phím mũi tên phải →)"
-              className="absolute right-4 top-1/2 -translate-y-1/2 p-3.5 bg-black/70 hover:bg-black/95 text-white/80 hover:text-white rounded-full border border-white/20 hover:border-white/40 backdrop-blur-md transition-all hover:scale-110 active:scale-95 shadow-2xl group cursor-pointer"
+              className="absolute right-4 top-1/2 -translate-y-1/2 p-3.5 bg-black/70 hover:bg-black/95 text-white/80 hover:text-white rounded-full border border-white/20 hover:border-white/40 backdrop-blur-md transition-all hover:scale-110 active:scale-95 shadow-2xl group cursor-pointer z-20"
             >
               <ChevronRight className="w-8 h-8 transition-transform group-hover:translate-x-0.5" />
             </button>
@@ -529,23 +863,50 @@ export default function VideoWallView({ onDispatchAction: _onDispatchAction, the
           <div className={`px-5 py-2.5 ${isLight ? 'bg-white/95 border-slate-200 text-slate-800' : 'bg-[#121316]/95 border-[#24252a] text-neutral-300'} border-t flex flex-wrap items-center justify-between gap-3 text-xs z-10 backdrop-blur-md shrink-0 shadow-lg`}>
             <div className="flex items-center gap-3">
               <span className={`font-semibold ${isLight ? 'text-slate-600' : 'text-neutral-400'}`}>Phát hiện AI:</span>
-              {focusedCamera.alertNote ? (
-                <span className={focusedCamera.status === 'critical' ? (isLight ? 'text-red-700 font-bold' : 'text-red-400 font-semibold') : (isLight ? 'text-amber-700 font-bold' : 'text-amber-400 font-semibold')}>
-                  {focusedCamera.cowTag ? `[Bò #${focusedCamera.cowTag}] ` : ''}{focusedCamera.alertNote}
-                </span>
+              {isCurrentCamAiEnabled ? (
+                focusedCamera.alertNote ? (
+                  <span className={focusedCamera.status === 'critical' ? (isLight ? 'text-red-700 font-bold' : 'text-red-400 font-semibold') : (isLight ? 'text-amber-700 font-bold' : 'text-amber-400 font-semibold')}>
+                    {focusedCamera.cowTag ? `[Bò #${focusedCamera.cowTag}] ` : ''}{focusedCamera.alertNote}
+                  </span>
+                ) : (
+                  <span className={isLight ? 'text-emerald-700 font-medium' : 'text-emerald-400 font-medium'}>
+                    Khu vực bình thường, đàn bò di chuyển và sinh hoạt ổn định (Đã bật nhận diện AI).
+                  </span>
+                )
               ) : (
-                <span className={isLight ? 'text-emerald-700 font-medium' : 'text-emerald-400 font-medium'}>
-                  Khu vực bình thường, đàn bò di chuyển và sinh hoạt ổn định.
+                <span className="text-neutral-400 italic">
+                  Chế độ Camera RAW (Đang tắt hiển thị chẩn đoán AI).
                 </span>
               )}
             </div>
 
             <div className={`flex items-center gap-4 ${isLight ? 'text-slate-500' : 'text-neutral-400'} font-mono text-[11px]`}>
-              <span>Ghi nhận: <strong className={isLight ? 'text-slate-800' : 'text-neutral-200'}>{focusedCamera.timestamp}</strong></span>
+              <span>Trực tiếp: <strong className={isLight ? 'text-slate-800' : 'text-neutral-200'}>{liveClock}</strong></span>
               <span className="hidden sm:inline">|</span>
               <span className="hidden sm:inline">Chuẩn nén: <strong className={isLight ? 'text-slate-800' : 'text-neutral-200'}>H.264 / 30 FPS</strong></span>
             </div>
           </div>
+        </div>
+      )}
+
+      {/* AI Vision Settings Modal cho Camera đang chọn */}
+      {showAiSettingsModal && focusedCamera && (
+        <AiVisionSettingsModal
+          isOpen={showAiSettingsModal}
+          onClose={() => setShowAiSettingsModal(false)}
+          config={aiConfig}
+          onUpdateConfig={(newCfg) => setAiConfig(newCfg)}
+          theme={theme}
+          cameraCode={focusedCamera.code}
+          cameraName={focusedCamera.name}
+        />
+      )}
+
+      {/* Floating Action Toast Notification */}
+      {toastMsg && (
+        <div className="fixed bottom-6 right-6 z-[60] px-4 py-2.5 rounded-xl bg-[#141418]/95 backdrop-blur-xl border border-white/20 text-white text-xs font-mono shadow-2xl flex items-center gap-2 animate-in fade-in slide-in-from-bottom-2">
+          <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse" />
+          <span>{toastMsg}</span>
         </div>
       )}
     </div>

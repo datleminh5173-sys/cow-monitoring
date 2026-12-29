@@ -27,6 +27,7 @@ import {
   DEFAULT_AI_VISION_CONFIG,
   saveStoredAiVisionConfig
 } from '../lib/settingsStore';
+import { aiUrl } from '../lib/apiConfig';
 
 interface AiVisionSettingsModalProps {
   isOpen: boolean;
@@ -34,6 +35,8 @@ interface AiVisionSettingsModalProps {
   config: AiVisionConfig;
   onUpdateConfig: (newCfg: AiVisionConfig) => void;
   theme?: 'dark' | 'light';
+  cameraCode?: string;
+  cameraName?: string;
 }
 
 export default function AiVisionSettingsModal({
@@ -41,7 +44,9 @@ export default function AiVisionSettingsModal({
   onClose,
   config,
   onUpdateConfig,
-  theme
+  theme,
+  cameraCode,
+  cameraName
 }: AiVisionSettingsModalProps) {
   const isLight = theme === 'light' || (typeof document !== 'undefined' && document.documentElement.classList.contains('theme-light'));
   const [activeTab, setActiveTab] = useState<'mode' | 'video' | 'layers' | 'params'>('mode');
@@ -54,7 +59,7 @@ export default function AiVisionSettingsModal({
     setLocalCfg(updated);
     onUpdateConfig(updated);
     saveStoredAiVisionConfig(updated);
-    fetch('http://localhost:8090/api/settings', {
+    fetch(aiUrl('/api/settings'), {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
@@ -89,7 +94,7 @@ export default function AiVisionSettingsModal({
     setLocalCfg(updated);
     onUpdateConfig(updated);
     saveStoredAiVisionConfig(updated);
-    fetch('http://localhost:8090/api/settings', {
+    fetch(aiUrl('/api/settings'), {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
@@ -238,14 +243,17 @@ export default function AiVisionSettingsModal({
             <div>
               <div className="flex items-center gap-2">
                 <h2 className="text-sm sm:text-base font-bold text-white font-mono tracking-wide uppercase">
-                  TÙY CHỈNH THỊ GIÁC AI & PIPELINE 4-IN-1 HYBRID
+                  {cameraCode ? `TÙY CHỈNH AI · ${cameraCode} ${cameraName ? `(${cameraName})` : ''}` : 'TÙY CHỈNH THỊ GIÁC AI & PIPELINE 4-IN-1 HYBRID'}
                 </h2>
                 <span className="px-2 py-0.5 rounded text-[10px] font-mono font-bold bg-emerald-500/20 text-emerald-300 border border-emerald-500/40">
-                  LIVE VISION
+                  {cameraCode ? 'CAMERA TARGET' : 'LIVE VISION'}
                 </span>
               </div>
               <p className="text-[11px] text-neutral-400 font-mono">
-                Đồng bộ 1:1 với cấu hình lõi <code className="text-emerald-300">src/live_stream/config.py</code> · RTX GPU
+                {cameraCode 
+                  ? `Cấu hình thuật toán suy luận, ngưỡng độ tin cậy & các lớp hiển thị cho camera ${cameraCode}`
+                  : <>Đồng bộ 1:1 với cấu hình lõi <code className="text-emerald-300">src/live_stream/config.py</code> · RTX GPU</>
+                }
               </p>
             </div>
           </div>

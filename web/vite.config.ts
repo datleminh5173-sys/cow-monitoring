@@ -2,6 +2,43 @@ import { defineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
 import tailwindcss from '@tailwindcss/vite';
 import { VitePWA } from 'vite-plugin-pwa';
+import { execSync } from 'node:child_process';
+
+function tailscaleBannerPlugin() {
+  return {
+    name: 'tailscale-public-banner',
+    configureServer(server: any) {
+      const origPrintUrls = server.printUrls.bind(server);
+      server.printUrls = () => {
+        origPrintUrls();
+        try {
+          const raw = execSync('tailscale funnel status --json', {
+            encoding: 'utf-8',
+            stdio: ['ignore', 'pipe', 'ignore'],
+            timeout: 2500,
+          });
+          const cfg = JSON.parse(raw);
+          const allowFunnel = cfg?.AllowFunnel || {};
+          const web = cfg?.Web || {};
+          const publicHosts = Object.keys(allowFunnel).filter((host) => {
+            if (!allowFunnel[host]) return false;
+            const proxy = web?.[host]?.Handlers?.['/']?.Proxy || '';
+            return /:5174(\b|\/)/.test(proxy);
+          });
+          const targetHost = publicHosts[0];
+          if (targetHost) {
+            const cleanHost = targetHost.replace(/:443$/, '');
+            const url = `https://${cleanHost}/`;
+            console.log(`  \x1b[32m➜\x1b[0m  \x1b[1mPublic:\x1b[0m  \x1b[36m${url}\x1b[0m`);
+            console.log(`  \x1b[32m➜\x1b[0m  \x1b[1mAdmin:\x1b[0m   \x1b[33m${url}?admin=1\x1b[0m`);
+          }
+        } catch {
+          // Tailscale not available or funnel off; skip silently
+        }
+      };
+    },
+  };
+}
 
 function sumoRealtimeSyncPlugin() {
   let clients: any[] = [];
@@ -113,6 +150,7 @@ export default defineConfig({
     react(),
     tailwindcss(),
     sumoRealtimeSyncPlugin(),
+    tailscaleBannerPlugin(),
     VitePWA({
       registerType: 'autoUpdate',
       injectRegister: 'auto',
@@ -209,6 +247,43 @@ export default defineConfig({
     port: 5174,
     host: true,
     allowedHosts: true,
+    proxy: {
+      '/ai-api': {
+        target: 'http://127.0.0.1:8090',
+        changeOrigin: true,
+        rewrite: (p) => p.replace(/^\/ai-api/, ''),
+      },
+      '/cam-api': {
+        target: 'http://127.0.0.1:8554',
+        changeOrigin: true,
+        rewrite: (p) => p.replace(/^\/cam-api/, ''),
+      },
+      '/video_feed': {
+        target: 'http://127.0.0.1:8090',
+        changeOrigin: true,
+      },
+    },
+  },
+  preview: {
+    port: 5174,
+    host: true,
+    allowedHosts: true,
+    proxy: {
+      '/ai-api': {
+        target: 'http://127.0.0.1:8090',
+        changeOrigin: true,
+        rewrite: (p) => p.replace(/^\/ai-api/, ''),
+      },
+      '/cam-api': {
+        target: 'http://127.0.0.1:8554',
+        changeOrigin: true,
+        rewrite: (p) => p.replace(/^\/cam-api/, ''),
+      },
+      '/video_feed': {
+        target: 'http://127.0.0.1:8090',
+        changeOrigin: true,
+      },
+    },
   },
   build: {
     chunkSizeWarningLimit: 1000,

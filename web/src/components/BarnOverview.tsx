@@ -60,6 +60,7 @@ import {
   RealAiCowDetection,
   RealAiSystemInfo
 } from '../lib/realAiService';
+import { camUrl, videoFeedUrl } from '../lib/apiConfig';
 
 // Vị trí cố định tối ưu chống chồng đè tuyệt đối cho thẻ cảnh báo bò bệnh tại chuồng vắt
 const MILKING_ALERT_BADGE_POS: Record<string, { x: number; y: number }> = {
@@ -79,68 +80,6 @@ interface CowKeypoint {
   isAlert?: boolean;
 }
 
-interface CowSkeletonData {
-  keypoints: CowKeypoint[];
-  bones: [number, number][];
-}
-
-const computeCowSkeleton = (cow: DetectedCow | any): CowSkeletonData => {
-  if (cow.keypoints && Array.isArray(cow.keypoints) && cow.keypoints.length >= 14) {
-    const bones: [number, number][] = [
-      [0, 1], [1, 2], [2, 3], [3, 4], [4, 5], [5, 6], [6, 7], [7, 8],
-      [4, 9], [9, 10],
-      [4, 11], [11, 12],
-      [6, 13], [13, 14],
-      [7, 15], [15, 16], [16, 17]
-    ];
-    return {
-      keypoints: cow.keypoints.map((kp: any, idx: number) => ({
-        id: kp.id || `kp-${idx}`,
-        name: kp.name || `Khớp ${idx}`,
-        x: kp.x,
-        y: kp.y,
-        isAlert: kp.isAlert || (cow.severity === 'critical' && (idx === 5 || idx === 16 || idx === 17))
-      })),
-      bones
-    };
-  }
-
-  const { x, y, w, h } = cow.boxCoords;
-  const isLame = cow.conditionType === 'lameness';
-  const isCritLame = isLame && cow.severity === 'critical';
-  const spineArchY = isCritLame ? y + h * 0.20 : y + h * 0.27;
-
-  const keypoints: CowKeypoint[] = [
-    { id: 'kp-0', name: 'Mũi', x: x + w * 0.12, y: y + h * 0.44 },
-    { id: 'kp-1', name: 'Trán', x: x + w * 0.18, y: y + h * 0.35 },
-    { id: 'kp-2', name: 'Tai', x: x + w * 0.22, y: y + h * 0.28 },
-    { id: 'kp-3', name: 'Cổ', x: x + w * 0.28, y: y + h * 0.33 },
-    { id: 'kp-4', name: 'Vai', x: x + w * 0.40, y: y + h * 0.27 },
-    { id: 'kp-5', name: 'Sống Lưng', x: x + w * 0.58, y: spineArchY, isAlert: isCritLame },
-    { id: 'kp-6', name: 'Hông', x: x + w * 0.74, y: y + h * 0.28 },
-    { id: 'kp-7', name: 'Mông', x: x + w * 0.86, y: y + h * 0.31 },
-    { id: 'kp-8', name: 'Đuôi', x: x + w * 0.92, y: y + h * 0.45 },
-    { id: 'kp-9', name: 'Gối T.Trái', x: x + w * 0.39, y: y + h * 0.62 },
-    { id: 'kp-10', name: 'Móng T.Trái', x: x + w * 0.38, y: y + h * 0.96 },
-    { id: 'kp-11', name: 'Gối T.Phải', x: x + w * 0.46, y: y + h * 0.64 },
-    { id: 'kp-12', name: 'Móng T.Phải', x: x + w * 0.45, y: y + h * 0.96 },
-    { id: 'kp-13', name: 'Gối S.Trái', x: x + w * 0.78, y: y + h * 0.60 },
-    { id: 'kp-14', name: 'Móng S.Trái', x: x + w * 0.79, y: y + h * 0.96 },
-    { id: 'kp-15', name: 'Háng S.Phải', x: x + w * 0.85, y: y + h * 0.46 },
-    { id: 'kp-16', name: 'Gót S.Phải', x: x + w * 0.87, y: y + h * 0.70, isAlert: isCritLame },
-    { id: 'kp-17', name: 'Móng S.Phải', x: x + w * 0.88, y: isCritLame ? y + h * 0.88 : y + h * 0.96, isAlert: isCritLame },
-  ];
-
-  const bones: [number, number][] = [
-    [0, 1], [1, 2], [2, 3], [3, 4], [4, 5], [5, 6], [6, 7], [7, 8],
-    [4, 9], [9, 10],
-    [4, 11], [11, 12],
-    [6, 13], [13, 14],
-    [7, 15], [15, 16], [16, 17]
-  ];
-
-  return { keypoints, bones };
-};
 
 interface BarnOverviewProps {
   initialType?: BarnType;
@@ -255,6 +194,8 @@ export default function BarnOverview({ initialType = 'housing', lockType = false
   const [isAiAutoTrack, setIsAiAutoTrack] = useState<boolean>(true);
   const [aiVideoTime, setAiVideoTime] = useState<number>(0);
   const [isAiVideoPlaying, setIsAiVideoPlaying] = useState<boolean>(true);
+  const [aiStreamError, setAiStreamError] = useState<boolean>(false);
+  const [aiStreamKey, setAiStreamKey] = useState<number>(Date.now());
   const aiVideoRef = useRef<HTMLVideoElement | null>(null);
   const mainCamVideoRef = useRef<HTMLVideoElement | null>(null);
   const camStripRef = useRef<HTMLDivElement | null>(null);
@@ -299,6 +240,7 @@ export default function BarnOverview({ initialType = 'housing', lockType = false
     // Live sync parameters to PyTorch CUDA Inference Server (Port 8090)
     realAiService.updateConfig({
       mode: updated.mode,
+      view_mode: updated.viewMode || 'overlay',
       conf: updated.conf,
       iou_filter_thresh: updated.iou,
       layer_box: updated.layerBox,
@@ -316,7 +258,9 @@ export default function BarnOverview({ initialType = 'housing', lockType = false
 
   useEffect(() => {
     const unsub = realAiService.subscribe(() => {
-      setIsRealAiConnected(realAiService.getIsConnected());
+      const conn = realAiService.getIsConnected();
+      setIsRealAiConnected(conn);
+      if (conn) setAiStreamError(false);
       setRealSystemInfo(realAiService.getSystemInfo());
       setRealDetections(realAiService.getLatestDetections());
     });
@@ -326,9 +270,11 @@ export default function BarnOverview({ initialType = 'housing', lockType = false
   // When camera changes, switch live video feed on Python server
   useEffect(() => {
     if (selectedCam) {
-      realAiService.switchVideoSource(selectedCam.code);
+      realAiService.switchVideoSource(selectedCam.code || selectedCam.id);
+      setAiStreamError(false);
+      setAiStreamKey(Date.now());
     }
-  }, [selectedCam?.code]);
+  }, [selectedCam?.code, selectedCam?.id]);
 
   // Action toast state for vet dispatch and sorting gate
   const [toastMsg, setToastMsg] = useState<string | null>(null);
@@ -412,9 +358,23 @@ export default function BarnOverview({ initialType = 'housing', lockType = false
   }, [allCameras, barnType, barnNumber]);
 
   // Filter cameras according to current barn type and barn number
-  // If no custom camera matches the specific barn number, fall back to matching barnType
+  // Dynamically map cameras to current barnNumber so each barn 01-05 has distinct camera identities
   const barnCameras = allCameras.filter(c => c.barnType === barnType && c.barnNumber === barnNumber);
-  const activeCameras = barnCameras.length > 0 ? barnCameras : allCameras.filter(c => c.barnType === barnType);
+  const activeCameras = React.useMemo(() => {
+    if (barnCameras.length > 0) return barnCameras;
+    return allCameras.filter(c => c.barnType === barnType).map(c => {
+      if (barnNumber === '01') return c;
+      const numMatch = c.code.match(/\d+/);
+      const numStr = numMatch ? numMatch[0].padStart(2, '0') : '01';
+      return {
+        ...c,
+        id: `${c.id}-b${barnNumber}`,
+        barnNumber: barnNumber,
+        code: `B${barnNumber}-CAM ${numStr}`,
+        name: `${c.name.split('·')[0].trim()} · Dãy ${barnNumber}`
+      };
+    });
+  }, [allCameras, barnType, barnNumber, barnCameras]);
 
   const handleSaveName = () => {
     if (tempName.trim()) {
@@ -475,7 +435,39 @@ export default function BarnOverview({ initialType = 'housing', lockType = false
 
   const defaultCowsInCam = getCowsForCamera(selectedCam.id, selectedCam.code);
   const cowsInCam: (DetectedCow | any)[] = (isRealAiConnected && realDetections.length > 0)
-    ? realDetections
+    ? realDetections.map((d, i) => {
+        const isSick = d.severity === 'critical';
+        const isWarn = d.severity === 'warning';
+        const cTitle = isSick
+          ? 'Què Chân Sau (Khập Khiễng)'
+          : isWarn
+          ? 'Dáng Đi Nghi Ngờ (Sprecher 2.0)'
+          : 'Sức Khỏe Ổn Định';
+        const cDetail = isSick
+          ? `Gù lưng khi bước · Nghi viêm kẽ móng hoặc dập móng chân sau`
+          : isWarn
+          ? `Bước đi hơi lệch · Theo dõi thêm ca trực tiếp theo`
+          : 'Dáng đi bình thường, nhịp bước đều đặn';
+        const part = isSick
+          ? 'Chi sau (Nghi tổn thương móng)'
+          : isWarn
+          ? 'Khớp chân sau'
+          : 'Khung xương 18 khớp ổn định';
+
+        return {
+          ...d,
+          id: d.cowId || d.id,
+          codeIndex: d.codeIndex || (i + 1),
+          detectionTag: `Bò #${d.codeIndex || (i + 1)} [${isSick ? 'BỆNH' : isWarn ? 'NGHI NGỜ' : 'ỔN ĐỊNH'}]`,
+          conditionTitle: d.alertNote && d.alertNote !== 'Bình thường' ? d.alertNote : cTitle,
+          conditionDetail: cDetail,
+          affectedPartLabel: part,
+          bodyTemp: d.bodyTemp || 38.5,
+          locomotionScore: d.locomotionScore !== undefined ? d.locomotionScore : (isSick ? 3.0 : isWarn ? 2.0 : 0.0),
+          zoomScale: 2.8,
+          startTime: 0.0
+        };
+      })
     : defaultCowsInCam;
   const activeCow = (cowsInCam.find((c: any) => c.id === selectedCowId) || cowsInCam[0]) as any;
 
@@ -573,14 +565,14 @@ export default function BarnOverview({ initialType = 'housing', lockType = false
 
   const handleBarnNumberChange = (num: string) => {
     setBarnNumber(num);
-    const barnCams = allCameras.filter(c => c.barnType === barnType && c.barnNumber === num);
-    const nextCam = barnCams[0] || activeCameras[0];
-    if (nextCam) setSelectedCam(nextCam);
     setHoveredCam(null);
     setHoveredZone(null);
     setIsEditingName(false);
     const newKey = `${barnType}-${num}`;
-    setTempName(barnNames[newKey] || (barnType === 'housing' ? `Chuồng Nuôi ${num} (166m x 33.3m)` : `Chuồng Vắt Sữa ${num}`));
+    const defaultName = barnType === 'housing' 
+      ? `Chuồng Nuôi ${num} (166m x 33.3m)` 
+      : (num === '01' ? 'Khu Vắt Sữa · Ca 1 (04:30)' : num === '02' ? 'Khu Vắt Sữa · Ca 2 (11:30)' : 'Khu Vắt Sữa · Ca 3 (17:30)');
+    setTempName(barnNames[newKey] || defaultName);
   };
 
   // Helper to compute optical radius for radial gradient
@@ -2670,8 +2662,9 @@ export default function BarnOverview({ initialType = 'housing', lockType = false
                 )}
               </div>
               <div className="flex items-center gap-1.5 shrink-0">
-                <span className={`px-2 py-0.5 rounded text-[10px] font-mono font-bold border ${isLight ? "bg-slate-200 text-slate-800 border-slate-300" : "bg-white/10 text-neutral-300 border-white/10"}`}>
-                  CAM GỐC (RAW RTSP)
+                <span className={`px-2 py-0.5 rounded text-[10px] font-mono font-bold border flex items-center gap-1 ${isLight ? "bg-emerald-50 text-emerald-800 border-emerald-300" : "bg-emerald-500/15 text-emerald-400 border-emerald-500/30"}`}>
+                  <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse" />
+                  <span>TOOL CAM (PORT 8554)</span>
                 </span>
                 <button
                   onClick={() => setIsMuted(!isMuted)}
@@ -2688,25 +2681,34 @@ export default function BarnOverview({ initialType = 'housing', lockType = false
 
               {/* Video Player chuẩn CCTV công nghiệp với Overlay Bounding Box tương tác */}
               <div className="relative flex-1 bg-black flex items-center justify-center overflow-hidden min-h-[220px]">
-                {(selectedCam.streamUrl?.includes(':8090') || selectedCam.id === 'real-broadcast-cam') ? (
-                  <img
-                    src="http://localhost:8090/video_feed"
-                    alt="Live AI Stream"
-                    className="w-full h-full object-contain"
-                  />
-                ) : (
+                {/* 1. Ưu tiên luồng trực tiếp thời gian thực từ Tool Cam (Port 8554) */}
+                <img
+                  key={selectedCam.id + '_stream_raw'}
+                  src={camUrl(`/stream/${(selectedCam.code || selectedCam.id).replace(/\s+/g, '-')}`)}
+                  alt={`Tool Cam Stream ${selectedCam.code}`}
+                  className={`w-full h-full object-cover transition-opacity duration-300 ${
+                    aiConfig.viewMode === 'black_canvas' ? 'filter contrast-125 brightness-90' : 'opacity-100'
+                  }`}
+                  onError={(e) => {
+                    // Fallback to local mp4 video if tool cam stream fails
+                    (e.currentTarget as HTMLImageElement).style.display = 'none';
+                    const videoEl = document.getElementById(`backup_vid_${selectedCam.id}`);
+                    if (videoEl) videoEl.style.display = 'block';
+                  }}
+                />
                 <video
+                  id={`backup_vid_${selectedCam.id}`}
                   ref={mainCamVideoRef}
-                  key={selectedCam.id + selectedCam.streamUrl}
-                  src={selectedCam.streamUrl}
+                  key={selectedCam.id + (selectedCam.streamUrl || realAiService.getPublicVideoUrl(selectedCam.code || selectedCam.id))}
+                  src={selectedCam.streamUrl || realAiService.getPublicVideoUrl(selectedCam.code || selectedCam.id)}
                   autoPlay
                   loop
                   muted={isMuted}
                   playsInline
+                  style={{ display: 'none' }}
                   onTimeUpdate={(e) => {
                     const t = e.currentTarget.currentTime;
                     setAiVideoTime(t);
-                    // Đồng bộ thời gian phát chuẩn khung hình với luồng AI ở Cột 3
                     if (aiVideoRef.current && Math.abs(aiVideoRef.current.currentTime - t) > 0.3) {
                       aiVideoRef.current.currentTime = t;
                     }
@@ -2715,7 +2717,6 @@ export default function BarnOverview({ initialType = 'housing', lockType = false
                     aiConfig.viewMode === 'black_canvas' ? 'filter contrast-125 brightness-90' : 'opacity-100'
                   }`}
                 />
-                )}
 
               {/* Offline Overlay if Camera Disconnected */}
               {(selectedCam.status === 'offline' || selectedCam.status === 'error') && (
@@ -3013,257 +3014,50 @@ export default function BarnOverview({ initialType = 'housing', lockType = false
 
             {/* Khung Video AI Toàn Cảnh (Chính Camera đó đã qua AI) */}
             <div className="relative flex-1 bg-black flex items-center justify-center overflow-hidden min-h-[180px]">
-              <video
-                ref={aiVideoRef}
-                key={selectedCam.id + selectedCam.streamUrl}
-                src={selectedCam.streamUrl}
-                autoPlay
-                loop
-                muted
-                playsInline
-                onTimeUpdate={(e) => setAiVideoTime(e.currentTarget.currentTime)}
-                style={{
-                  width: '100%',
-                  height: '100%',
-                  objectFit: 'cover',
-                  transformOrigin: `${focal.x}% ${focal.y}%`,
-                  transform: `scale(${aiZoomLevel})`,
-                  transition: 'transform 0.4s cubic-bezier(0.16, 1, 0.3, 1), transform-origin 0.25s ease-out',
-                  willChange: 'transform, transform-origin'
-                }}
-              />
-
-              {/* LỚP PHỦ AI SVG ĐẦY ĐỦ: Bounding Box + Khung Xương 18 Khớp + Sức Khỏe */}
               {isCamAiActive ? (
-                <svg
-                  className="absolute inset-0 w-full h-full pointer-events-none z-10"
-                  viewBox="0 0 100 100"
-                  preserveAspectRatio="none"
-                >
-                  {/* Vùng Máng Ăn TMR (khi layerMask bật) */}
-                  {aiConfig.layerMask && (
-                    <polygon
-                      points="0,78 100,78 100,100 0,100"
-                      fill="rgba(16, 185, 129, 0.08)"
-                      stroke="rgba(16, 185, 129, 0.35)"
-                      strokeDasharray="2,2"
-                      strokeWidth="0.4"
+                aiStreamError ? (
+                  <div className="relative w-full h-full flex flex-col items-center justify-center bg-slate-950 text-neutral-400 p-4 text-center">
+                    <video
+                      ref={aiVideoRef}
+                      key={selectedCam.id + (selectedCam.streamUrl || realAiService.getPublicVideoUrl(selectedCam.code || selectedCam.id))}
+                      src={selectedCam.streamUrl || realAiService.getPublicVideoUrl(selectedCam.code || selectedCam.id)}
+                      autoPlay
+                      loop
+                      muted
+                      playsInline
+                      className="w-full h-full object-cover opacity-50"
                     />
-                  )}
-
-                  {/* Vòng lặp vẽ AI cho từng con bò trong tầm quét của camera */}
-                  {cowsInCam.map((cow, cIdx) => {
-                    const isSelected = activeCow?.id === cow.id;
-                    const { x, y, w, h } = cow.boxCoords;
-                    const skel = computeCowSkeleton(cow);
-                    const codeNum = cow.codeIndex || (cIdx + 1);
-
-                    const boxColor = cow.severity === 'critical'
-                      ? '#f43f5e'
-                      : cow.severity === 'warning'
-                      ? '#f59e0b'
-                      : '#10b981';
-
-                    const boxBg = isSelected
-                      ? (cow.severity === 'critical' ? 'rgba(244,63,94,0.14)' : 'rgba(16,185,129,0.10)')
-                      : 'rgba(0,0,0,0.12)';
-
-                    return (
-                      <g key={cow.id} className="transition-all duration-200">
-                        {/* 1. LỚP KHUNG XƯƠNG 18 KHỚP (POSE SKELETON) */}
-                        {aiConfig.layerSkeleton && (
-                          <g opacity={isSelected ? 1.0 : 0.85}>
-                            {/* Các đoạn xương nối 18 khớp */}
-                            {skel.bones.map(([idxA, idxB], bIdx) => {
-                              const pA = skel.keypoints[idxA];
-                              const pB = skel.keypoints[idxB];
-                              const isBoneAlert = pA.isAlert || pB.isAlert;
-
-                              return (
-                                <line
-                                  key={`bone-${cow.id}-${bIdx}`}
-                                  x1={`${pA.x}%`}
-                                  y1={`${pA.y}%`}
-                                  x2={`${pB.x}%`}
-                                  y2={`${pB.y}%`}
-                                  stroke={isBoneAlert ? '#f43f5e' : (isSelected ? '#34d399' : '#10b981')}
-                                  strokeWidth={isBoneAlert ? '0.75' : (isSelected ? '0.55' : '0.4')}
-                                  strokeLinecap="round"
-                                />
-                              );
-                            })}
-
-                            {/* 18 Khớp xương tròn */}
-                            {skel.keypoints.map((kp) => (
-                              <g key={`kp-${cow.id}-${kp.id}`}>
-                                {kp.isAlert ? (
-                                  <>
-                                    <circle
-                                      cx={`${kp.x}%`}
-                                      cy={`${kp.y}%`}
-                                      r="1.4"
-                                      fill="#f43f5e"
-                                      opacity="0.95"
-                                    />
-                                    <circle
-                                      cx={`${kp.x}%`}
-                                      cy={`${kp.y}%`}
-                                      r="2.5"
-                                      fill="none"
-                                      stroke="#f43f5e"
-                                      strokeWidth="0.35"
-                                      strokeDasharray="0.8,0.8"
-                                    />
-                                  </>
-                                ) : (
-                                  <circle
-                                    cx={`${kp.x}%`}
-                                    cy={`${kp.y}%`}
-                                    r={isSelected ? '0.65' : '0.45'}
-                                    fill="#10b981"
-                                    stroke="#ffffff"
-                                    strokeWidth="0.18"
-                                  />
-                                )}
-                              </g>
-                            ))}
-
-                            {/* Callout cảnh báo gù lưng trên con bò què */}
-                            {skel.keypoints[5].isAlert && isSelected && (
-                              <g>
-                                <rect
-                                  x={`${skel.keypoints[5].x - 6}%`}
-                                  y={`${skel.keypoints[5].y - 5.5}%`}
-                                  width="14%"
-                                  height="3.8%"
-                                  rx="0.6"
-                                  fill="rgba(244,63,94,0.92)"
-                                />
-                                <text
-                                  x={`${skel.keypoints[5].x + 1}%`}
-                                  y={`${skel.keypoints[5].y - 2.8}%`}
-                                  textAnchor="middle"
-                                  fill="#ffffff"
-                                  fontSize="2.1"
-                                  fontFamily="ui-monospace, monospace"
-                                  fontWeight="bold"
-                                >
-                                  GÙ LƯNG 152°
-                                </text>
-                              </g>
-                            )}
-
-                            {/* Callout cảnh báo móng chân đau */}
-                            {skel.keypoints[17].isAlert && isSelected && (
-                              <g>
-                                <rect
-                                  x={`${skel.keypoints[17].x - 8}%`}
-                                  y={`${skel.keypoints[17].y - 5.5}%`}
-                                  width="18%"
-                                  height="3.8%"
-                                  rx="0.6"
-                                  fill="rgba(239,68,68,0.95)"
-                                />
-                                <text
-                                  x={`${skel.keypoints[17].x + 1}%`}
-                                  y={`${skel.keypoints[17].y - 2.8}%`}
-                                  textAnchor="middle"
-                                  fill="#ffffff"
-                                  fontSize="2.0"
-                                  fontFamily="ui-monospace, monospace"
-                                  fontWeight="bold"
-                                >
-                                  TỔN THƯƠNG MÓNG
-                                </text>
-                              </g>
-                            )}
-                          </g>
-                        )}
-
-                        {/* 2. LỚP BOUNDING BOX NHẬN DIỆN */}
-                        {aiConfig.layerBox && (
-                          <>
-                            {/* Khung viền BBox */}
-                            <rect
-                              x={`${x}%`}
-                              y={`${y}%`}
-                              width={`${w}%`}
-                              height={`${h}%`}
-                              fill={boxBg}
-                              stroke={boxColor}
-                              strokeWidth={isSelected ? '0.75' : '0.45'}
-                              rx="0.8"
-                            />
-
-                            {/* 4 Góc CAD Brackets nếu con bò đang được chọn */}
-                            {isSelected && (
-                              <g stroke={boxColor} strokeWidth="0.9" fill="none">
-                                <path d={`M ${x + 1.5} ${y} L ${x} ${y} L ${x} ${y + 2.5}`} />
-                                <path d={`M ${x + w - 1.5} ${y} L ${x + w} ${y} L ${x + w} ${y + 2.5}`} />
-                                <path d={`M ${x} ${y + h - 2.5} L ${x} ${y + h} L ${x + 1.5} ${y + h}`} />
-                                <path d={`M ${x + w} ${y + h - 2.5} L ${x + w} ${y + h} L ${x + w - 1.5} ${y + h}`} />
-                              </g>
-                            )}
-
-                            {/* Header Tag trên đầu con bò (dùng native SVG để không vỡ font) */}
-                            {aiConfig.layerHealth && (
-                              <g>
-                                <rect
-                                  x={`${x}%`}
-                                  y={`${Math.max(1, y - 4.5)}%`}
-                                  width={`${Math.max(w * 0.95, 18)}%`}
-                                  height="4.2%"
-                                  rx="0.8"
-                                  fill={boxColor}
-                                  opacity="0.95"
-                                />
-                                <text
-                                  x={`${x + 1}%`}
-                                  y={`${Math.max(1, y - 4.5) + 3.0}%`}
-                                  fill="#ffffff"
-                                  fontSize="2.3"
-                                  fontFamily="ui-monospace, monospace"
-                                  fontWeight="bold"
-                                >
-                                  {`MÃ 0${codeNum} #${cow.id} · ${cow.severity === 'critical' ? 'BỆNH' : cow.severity === 'warning' ? 'NGHI' : 'ỔN'}`}
-                                </text>
-
-                                {/* Tag thông số sức khỏe phụ nếu con bò đang chọn */}
-                                {isSelected && (
-                                  <g>
-                                    <rect
-                                      x={`${x}%`}
-                                      y={`${y + 0.8}%`}
-                                      width={`${Math.max(w * 0.85, 17)}%`}
-                                      height="3.8%"
-                                      rx="0.6"
-                                      fill="rgba(0,0,0,0.85)"
-                                      stroke={boxColor}
-                                      strokeWidth="0.25"
-                                    />
-                                    <text
-                                      x={`${x + 1}%`}
-                                      y={`${y + 3.4}%`}
-                                      fill="#6ee7b7"
-                                      fontSize="2.0"
-                                      fontFamily="ui-monospace, monospace"
-                                      fontWeight="bold"
-                                    >
-                                      {`Sprecher ${cow.locomotionScore} · ${cow.bodyTemp}°C`}
-                                    </text>
-                                  </g>
-                                )}
-                              </g>
-                            )}
-                          </>
-                        )}
-                      </g>
-                    );
-                  })}
-                </svg>
+                    <div className="absolute inset-0 flex flex-col items-center justify-center bg-black/75 backdrop-blur-xs p-4">
+                      <AlertTriangle className="w-8 h-8 text-amber-400 mb-2 animate-bounce" />
+                      <div className="text-xs font-mono font-bold text-white mb-1">MÁY CHỦ AI BACKEND ĐANG KHỞI ĐỘNG</div>
+                      <div className="text-[11px] text-neutral-300 max-w-xs">Đang kết nối luồng PyTorch CUDA 13.0 (Port 8090). Vui lòng đợi trong giây lát...</div>
+                      <button
+                        onClick={() => setAiStreamError(false)}
+                        className="mt-3 px-3 py-1 bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-mono rounded cursor-pointer transition-colors"
+                      >
+                        Thử kết nối lại
+                      </button>
+                    </div>
+                  </div>
+                ) : (
+                  <img
+                    key={selectedCam.id + '_' + aiStreamKey}
+                    src={videoFeedUrl(`cam=${selectedCam.code}&t=${aiStreamKey}`)}
+                    alt="Live AI Vision PyTorch CUDA"
+                    className="w-full h-full object-contain"
+                    style={{
+                      transformOrigin: `${focal.x}% ${focal.y}%`,
+                      transform: `scale(${aiZoomLevel})`,
+                      transition: 'transform 0.4s cubic-bezier(0.16, 1, 0.3, 1), transform-origin 0.25s ease-out',
+                      willChange: 'transform, transform-origin'
+                    }}
+                    onError={() => setAiStreamError(true)}
+                    onLoad={() => setAiStreamError(false)}
+                  />
+                )
               ) : (
                 /* MÀN HÌNH AI ĐÃ TẮT */
-                <div className="absolute inset-0 z-20 bg-black/75 backdrop-blur-[2px] flex flex-col items-center justify-center p-4 text-center">
+                <div className="absolute inset-0 z-20 bg-black/85 backdrop-blur-[2px] flex flex-col items-center justify-center p-4 text-center">
                   <div className="w-12 h-12 rounded-xl bg-neutral-800/80 border border-neutral-700 flex items-center justify-center mb-2.5">
                     <Power className="w-5 h-5 text-neutral-400" />
                   </div>

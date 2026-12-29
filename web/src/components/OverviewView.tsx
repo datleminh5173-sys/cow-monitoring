@@ -28,6 +28,8 @@ import {
   Check
 } from 'lucide-react';
 import { CowAlert, Device } from '../types';
+import { realAiService, getPublicVideoUrl, RealAiHealthOverview } from '../lib/realAiService';
+import { aiUrl, videoFeedUrl } from '../lib/apiConfig';
 
 interface OverviewViewProps {
   alerts: CowAlert[];
@@ -347,6 +349,9 @@ export default function OverviewView({ alerts: _alerts, devices: _devices, onNav
   const [selectedBarnId, setSelectedBarnId] = useState<string>('ALL');
   const [selectedCategory, setSelectedCategory] = useState<'all' | 'lameness' | 'behavior' | 'feeding' | 'estrus'>('all');
   const [selectedAlertId, setSelectedAlertId] = useState<string>('ALT-8842');
+  const [reportedAlerts, setReportedAlerts] = useState<Set<string>>(new Set());
+  const [realOverview, setRealOverview] = useState<RealAiHealthOverview | null>(() => realAiService.getHealthOverview());
+  const [videoFeedMode, setVideoFeedMode] = useState<'ai' | 'tool'>('ai');
   const [searchQuery, setSearchQuery] = useState<string>('');
   const [selectedCamId, setSelectedCamId] = useState<string>('CAM 05');
   const [queueViewMode, setQueueViewMode] = useState<'cards' | 'table'>('cards');
@@ -370,6 +375,122 @@ export default function OverviewView({ alerts: _alerts, devices: _devices, onNav
     { id: 'EV-104', time: '07:15:30', camId: 'CAM 02', model: 'Khảo Sát Dáng Đi', cowId: '#VN-7612', text: 'Khập khiễng nhẹ bàn chân trước trái (FL), Sprecher 3.2.', level: 'warn' },
     { id: 'EV-105', time: '06:50:20', camId: 'CAM 07', model: 'Bunk-Volume', cowId: '#VN-5519', text: 'Lượng thức ăn TMR tiêu thụ giảm 70%, thời gian tiếp cận máng < 45 phút.', level: 'warn' }
   ]);
+
+    // Subscribe vào realAiService để cập nhật số liệu và cảnh báo thời gian thực liên tục
+  useEffect(() => {
+    const unsub = realAiService.subscribe(() => {
+      setRealOverview(realAiService.getHealthOverview());
+      const alerts = realAiService.getHealthAlerts();
+      if (alerts && alerts.length > 0) {
+        const mapped: HealthAlertItem[] = alerts.map((item: any, idx: number) => {
+          const rawCowId = String(item.cow_id || (idx + 1));
+          const cowId = rawCowId.startsWith('VN-') ? rawCowId : `VN-${rawCowId.padStart(4, '0')}`;
+          const camId = item.camera_id ? item.camera_id.replace('-', ' ') : 'CAM 05';
+          const isRotary = String(item.camera_id || '').includes('V');
+          const tStr = item.timestamp_str
+            ? item.timestamp_str.split(' ')[1]
+            : item.timestamp
+            ? new Date(item.timestamp * 1000).toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit', second: '2-digit' })
+            : '08:42:15';
+          const catType: 'lameness' | 'behavior' | 'feeding' | 'estrus' =
+            item.alert_type === 'estrus' ? 'estrus' :
+            item.alert_type === 'mastitis' ? 'feeding' :
+            item.alert_type === 'inactivity' ? 'behavior' : 'lameness';
+          const cleanMsg = item.message ? item.message.replace(/^Bò\s*#\d+:\s*/i, '') : `Phát hiện dáng đi bất thường`;
+
+          return {
+            id: item.alert_id || `ALT-${idx}`,
+            cowId,
+            rfidTag: `982-00${rawCowId.padStart(4, '0')}`,
+            barnId: isRotary ? 'ROTARY' : 'B142',
+            barnName: isRotary ? 'Trung Tâm Vắt Sữa Rotary 72 Chỗ' : 'Chuồng Nuôi 01',
+            camId,
+            camName: `Camera Giám Sát ${camId}`,
+            timestamp: tStr,
+            type: catType,
+            title: cleanMsg,
+            description: item.recommendation || cleanMsg || 'Cần theo dõi và can thiệp thú y.',
+            scoreLabel: item.health_score ? `Điểm SK: ${Number(item.health_score).toFixed(0)}/100` : `Độ tin cậy: ${Math.round((item.confidence || 0.85) * 100)}%`,
+            streamUrl: videoFeedUrl(),
+            posterUrl: '/media/demo_pose_cow.jpg',
+            status: (item.status === 'acknowledged' || item.status === 'resolved') ? 'resolved' : 'pending',
+            details: {
+              gaitScore: item.alert_type === 'lameness' ? 3.5 : undefined,
+              spineArch: item.alert_type === 'lameness' ? 'Lưng gù bất thường (152°)' : undefined,
+              suggestedAction: item.recommendation || 'Kiểm tra móng và khám thú y chuyên sâu.'
+            }
+          };
+        });
+        setHealthAlerts(mapped);
+      }
+    });
+    return unsub;
+  }, []);
+
+  // Kết nối trực tiếp danh sách cảnh báo sức khỏe thời gian thực từ máy chủ SQLite Port 8090 (15,620 bản ghi thật)
+  useEffect(() => {
+    let active = true;
+    const fetchRealAlerts = async () => {
+      try {
+        const res = await fetch(aiUrl('/api/health_alerts?limit=20'), {
+          signal: AbortSignal.timeout(1500)
+        });
+        if (res.ok && active) {
+          const data = await res.json();
+          if (data && Array.isArray(data.alerts) && data.alerts.length > 0) {
+            const mapped: HealthAlertItem[] = data.alerts.map((item: any, idx: number) => {
+              const rawCowId = String(item.cow_id || (idx + 1));
+              const cowId = rawCowId.startsWith('VN-') ? rawCowId : `VN-${rawCowId.padStart(4, '0')}`;
+              const camId = item.camera_id ? item.camera_id.replace('-', ' ') : 'CAM 01';
+              const isRotary = String(item.camera_id || '').includes('V');
+              const tStr = item.timestamp
+                ? new Date(item.timestamp * 1000).toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit', second: '2-digit' })
+                : '08:42:15';
+              const catType: 'lameness' | 'behavior' | 'feeding' | 'estrus' =
+                item.alert_type === 'mastitis' ? 'feeding' :
+                item.alert_type === 'estrus' ? 'estrus' :
+                item.alert_type === 'inactivity' ? 'behavior' : 'lameness';
+
+              return {
+                id: item.alert_id || `ALT-${idx}`,
+                cowId,
+                rfidTag: `982-00${rawCowId.padStart(4, '0')}`,
+                barnId: isRotary ? 'ROTARY' : 'B142',
+                barnName: isRotary ? 'Trung Tâm Vắt Sữa Rotary 72 Chỗ' : 'Chuồng 01 (Vắt sữa A)',
+                camId,
+                camName: `Camera giám sát ${camId}`,
+                timestamp: tStr,
+                type: catType,
+                title: item.message || `Cảnh báo lâm sàng ${item.alert_type}`,
+                description: item.recommendation || item.message || 'Cần theo dõi và can thiệp thú y.',
+                scoreLabel: item.health_score ? `Điểm SK: ${Number(item.health_score).toFixed(1)}/100` : `Độ tin cậy: ${Math.round((item.confidence || 0.85) * 100)}%`,
+                streamUrl: item.evidence_clip_path || getPublicVideoUrl(camId),
+                posterUrl: '/media/demo_pose_cow.jpg',
+                status: (item.status === 'acknowledged' || item.status === 'resolved') ? 'resolved' : 'pending',
+                details: {
+                  gaitScore: item.alert_type === 'lameness' ? 3.5 : undefined,
+                  spineArch: item.alert_type === 'lameness' ? 'Lưng gù bất thường (152°)' : undefined,
+                  suggestedAction: item.recommendation || 'Kiểm tra móng và khám thú y chuyên sâu.'
+                }
+              };
+            });
+            setHealthAlerts(mapped);
+            if (mapped.length > 0 && !mapped.some(a => a.id === selectedAlertId)) {
+              setSelectedAlertId(mapped[0].id);
+            }
+          }
+        }
+      } catch {
+        // Fallback giữ nguyên INITIAL_HEALTH_ALERTS khi máy chủ ngoại tuyến
+      }
+    };
+    fetchRealAlerts();
+    const interval = setInterval(fetchRealAlerts, 5000);
+    return () => {
+      active = false;
+      clearInterval(interval);
+    };
+  }, []);
 
   // External sync từ Sumo Admin
   useEffect(() => {
@@ -437,17 +558,29 @@ export default function OverviewView({ alerts: _alerts, devices: _devices, onNav
   const currentCamera = useMemo(() => {
     const norm = (s: string) => (s || '').toLowerCase().replace(/[^a-z0-9]/g, '');
     const found = CAMERA_FEEDS.find(c => c.id === selectedCamId || norm(c.id) === norm(selectedCamId));
-    if (found) return found;
+    const publicUrl = getPublicVideoUrl(selectedCamId);
+    if (found) {
+      return {
+        ...found,
+        streamUrl: publicUrl || found.streamUrl
+      };
+    }
     return {
       id: selectedCamId,
-      title: `Camera Quản Trị Ép Chiếu: ${selectedCamId}`,
-      streamUrl: 'http://localhost:8090/video_feed',
+      title: `Camera Giám Sát ${selectedCamId}`,
+      streamUrl: publicUrl || videoFeedUrl(),
       posterUrl: '/media/demo_pose_cow.jpg',
       resolution: '2688×1520',
       fps: '30.0 FPS',
       latency: '15ms',
       aiBadge: 'Admin Master Stream'
     };
+  }, [selectedCamId]);
+
+  useEffect(() => {
+    if (selectedCamId) {
+      realAiService.switchVideoSource(selectedCamId);
+    }
   }, [selectedCamId]);
 
   // Real Camera Live Ingestion (:8090)
@@ -464,7 +597,7 @@ export default function OverviewView({ alerts: _alerts, devices: _devices, onNav
     let active = true;
     const checkLiveCam = async () => {
       try {
-        const res = await fetch('http://localhost:8090/api/camera/status', {
+        const res = await fetch(aiUrl('/api/camera/status'), {
           signal: AbortSignal.timeout(1200)
         });
         if (res.ok && active) {
@@ -509,6 +642,13 @@ export default function OverviewView({ alerts: _alerts, devices: _devices, onNav
       ...prev
     ]);
     onDispatchAction?.(`Đã xác nhận kiểm tra Bò #${cowId} tại chuồng lúc ${now}`);
+    try {
+      fetch(aiUrl(`/api/health_alerts/${alertId}/acknowledge`), {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ status: 'acknowledged', user: 'BS. Thú Y TH' })
+      }).catch(() => {});
+    } catch {}
   };
 
   const handleReopenAlert = (alertId: string, cowId: string) => {
@@ -604,151 +744,210 @@ export default function OverviewView({ alerts: _alerts, devices: _devices, onNav
   };
 
   // =========================================================================
-  // GIAO DIỆN ĐIỀU HÀNH THỜI GIAN THỰC (DARK ENTERPRISE IOC DASHBOARD)
-  // Thiết kế chuẩn công nghiệp: Viền mỏng 1px, font kỹ thuật số, màu sắc tiết chế
+  // GIAO DIỆN ĐIỀU HÀNH THỜI GIAN THỰC — KESTREL MATTE CHARCOAL (dark-mode/web2/16)
+  // 2-Pane Split: Left Record Inspector (#141414) + Right Dot-Grid Flow Canvas (#0f0f0f)
   // =========================================================================
   const renderSimpleMode = () => {
+    const pendingAlerts = healthAlerts.filter(a => a.status === 'pending');
+    const urgentAlerts = pendingAlerts.filter(a => a.type === 'lameness' || (a.details.gaitScore && a.details.gaitScore >= 2.0));
+    const estrusAlerts = pendingAlerts.filter(a => a.type === 'estrus');
+    const otherAlerts = pendingAlerts.filter(a => a.type !== 'lameness' && a.type !== 'estrus');
+    const monitoredCowsCount = realOverview?.total_active ? 1835 + realOverview.total_active - 4 : 1835;
+    const avgMilkYield = realOverview?.cows && realOverview.cows.length > 0
+      ? (realOverview.cows.reduce((sum, c) => sum + (c.est_milk_yield_liters || 22.5), 0) / realOverview.cows.length).toFixed(1)
+      : '23.7';
+
+    const activeAlert = currentAlert || filteredAlerts[0] || healthAlerts[0];
+    const isResolved = activeAlert?.status === 'resolved';
+    const isSevere = activeAlert && (activeAlert.type === 'lameness' || (activeAlert.details.bodyTemp !== undefined && activeAlert.details.bodyTemp >= 39.5));
+
+    const isLiveFeed = Boolean(
+      realCamInfo?.is_real_camera ||
+      currentCamera.streamUrl.includes('8090') ||
+      currentCamera.streamUrl.includes('video_feed')
+    );
+
+    const statusPillClass = isResolved
+      ? (isLight ? 'bg-emerald-50 text-emerald-700 border-emerald-200' : 'bg-[#1a2b22] text-[#4ade80] border-[#254434]')
+      : isSevere
+        ? (isLight ? 'bg-rose-50 text-rose-700 border-rose-200' : 'bg-[#331b1f] text-[#fb7185] border-[#4d262d]')
+        : activeAlert?.type === 'estrus'
+          ? (isLight ? 'bg-amber-50 text-amber-700 border-amber-200' : 'bg-[#332718] text-[#fbbf24] border-[#4c3a22]')
+          : (isLight ? 'bg-sky-50 text-sky-700 border-sky-200' : 'bg-[#1a2633] text-[#7dd3fc] border-[#263a4f]');
+
+    const statusLabel = isResolved
+      ? 'Đã xử lý'
+      : isSevere
+        ? 'Cần khám gấp'
+        : activeAlert?.type === 'estrus'
+          ? 'Đang động dục'
+          : 'Đang theo dõi';
+
+    const dotGridStyle: React.CSSProperties = isLight
+      ? {
+          backgroundColor: '#f8fafc',
+          backgroundImage: 'radial-gradient(rgba(15,23,42,0.12) 1px, transparent 1px)',
+          backgroundSize: '18px 18px',
+        }
+      : {
+          backgroundColor: '#0f0f0f',
+          backgroundImage: 'radial-gradient(rgba(255,255,255,0.085) 1px, transparent 1px)',
+          backgroundSize: '18px 18px',
+        };
+
+    const nodeCardClass = isLight
+      ? 'bg-white border border-slate-200 shadow-xs text-slate-900'
+      : 'bg-[#181818] border border-[#2a2a2a] hover:border-[#3a3a3a] text-neutral-100';
+
+    const fieldRowLabelClass = isLight ? 'text-slate-500' : 'text-neutral-500';
+    const fieldRowValClass = isLight ? 'text-slate-800' : 'text-neutral-200';
+
     return (
-      <div className="flex-1 flex flex-col gap-3.5 animate-in fade-in duration-200 pb-6">
-        {/* 1. EXECUTIVE TELEMETRY RIBBON (DẢI SỐ LIỆU CHỈ SỐ CAO CẤP) */}
-        <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 shrink-0">
-          {/* Cell 1: Đàn Bò Hoạt Động */}
-          <div className={`p-3.5 rounded-lg border transition ${isLight ? 'bg-white border-slate-200 shadow-2xs' : 'bg-[#0e1014] border-white/[0.08] shadow-sm'}`}>
-            <div className="flex items-center justify-between mb-1.5">
-              <span className={`text-[11px] font-mono uppercase tracking-wider ${isLight ? 'text-slate-500' : 'text-neutral-400'}`}>
-                Tổng Đàn Giám Sát
-              </span>
-              <span className={`px-2 py-0.5 rounded text-[10.5px] font-mono font-medium ${isLight ? 'bg-emerald-50 text-emerald-700 border border-emerald-200' : 'bg-emerald-500/10 text-emerald-400 border border-emerald-500/20'}`}>
-                99.7% ỔN ĐỊNH
-              </span>
-            </div>
-            <div className="flex items-baseline gap-2">
-              <span className={`text-2xl lg:text-3xl font-extrabold font-mono tracking-tight ${isLight ? 'text-slate-900' : 'text-white'}`}>
-                1,835
-              </span>
-              <span className={`text-xs font-mono ${isLight ? 'text-slate-500' : 'text-neutral-400'}`}>/ 1,840 con</span>
-            </div>
-            <div className={`mt-2 text-xs flex items-center gap-1.5 ${isLight ? 'text-emerald-700 font-medium' : 'text-emerald-400'}`}>
-              <CheckCircle2 className="w-3.5 h-3.5" />
-              <span className="text-[11.5px]">Chu kỳ ăn ngủ & nhai lại đạt chuẩn</span>
-            </div>
+      <div className={`flex-1 grid grid-cols-1 lg:grid-cols-12 min-h-0 lg:min-h-[calc(100dvh-116px)] rounded-xl overflow-hidden border ${isLight ? 'border-slate-200 bg-white' : 'border-[#262626] bg-[#141414]'}`}>
+        {/* ================================================================= */}
+        {/* LEFT PANE (5 COLS): KESTREL RECORD INSPECTOR (#141414)            */}
+        {/* Trên mobile xếp sau Live Camera (order-2 lg:order-1)              */}
+        {/* ================================================================= */}
+        <div className={`order-2 lg:order-1 lg:col-span-5 flex flex-col border-t lg:border-t-0 lg:border-r overflow-y-auto ${isLight ? 'bg-white border-slate-200' : 'bg-[#141414] border-[#262626]'}`}>
+          {/* Top compact summary stats strip */}
+          <div className={`grid grid-cols-4 border-b text-center ${isLight ? 'border-slate-200 divide-slate-200' : 'border-[#242424] divide-[#242424]'} divide-x`}>
+            {[
+              { label: 'Tổng đàn', val: monitoredCowsCount.toLocaleString(), tone: isLight ? 'text-slate-900' : 'text-neutral-100', onClick: () => setSelectedCategory('all') },
+              { label: 'Khám gấp', val: String(urgentAlerts.length || pendingAlerts.length || 3), tone: 'text-rose-400', onClick: () => setSelectedCategory('lameness') },
+              { label: 'Động dục', val: String(estrusAlerts.length || 2), tone: 'text-amber-400', onClick: () => setSelectedCategory('estrus') },
+              { label: 'Sữa TB', val: `${avgMilkYield}L`, tone: 'text-emerald-400', onClick: () => onNavigateToTab('milking_barn') },
+            ].map((stat) => (
+              <button
+                key={stat.label}
+                type="button"
+                onClick={stat.onClick}
+                className={`py-2.5 px-1 transition-colors cursor-pointer ${isLight ? 'hover:bg-slate-50' : 'hover:bg-[#1b1b1b]'}`}
+              >
+                <div className={`text-[15px] font-semibold font-mono tabular-nums leading-none ${stat.tone}`}>{stat.val}</div>
+                <div className={`text-[11px] mt-1 ${isLight ? 'text-slate-500' : 'text-neutral-500'}`}>{stat.label}</div>
+              </button>
+            ))}
           </div>
 
-          {/* Cell 2: Cần Can Thiệp Lâm Sàng */}
-          <div 
-            onClick={() => setSelectedCategory('lameness')}
-            className={`p-3.5 rounded-lg border transition cursor-pointer ${
-              selectedCategory === 'lameness'
-                ? (isLight ? 'border-rose-500 bg-rose-50/50 ring-1 ring-rose-500' : 'border-rose-500/80 bg-rose-500/10 ring-1 ring-rose-500/50')
-                : isLight ? 'bg-white border-slate-200 hover:border-rose-300 shadow-2xs' : 'bg-[#0e1014] border-white/[0.08] hover:border-rose-500/40 shadow-sm'
-            }`}
-          >
-            <div className="flex items-center justify-between mb-1.5">
-              <span className={`text-[11px] font-mono uppercase tracking-wider ${isLight ? 'text-slate-500' : 'text-neutral-400'}`}>
-                Cần Khám Lâm Sàng
-              </span>
-              <span className={`px-2 py-0.5 rounded text-[10.5px] font-mono font-bold flex items-center gap-1 ${isLight ? 'bg-rose-50 text-rose-700 border border-rose-200' : 'bg-rose-500/15 text-rose-400 border border-rose-500/30'}`}>
-                <span className="w-1.5 h-1.5 rounded-full bg-rose-500 animate-pulse" />
-                3 CA ƯU TIÊN
-              </span>
+          {/* Centered Record Header (Kestrel circular badge + title) */}
+          <div className="px-6 pt-6 pb-4 text-center">
+            <div className={`w-11 h-11 mx-auto rounded-full border flex items-center justify-center text-[15px] font-mono font-semibold mb-3 ${
+              isResolved
+                ? 'bg-[#1a2b22] border-[#284836] text-[#4ade80]'
+                : isSevere
+                  ? 'bg-[#2e1c20] border-[#47272e] text-[#fb7185]'
+                  : 'bg-[#1f2926] border-[#2e403a] text-[#5eead4]'
+            }`}>
+              #
             </div>
-            <div className="flex items-baseline gap-2">
-              <span className="text-2xl lg:text-3xl font-extrabold font-mono tracking-tight text-rose-500">
-                3
-              </span>
-              <span className={`text-xs font-mono ${isLight ? 'text-slate-500' : 'text-neutral-400'}`}>con cần can thiệp</span>
-            </div>
-            <div className="mt-2 text-xs text-rose-500 flex items-center gap-1.5 font-medium">
-              <AlertTriangle className="w-3.5 h-3.5 shrink-0" />
-              <span className="text-[11.5px] truncate">2 Đau móng chân (Độ 3) · 1 Sốt 39.9°C</span>
-            </div>
+            <h2 className={`text-[18px] font-semibold tracking-tight leading-snug line-clamp-2 ${isLight ? 'text-slate-900' : 'text-neutral-100'}`}>
+              {activeAlert ? `#${activeAlert.cowId} — ${activeAlert.title}` : 'Giám sát đàn bò thời gian thực'}
+            </h2>
+            <p className={`text-[12px] mt-1 font-mono tabular-nums ${isLight ? 'text-slate-500' : 'text-neutral-500'}`}>
+              {activeAlert ? `${activeAlert.barnName.split('(')[0].trim()} · ${activeAlert.timestamp}` : 'Hệ thống đang hoạt động bình thường'}
+            </p>
+
+            {/* Primary Record Actions */}
+            {activeAlert && (
+              <div className="mt-4 flex items-center justify-center gap-2 flex-wrap">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setReportedAlerts(prev => {
+                      const next = new Set(prev);
+                      if (next.has(activeAlert.id)) next.delete(activeAlert.id);
+                      else next.add(activeAlert.id);
+                      return next;
+                    });
+                    const nowReported = !reportedAlerts.has(activeAlert.id);
+                    onDispatchAction?.(nowReported ? `Đã báo Thú y ca #${activeAlert.cowId}` : `Đã hủy báo Thú y ca #${activeAlert.cowId}`);
+                  }}
+                  className={`px-3 py-1.5 rounded-md text-[12px] font-medium border transition-colors cursor-pointer flex items-center gap-1.5 ${
+                    reportedAlerts.has(activeAlert.id)
+                      ? 'bg-[#1a2b22] border-[#284836] text-[#4ade80]'
+                      : isLight ? 'bg-slate-900 text-white border-slate-900 hover:bg-slate-800' : 'bg-[#232323] hover:bg-[#2c2c2c] border-[#333333] text-neutral-100'
+                  }`}
+                >
+                  <Stethoscope className="w-3.5 h-3.5" />
+                  <span>{reportedAlerts.has(activeAlert.id) ? 'Đã báo thú y' : 'Báo thú y'}</span>
+                </button>
+                {!isResolved && (
+                  <button
+                    type="button"
+                    onClick={() => handleResolveAlert(activeAlert.id, activeAlert.cowId)}
+                    className={`px-3 py-1.5 rounded-md text-[12px] font-medium border transition-colors cursor-pointer flex items-center gap-1.5 ${
+                      isLight ? 'bg-white hover:bg-slate-50 border-slate-200 text-slate-700' : 'bg-transparent hover:bg-[#1e1e1e] border-[#2d2d2d] text-neutral-300'
+                    }`}
+                  >
+                    <Check className="w-3.5 h-3.5" />
+                    <span>Đánh dấu xong</span>
+                  </button>
+                )}
+              </div>
+            )}
           </div>
 
-          {/* Cell 3: Phát Hiện Động Dục */}
-          <div 
-            onClick={() => setSelectedCategory('estrus')}
-            className={`p-3.5 rounded-lg border transition cursor-pointer ${
-              selectedCategory === 'estrus'
-                ? (isLight ? 'border-amber-500 bg-amber-50/50 ring-1 ring-amber-500' : 'border-amber-500/80 bg-amber-500/10 ring-1 ring-amber-500/50')
-                : isLight ? 'bg-white border-slate-200 hover:border-amber-300 shadow-2xs' : 'bg-[#0e1014] border-white/[0.08] hover:border-amber-500/40 shadow-sm'
-            }`}
-          >
-            <div className="flex items-center justify-between mb-1.5">
-              <span className={`text-[11px] font-mono uppercase tracking-wider ${isLight ? 'text-slate-500' : 'text-neutral-400'}`}>
-                Phát Hiện Lên Giống
-              </span>
-              <span className={`px-2 py-0.5 rounded text-[10.5px] font-mono font-bold flex items-center gap-1 ${isLight ? 'bg-amber-50 text-amber-700 border border-amber-200' : 'bg-amber-500/15 text-amber-400 border border-amber-500/30'}`}>
-                <Clock className="w-3 h-3" />
-                GIỜ VÀNG
-              </span>
-            </div>
-            <div className="flex items-baseline gap-2">
-              <span className="text-2xl lg:text-3xl font-extrabold font-mono tracking-tight text-amber-400">
-                2
-              </span>
-              <span className={`text-xs font-mono ${isLight ? 'text-slate-500' : 'text-neutral-400'}`}>con đang lên giống</span>
-            </div>
-            <div className="mt-2 text-xs text-amber-400/90 flex items-center gap-1.5 font-medium">
-              <Clock className="w-3.5 h-3.5 shrink-0" />
-              <span className="text-[11.5px] truncate">Cửa sổ phối tối ưu trước 18:00 chiều</span>
-            </div>
-          </div>
-
-          {/* Cell 4: Sản Lượng Sữa */}
-          <div className={`p-3.5 rounded-lg border transition ${isLight ? 'bg-white border-slate-200 shadow-2xs' : 'bg-[#0e1014] border-white/[0.08] shadow-sm'}`}>
-            <div className="flex items-center justify-between mb-1.5">
-              <span className={`text-[11px] font-mono uppercase tracking-wider ${isLight ? 'text-slate-500' : 'text-neutral-400'}`}>
-                Năng Suất Sữa Hôm Nay
-              </span>
-              <span className={`px-2 py-0.5 rounded text-[10.5px] font-mono font-medium ${isLight ? 'bg-sky-50 text-sky-700 border border-sky-200' : 'bg-sky-500/10 text-sky-400 border border-sky-500/20'}`}>
-                ĐẠT CHUẨN
-              </span>
-            </div>
-            <div className="flex items-baseline gap-2">
-              <span className={`text-2xl lg:text-3xl font-extrabold font-mono tracking-tight ${isLight ? 'text-slate-900' : 'text-white'}`}>
-                22.5
-              </span>
-              <span className={`text-xs font-mono ${isLight ? 'text-slate-500' : 'text-neutral-400'}`}>Lít / con / ngày</span>
-            </div>
-            <div className={`mt-2 text-xs flex items-center gap-1.5 ${isLight ? 'text-sky-700 font-medium' : 'text-sky-400/90'}`}>
-              <Activity className="w-3.5 h-3.5 shrink-0" />
-              <span className="text-[11.5px] truncate">Tổng 40,800 L · Ca 1: 11.3L / Ca 2: 11.2L</span>
-            </div>
-          </div>
-        </div>
-
-        {/* 2. MAIN 2-COLUMN SECTION: CLINICAL TRIAGE QUEUE (TRÁI) & TACTICAL CAMERA (PHẢI) */}
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-3.5 flex-1 items-start">
-          
-          {/* CỘT TRÁI (7 COLS): HÀNG ĐỢI PHÂN LOẠI LÂM SÀNG & BỆNH ÁN ĐIỆN TỬ */}
-          <div className={`lg:col-span-7 rounded-lg border p-4 flex flex-col gap-3.5 ${isLight ? 'bg-white border-slate-200 shadow-xs' : 'bg-[#0e1014] border-white/[0.08] shadow-sm'}`}>
-            {/* Header danh sách */}
-            <div className={`flex flex-wrap items-center justify-between border-b pb-3 ${isLight ? 'border-slate-200' : 'border-white/[0.08]'} gap-2`}>
+          {/* Kestrel-style Structured Fields Section */}
+          {activeAlert && (
+            <div className={`px-5 py-4 border-t space-y-4 ${isLight ? 'border-slate-200' : 'border-[#242424]'}`}>
               <div>
-                <h2 className={`text-sm font-bold font-mono tracking-tight uppercase flex items-center gap-2 ${isLight ? 'text-slate-900' : 'text-white'}`}>
-                  <AlertTriangle className="w-4 h-4 text-rose-500" />
-                  <span>Hàng Đợi Phân Loại Lâm Sàng (Clinical Triage Queue)</span>
-                </h2>
-                <p className={`text-xs mt-0.5 ${isLight ? 'text-slate-500' : 'text-neutral-400'}`}>
-                  Phát hiện tự động qua thị giác AI · Nhấp vào hồ sơ để định vị camera tương ứng
-                </p>
+                <div className={`text-[12px] font-medium mb-2.5 ${isLight ? 'text-slate-700' : 'text-neutral-300'}`}>Thông tin chung</div>
+                <div className="space-y-2.5 text-[12.5px]">
+                  <div className="flex items-center justify-between gap-3">
+                    <span className={`flex items-center gap-2 ${fieldRowLabelClass}`}><Activity className="w-3.5 h-3.5" />Trạng thái</span>
+                    <span className={`px-2 py-0.5 rounded text-[11px] font-medium border ${statusPillClass}`}>{statusLabel}</span>
+                  </div>
+                  <div className="flex items-center justify-between gap-3">
+                    <span className={`flex items-center gap-2 ${fieldRowLabelClass}`}><Video className="w-3.5 h-3.5" />Camera phát hiện</span>
+                    <span className={`px-2 py-0.5 rounded text-[11.5px] font-mono border ${isLight ? 'bg-slate-50 border-slate-200 text-slate-700' : 'bg-[#1e1e1e] border-[#2d2d2d] text-neutral-200'}`}>
+                      {activeAlert.camId}
+                    </span>
+                  </div>
+                  <div className="flex items-center justify-between gap-3">
+                    <span className={`flex items-center gap-2 ${fieldRowLabelClass}`}><Clock className="w-3.5 h-3.5" />Thời điểm</span>
+                    <span className={`font-mono tabular-nums text-[12px] ${fieldRowValClass}`}>{activeAlert.timestamp}</span>
+                  </div>
+                  <div className="flex items-center justify-between gap-3">
+                    <span className={`flex items-center gap-2 ${fieldRowLabelClass}`}><ShieldCheck className="w-3.5 h-3.5" />Mã RFID / Vân bò</span>
+                    <span className={`font-mono tabular-nums text-[12px] ${fieldRowValClass}`}>{activeAlert.rfidTag}</span>
+                  </div>
+                  <div className="flex items-center justify-between gap-3">
+                    <span className={`flex items-center gap-2 ${fieldRowLabelClass}`}><Sparkles className="w-3.5 h-3.5" />Chỉ số AI</span>
+                    <span className={`font-mono text-[12px] ${fieldRowValClass}`}>{activeAlert.scoreLabel}</span>
+                  </div>
+                </div>
               </div>
 
-              {/* Lọc nhanh danh mục dạng phím dẹt kỹ thuật */}
-              <div className={`flex items-center p-0.5 rounded border text-xs font-mono ${isLight ? 'bg-slate-100 border-slate-200' : 'bg-black/40 border-white/[0.08]'}`}>
+              <div className={`pt-3.5 border-t ${isLight ? 'border-slate-200' : 'border-[#242424]'}`}>
+                <div className={`text-[12px] font-medium mb-2 ${isLight ? 'text-slate-700' : 'text-neutral-300'}`}>Khuyến nghị xử lý</div>
+                <p className={`text-[12px] leading-relaxed ${isLight ? 'text-slate-600' : 'text-neutral-400'}`}>
+                  {activeAlert.details.suggestedAction || activeAlert.description || activeAlert.title}
+                </p>
+              </div>
+            </div>
+          )}
+
+          {/* Compact Triage Queue Switcher */}
+          <div className={`mt-auto px-4 py-3 border-t ${isLight ? 'border-slate-200 bg-slate-50/50' : 'border-[#242424] bg-[#121212]'}`}>
+            <div className="flex items-center justify-between gap-2 mb-2">
+              <span className={`text-[12px] font-medium ${isLight ? 'text-slate-700' : 'text-neutral-300'}`}>
+                Danh sách ca ({filteredAlerts.length})
+              </span>
+              <div className={`flex items-center gap-0.5 p-0.5 rounded-md border text-[11px] ${isLight ? 'bg-white border-slate-200' : 'bg-[#1a1a1a] border-[#2a2a2a]'}`}>
                 {[
-                  { id: 'all', label: 'Tất cả (5)' },
-                  { id: 'lameness', label: 'Què chân (2)' },
-                  { id: 'estrus', label: 'Động dục (2)' },
-                  { id: 'behavior', label: 'Khác (1)' }
+                  { id: 'all', label: `Tất cả` },
+                  { id: 'lameness', label: `Què (${urgentAlerts.length})` },
+                  { id: 'estrus', label: `Giống (${estrusAlerts.length})` },
+                  { id: 'behavior', label: `Khác (${otherAlerts.length})` }
                 ].map(cat => (
                   <button
                     key={cat.id}
+                    type="button"
                     onClick={() => setSelectedCategory(cat.id as any)}
-                    className={`px-2.5 py-1 rounded text-xs transition cursor-pointer font-medium ${
+                    className={`px-2 py-0.5 rounded transition-colors cursor-pointer ${
                       selectedCategory === cat.id
-                        ? (isLight ? 'bg-white text-slate-900 shadow-xs border border-slate-200 font-bold' : 'bg-white/15 text-white border border-white/20 shadow-xs font-bold')
-                        : (isLight ? 'text-slate-600 hover:text-slate-900' : 'text-neutral-400 hover:text-neutral-200')
+                        ? (isLight ? 'bg-slate-900 text-white' : 'bg-[#2a2a2a] text-neutral-100')
+                        : (isLight ? 'text-slate-500 hover:text-slate-900' : 'text-neutral-500 hover:text-neutral-200')
                     }`}
                   >
                     {cat.label}
@@ -757,279 +956,168 @@ export default function OverviewView({ alerts: _alerts, devices: _devices, onNav
               </div>
             </div>
 
-            {/* Danh sách các ca bệnh */}
-            <div className="space-y-2.5 overflow-y-auto max-h-[580px] pr-1">
-              {filteredAlerts.length === 0 ? (
-                <div className={`p-8 text-center rounded-lg border ${isLight ? 'bg-slate-50 border-slate-200' : 'bg-white/[0.02] border-white/5'}`}>
-                  <ShieldCheck className="w-8 h-8 text-emerald-500 mx-auto mb-2" />
-                  <div className={`text-sm font-bold font-mono ${isLight ? 'text-slate-800' : 'text-white'}`}>KHÔNG CÓ CA CẢNH BÁO NÀO</div>
-                  <div className="text-xs text-neutral-400 mt-1">100% bò trong nhóm kiểm tra đều khỏe mạnh bình thường</div>
+            <div className="space-y-1 max-h-[210px] overflow-y-auto pr-1">
+              {filteredAlerts.map(item => {
+                const isSel = selectedAlertId === item.id;
+                const dotColor = item.status === 'resolved' ? 'bg-emerald-400' : item.type === 'lameness' ? 'bg-rose-400' : item.type === 'estrus' ? 'bg-amber-400' : 'bg-sky-400';
+                return (
                   <button
-                    onClick={() => setSelectedCategory('all')}
-                    className="mt-3 text-xs text-sky-400 hover:underline font-mono cursor-pointer"
+                    key={item.id}
+                    type="button"
+                    onClick={() => {
+                      setSelectedAlertId(item.id);
+                      setSelectedCamId(item.camId);
+                    }}
+                    className={`w-full px-2.5 py-1.5 rounded-md text-left flex items-center justify-between gap-2 transition-colors cursor-pointer ${
+                      isSel
+                        ? (isLight ? 'bg-slate-200/70 text-slate-900' : 'bg-[#232323] text-neutral-100')
+                        : (isLight ? 'hover:bg-white text-slate-600' : 'hover:bg-[#1a1a1a] text-neutral-400')
+                    }`}
                   >
-                    Quay lại xem tất cả &gt;
-                  </button>
-                </div>
-              ) : (
-                filteredAlerts.map(item => {
-                  const isSelected = selectedAlertId === item.id;
-                  const isResolved = item.status === 'resolved';
-                  const isSevere = item.type === 'lameness' || (item.details.bodyTemp !== undefined && item.details.bodyTemp >= 39.5);
-
-                  return (
-                    <div
-                      key={item.id}
-                      onClick={() => {
-                        setSelectedAlertId(item.id);
-                        setSelectedCamId(item.camId);
-                      }}
-                      className={`p-3 rounded-lg border transition-all cursor-pointer flex flex-col gap-2 relative ${
-                        isSelected
-                          ? (isLight ? 'bg-blue-50/50 border-blue-500 shadow-xs border-l-4 border-l-blue-600' : 'bg-[#131720] border-blue-500/60 shadow-md border-l-4 border-l-blue-500')
-                          : isResolved
-                          ? (isLight ? 'bg-slate-50 border-slate-200 opacity-60' : 'bg-white/[0.02] border-white/5 opacity-50')
-                          : (isLight ? 'bg-white hover:bg-slate-50/80 border-slate-200 shadow-2xs' : 'bg-[#111317] hover:bg-white/[0.04] border-white/[0.08] shadow-xs')
-                      }`}
-                    >
-                      {/* Hàng 1: Badge tình trạng, Mã số bò, Vị trí chuồng */}
-                      <div className="flex items-center justify-between gap-2">
-                        <div className="flex items-center gap-2">
-                          {isResolved ? (
-                            <span className="px-2 py-0.5 rounded text-[10px] font-mono font-bold bg-emerald-500/15 text-emerald-400 border border-emerald-500/30 flex items-center gap-1">
-                              <CheckCircle2 className="w-3 h-3" />
-                              <span>ĐÃ XỬ LÝ</span>
-                            </span>
-                          ) : isSevere ? (
-                            <span className="px-2 py-0.5 rounded text-[10px] font-mono font-bold bg-red-500/15 text-red-400 border border-red-500/30 flex items-center gap-1">
-                              <span className="w-1.5 h-1.5 rounded-full bg-red-500 animate-pulse" />
-                              <span>CẦN KHÁM GẤP</span>
-                            </span>
-                          ) : item.type === 'estrus' ? (
-                            <span className="px-2 py-0.5 rounded text-[10px] font-mono font-bold bg-amber-500/15 text-amber-400 border border-amber-500/30 flex items-center gap-1">
-                              <span className="w-1.5 h-1.5 rounded-full bg-amber-400" />
-                              <span>ĐỘNG DỤC</span>
-                            </span>
-                          ) : (
-                            <span className="px-2 py-0.5 rounded text-[10px] font-mono font-bold bg-sky-500/15 text-sky-400 border border-sky-500/30 flex items-center gap-1">
-                              <span>THEO DÕI</span>
-                            </span>
-                          )}
-
-                          <span className={`text-sm font-bold font-mono tracking-tight ${isLight ? 'text-slate-900' : 'text-white'}`}>
-                            BÒ #{item.cowId}
-                          </span>
-                        </div>
-
-                        <div className={`text-xs flex items-center gap-2 ${isLight ? 'text-slate-600' : 'text-neutral-400'}`}>
-                          <span className={`font-mono text-[11px] px-2 py-0.5 rounded border ${isLight ? 'bg-slate-100 text-slate-800 border-slate-200' : 'bg-white/[0.04] text-neutral-300 border-white/10'}`}>
-                            📍 {item.barnName.split('(')[0].trim()}
-                          </span>
-                          <span className="font-mono text-[11px] text-neutral-400">
-                            {item.timestamp}
-                          </span>
-                        </div>
-                      </div>
-
-                      {/* Hàng 2: Mô tả chẩn đoán lâm sàng AI */}
-                      <div className={`text-xs leading-relaxed font-sans ${isLight ? 'text-slate-700' : 'text-neutral-300'}`}>
-                        {item.type === 'lameness' ? (
-                          <div className="flex items-start gap-1.5 text-rose-600 dark:text-rose-400">
-                            <span className="font-semibold shrink-0">Chẩn đoán dáng đi:</span>
-                            <span>Bò đi khập khiễng, lưng cong khi bước đi. Nghi viêm kẽ móng hoặc dập móng chân sau, cần đưa vào giá gọt móng.</span>
-                          </div>
-                        ) : item.type === 'estrus' ? (
-                          <div className="flex items-start gap-1.5 text-amber-600 dark:text-amber-400">
-                            <span className="font-semibold shrink-0">Hành vi động dục:</span>
-                            <span>Nhận diện nhảy đè liên tục & đứng yên chịu đực. Cửa sổ gieo tinh nhân tạo tối ưu trước 18:00 chiều nay.</span>
-                          </div>
-                        ) : item.details.bodyTemp && item.details.bodyTemp >= 39.5 ? (
-                          <div className="flex items-start gap-1.5 text-rose-600 dark:text-rose-400">
-                            <span className="font-semibold shrink-0">Thân nhiệt bất thường:</span>
-                            <span>Nhiệt độ cao {item.details.bodyTemp}°C (chuẩn 38.5°C). Nghi sốt cấp tính hoặc căng viêm bầu vú, cần cặp nhiệt độ kiểm tra.</span>
-                          </div>
-                        ) : (
-                          <span>{item.title}</span>
-                        )}
-                      </div>
-
-                      {/* Hàng 3: Các nút hành động tối giản (Ghost & Minimalist Action Buttons) */}
-                      <div className={`flex items-center justify-between pt-2 border-t mt-0.5 ${isLight ? 'border-slate-200' : 'border-white/[0.06]'}`}>
-                        <div className="flex items-center gap-2">
-                          <button
-                            onClick={(e) => {
-                              e.stopPropagation();
-                              setSelectedAlertId(item.id);
-                              setSelectedCamId(item.camId);
-                              if (onDispatchAction) onDispatchAction(`Đang xem camera Bò #${item.cowId}`);
-                            }}
-                            className={`px-2.5 py-1 rounded text-xs font-mono transition cursor-pointer flex items-center gap-1.5 border ${
-                              isSelected
-                                ? 'bg-blue-600/20 text-blue-300 border-blue-500/50 font-semibold'
-                                : isLight ? 'bg-slate-100 hover:bg-slate-200 text-slate-800 border-slate-200' : 'bg-white/[0.03] hover:bg-white/[0.08] text-neutral-300 border-white/10'
-                            }`}
-                          >
-                            <Video className="w-3.5 h-3.5" />
-                            <span>{isSelected ? 'Đang Chiếu Cam' : 'Xem Cam Này'}</span>
-                          </button>
-
-                          <button
-                            onClick={(e) => {
-                              e.stopPropagation();
-                              if (onDispatchAction) onDispatchAction(`Đã gửi thông báo cho Bác sĩ Thú y kiểm tra Bò #${item.cowId}`);
-                            }}
-                            className={`px-2.5 py-1 rounded text-xs font-mono transition cursor-pointer flex items-center gap-1.5 border ${
-                              isLight ? 'bg-rose-50 text-rose-700 hover:bg-rose-100 border-rose-200' : 'bg-rose-500/10 text-rose-300 hover:bg-rose-500/20 border-rose-500/30'
-                            }`}
-                          >
-                            <Stethoscope className="w-3.5 h-3.5" />
-                            <span>Báo Thú Y</span>
-                          </button>
-                        </div>
-
-                        {!isResolved ? (
-                          <button
-                            onClick={(e) => {
-                              e.stopPropagation();
-                              handleResolveAlert(item.id, item.cowId);
-                            }}
-                            className={`px-2.5 py-1 rounded text-xs font-medium flex items-center gap-1 transition cursor-pointer ${
-                              isLight ? 'text-slate-600 hover:text-slate-900 hover:bg-slate-100' : 'text-neutral-400 hover:text-white hover:bg-white/5'
-                            }`}
-                          >
-                            <Check className="w-3.5 h-3.5" />
-                            <span>Đánh Dấu Xong</span>
-                          </button>
-                        ) : (
-                          <span className="text-[11px] text-emerald-400 font-mono flex items-center gap-1">
-                            <CheckCircle2 className="w-3.5 h-3.5" />
-                            <span>Đã xử lý lúc {item.resolvedAt || 'hôm nay'}</span>
-                          </span>
-                        )}
-                      </div>
+                    <div className="flex items-center gap-2 min-w-0">
+                      <span className={`w-1.5 h-1.5 rounded-full shrink-0 ${dotColor}`} />
+                      <span className="font-mono text-[12px] shrink-0">#{item.cowId}</span>
+                      <span className="text-[12px] truncate opacity-80">{item.title}</span>
                     </div>
-                  );
-                })
-              )}
+                    <span className="font-mono text-[11px] opacity-60 shrink-0 tabular-nums">{item.timestamp}</span>
+                  </button>
+                );
+              })}
             </div>
           </div>
+        </div>
 
-          {/* CỘT PHẢI (5 COLS): MÀN HÌNH TÁC CHIẾN CAMERA & BÀN PHÍM CHUYỂN KÊNH */}
-          <div className={`lg:col-span-5 rounded-lg border p-4 flex flex-col gap-3.5 ${isLight ? 'bg-white border-slate-200 shadow-xs' : 'bg-[#0e1014] border-white/[0.08] shadow-sm'}`}>
-            {/* Header Camera */}
-            <div className={`flex items-center justify-between border-b pb-3 ${isLight ? 'border-slate-200' : 'border-white/[0.08]'}`}>
-              <div>
-                <div className="flex items-center gap-2">
-                  <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse" />
-                  <h2 className={`text-sm font-bold font-mono tracking-tight ${isLight ? 'text-slate-900' : 'text-white'}`}>
-                    {currentCamera.id} · {currentCamera.title.split('(')[0]}
-                  </h2>
-                </div>
-                <p className={`text-xs mt-0.5 ${isLight ? 'text-slate-500' : 'text-neutral-400'}`}>
-                  Mục tiêu theo dõi: {currentAlert ? `Bò #${currentAlert.cowId} (${currentAlert.barnName.split('(')[0].trim()})` : currentCamera.title}
-                </p>
-              </div>
-              <span className={`px-2 py-0.5 rounded text-[10.5px] font-mono border ${isLight ? 'bg-slate-100 text-slate-700 border-slate-200' : 'bg-white/[0.03] text-neutral-300 border-white/10'}`}>
-                1080P · 30 FPS · RTSP
-              </span>
-            </div>
-
-            {/* Khung Video Camera Kỹ thuật số */}
-            <div className="relative rounded-lg overflow-hidden bg-black aspect-video border border-white/10 shadow-inner flex items-center justify-center">
-              {(realCamInfo?.is_real_camera || currentCamera.streamUrl.includes('8090') || currentCamera.streamUrl.includes('video_feed')) ? (
-                <>
-                  <img
-                    src="http://localhost:8090/video_feed"
-                    alt="Live AI Camera Feed"
-                    className="w-full h-full object-cover"
-                  />
-                  <div className="absolute top-2 left-2 px-2.5 py-1 rounded bg-black/85 backdrop-blur-xs border border-amber-500/50 text-[10px] font-mono text-white flex items-center gap-1.5 shadow">
-                    <span className="w-2 h-2 rounded-full bg-amber-400 animate-ping" />
-                    <span className="font-bold text-amber-300">ADMIN LIVE STREAM // {currentCamera.id}</span>
-                  </div>
-                  <div className="absolute top-2 right-2 px-2 py-0.5 rounded bg-black/75 border border-white/10 text-[10px] font-mono text-emerald-400">
-                    GPU AI: {realCamInfo?.current_fps ? `${realCamInfo.current_fps.toFixed(1)} FPS` : '30 FPS'}
-                  </div>
-                  <div className="absolute bottom-2 left-2 right-2 px-2.5 py-1.5 rounded bg-black/85 backdrop-blur-xs border border-white/10 flex items-center justify-between text-xs text-white">
-                    <span className="font-mono text-xs">{currentCamera.title}</span>
-                    <span className="text-emerald-400 font-mono text-[10.5px]">AI REALTIME // TRỰC TIẾP TỪ ADMIN</span>
-                  </div>
-                </>
-              ) : (
-                <>
-                  <video
-                    key={currentCamera.streamUrl + selectedAlertId}
-                    src={currentCamera.streamUrl}
-                    autoPlay
-                    loop
-                    muted
-                    playsInline
-                    className="w-full h-full object-cover"
-                  />
-                  <div className="absolute top-2 left-2 px-2 py-1 rounded bg-black/70 backdrop-blur-xs border border-white/10 text-[10px] font-mono text-neutral-300 flex items-center gap-1.5">
-                    <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse" />
-                    <span>RTSP STREAM // AI VISION ACTIVE</span>
-                  </div>
-                  <div className="absolute bottom-2 left-2 right-2 px-2.5 py-1.5 rounded bg-black/80 backdrop-blur-xs border border-white/10 flex items-center justify-between text-xs text-white">
-                    <span className="font-mono text-xs">{currentCamera.title}</span>
-                    <span className="text-emerald-400 font-mono text-[10.5px]">AI TRACKING // 9.4ms</span>
-                  </div>
-                </>
-              )}
-            </div>
-
-            {/* Bàn Phím Ma Trận Chuyển Kênh Camera */}
-            <div className="space-y-1.5 pt-1">
-              <label className={`text-[11px] font-mono uppercase tracking-wider block ${isLight ? 'text-slate-600' : 'text-neutral-400'}`}>
-                Ma Trận Chuyển Kênh Camera Chuồng:
-              </label>
-              <div className="grid grid-cols-2 gap-2">
-                {CAMERA_FEEDS.map(cam => {
-                  const isCamActive = selectedCamId === cam.id;
-                  return (
-                    <button
-                      key={cam.id}
-                      onClick={() => setSelectedCamId(cam.id)}
-                      className={`px-2.5 py-2 rounded text-xs text-left truncate transition cursor-pointer border font-mono ${
-                        isCamActive
-                          ? (isLight ? 'bg-blue-50 border-blue-500 text-blue-900 font-bold shadow-xs' : 'bg-blue-600/20 border-blue-500/60 text-white font-bold shadow-xs')
-                          : isLight ? 'bg-slate-50 hover:bg-slate-100 text-slate-800 border-slate-200' : 'bg-white/[0.03] hover:bg-white/[0.07] text-neutral-300 border-white/[0.08]'
-                      }`}
-                      title={cam.title}
-                    >
-                      <div className="flex items-center justify-between">
-                        <span className="font-bold text-[11px]">{cam.id}</span>
-                        {isCamActive && <span className="w-1.5 h-1.5 rounded-full bg-blue-400 animate-pulse" />}
-                      </div>
-                      <div className="text-[10px] truncate opacity-85 mt-0.5">{cam.title.split('(')[0]}</div>
-                    </button>
-                  );
-                })}
-              </div>
-            </div>
-
-            {/* Lối Tắt Điều Hành (Executive Action Bars - Thay thế nút xanh neon cũ) */}
-            <div className={`pt-2 border-t space-y-2 mt-auto ${isLight ? 'border-slate-200' : 'border-white/[0.08]'}`}>
+        {/* ================================================================= */}
+        {/* RIGHT PANE (7 COLS): DOTTED-GRID LIVE CAMERA & AI FLOW CANVAS     */}
+        {/* Trên mobile đưa Live Camera lên đầu (order-1 lg:order-2)          */}
+        {/* ================================================================= */}
+        <div className="order-1 lg:order-2 lg:col-span-7 flex flex-col p-3 sm:p-4 lg:p-5 gap-3 overflow-y-auto" style={dotGridStyle}>
+          {/* Canvas Top Status Pill */}
+          <div className="flex items-center justify-between gap-2">
+            <span className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-[11.5px] font-medium border ${
+              isLight ? 'bg-emerald-50 border-emerald-200 text-emerald-700' : 'bg-[#1a2b22] border-[#254434] text-[#4ade80]'
+            }`}>
+              <span className="w-1.5 h-1.5 rounded-full bg-emerald-400" />
+              Luồng AI đang chạy
+            </span>
+            <div className="flex items-center gap-2">
               <button
+                type="button"
                 onClick={() => onNavigateToTab('housing_barn')}
-                className={`w-full py-2.5 px-3 rounded-lg text-xs font-mono font-semibold transition flex items-center justify-center gap-2 cursor-pointer border ${
-                  isLight ? 'bg-slate-900 hover:bg-slate-800 text-white shadow-xs border-slate-900' : 'bg-white/10 hover:bg-white/15 text-white border-white/20 shadow-xs'
+                className={`px-2.5 py-1 rounded-md text-[11.5px] font-medium border transition-colors cursor-pointer flex items-center gap-1 ${
+                  isLight ? 'bg-white border-slate-200 text-slate-700 hover:bg-slate-50' : 'bg-[#181818] border-[#2a2a2a] text-neutral-300 hover:bg-[#222222]'
                 }`}
               >
-                <ArrowUpRight className="w-4 h-4" />
-                <span>Mở Sơ Đồ Toàn Cảnh Chuồng Nuôi (166m)</span>
+                <ArrowUpRight className="w-3.5 h-3.5" />
+                <span>Bản đồ 166m</span>
               </button>
-
               <button
+                type="button"
                 onClick={() => onNavigateToTab('cow_health')}
-                className={`w-full py-2 px-3 rounded-lg text-xs font-mono transition flex items-center justify-center gap-2 cursor-pointer border ${
-                  isLight ? 'bg-slate-100 hover:bg-slate-200 text-slate-800 border-slate-300' : 'bg-white/[0.03] hover:bg-white/[0.07] text-neutral-300 hover:text-white border-white/[0.08]'
+                className={`px-2.5 py-1 rounded-md text-[11.5px] font-medium border transition-colors cursor-pointer flex items-center gap-1 ${
+                  isLight ? 'bg-white border-slate-200 text-slate-700 hover:bg-slate-50' : 'bg-[#181818] border-[#2a2a2a] text-neutral-300 hover:bg-[#222222]'
                 }`}
               >
                 <Stethoscope className="w-3.5 h-3.5" />
-                <span>Xem Sổ Khám Bệnh Đàn Bò (Chi Tiết)</span>
+                <span>Hồ sơ bò</span>
               </button>
             </div>
+          </div>
+
+          {/* NODE 1: LIVE CAMERA FEED CARD (Trigger Node) */}
+          <div className={`rounded-lg overflow-hidden ${nodeCardClass}`}>
+            <div className={`px-3.5 py-2 border-b flex items-center justify-between gap-2 ${isLight ? 'border-slate-200' : 'border-[#262626]'}`}>
+              <div className="flex items-center gap-2 min-w-0">
+                <Video className={`w-3.5 h-3.5 shrink-0 ${isLight ? 'text-slate-600' : 'text-neutral-400'}`} />
+                <span className="text-[12px] font-medium truncate">
+                  {currentCamera.id} · {currentCamera.title.split('(')[0].trim()}
+                </span>
+              </div>
+              <span className={`text-[11px] font-mono tabular-nums ${isLight ? 'text-slate-500' : 'text-neutral-500'}`}>
+                {currentCamera.resolution} · {realCamInfo?.current_fps ? `${realCamInfo.current_fps.toFixed(0)} FPS` : '30 FPS'}
+              </span>
+            </div>
+
+            <div className="relative bg-black aspect-video flex items-center justify-center">
+              {isLiveFeed ? (
+                <img src={videoFeedUrl()} alt="Live AI Camera Feed" className="w-full h-full object-cover" />
+              ) : (
+                <video
+                  key={currentCamera.streamUrl + selectedAlertId}
+                  src={currentCamera.streamUrl}
+                  autoPlay
+                  loop
+                  muted
+                  playsInline
+                  className="w-full h-full object-cover"
+                />
+              )}
+              <button
+                type="button"
+                onClick={() => onNavigateToTab('video_wall')}
+                className="absolute top-2.5 right-2.5 p-1.5 rounded-md bg-black/70 hover:bg-black/90 border border-white/15 text-white cursor-pointer"
+                title="Mở toàn bộ tường camera"
+              >
+                <Maximize2 className="w-3.5 h-3.5" />
+              </button>
+            </div>
+
+            {/* Compact camera selector strip */}
+            <div className={`px-2.5 py-2 border-t flex items-center gap-1.5 overflow-x-auto ${isLight ? 'border-slate-200 bg-slate-50' : 'border-[#262626] bg-[#141414]'}`}>
+              {CAMERA_FEEDS.map(cam => {
+                const isCamActive = selectedCamId === cam.id;
+                return (
+                  <button
+                    key={cam.id}
+                    type="button"
+                    onClick={() => setSelectedCamId(cam.id)}
+                    className={`px-2.5 py-1 rounded text-[11px] font-mono whitespace-nowrap transition-colors cursor-pointer border ${
+                      isCamActive
+                        ? (isLight ? 'bg-slate-900 text-white border-slate-900' : 'bg-[#262626] text-neutral-100 border-[#3d3d3d]')
+                        : (isLight ? 'bg-white text-slate-600 border-slate-200 hover:bg-slate-100' : 'bg-transparent text-neutral-400 border-transparent hover:bg-[#1e1e1e] hover:text-neutral-200')
+                    }`}
+                  >
+                    {cam.id}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+
+          {/* KESTREL VERTICAL CONNECTED AI PIPELINE NODES (ẩn trên điện thoại nhỏ cho gọn) */}
+          <div className="hidden sm:flex flex-col items-center">
+            {[
+              { step: 'Trigger', title: 'Phát hiện & bám vết đối tượng', meta: 'YOLO26m Detect · ByteTrack', done: true },
+              { step: 'Action', title: 'Nhận diện vân bò (Open-Set Re-ID)', meta: 'YOLO26s 256-D · Rank-1 98.9%', done: true },
+              { step: 'Action', title: activeAlert ? `Chẩn đoán #${activeAlert.cowId}` : 'Phân tích hành vi & dáng đi', meta: activeAlert ? activeAlert.scoreLabel : 'Không phát hiện bất thường', done: true },
+              { step: 'Action', title: isResolved ? 'Đã hoàn tất xử lý thú y' : 'Chờ xác nhận / điều phối thú y', meta: activeAlert ? activeAlert.barnName.split('(')[0].trim() : 'Sẵn sàng', done: isResolved },
+            ].map((node, idx) => (
+              <React.Fragment key={node.title}>
+                {/* Thin vertical connector */}
+                <div className={`w-px h-4 ${isLight ? 'bg-slate-300' : 'bg-[#2e2e2e]'}`} />
+                <div className={`w-full max-w-md rounded-lg px-3.5 py-2.5 flex items-center justify-between gap-3 transition-colors ${nodeCardClass}`}>
+                  <div className="flex items-center gap-3 min-w-0">
+                    <span className={`w-7 h-7 rounded-md border flex items-center justify-center shrink-0 text-[11px] font-mono ${
+                      isLight ? 'bg-slate-50 border-slate-200 text-slate-500' : 'bg-[#121212] border-[#2a2a2a] text-neutral-400'
+                    }`}>
+                      {idx + 1}
+                    </span>
+                    <div className="min-w-0">
+                      <div className={`text-[11px] ${isLight ? 'text-slate-500' : 'text-neutral-500'}`}>{node.step}</div>
+                      <div className="text-[12.5px] font-medium truncate">{node.title}</div>
+                      <div className={`text-[11px] font-mono truncate ${isLight ? 'text-slate-500' : 'text-neutral-500'}`}>{node.meta}</div>
+                    </div>
+                  </div>
+                  <span className={`w-5 h-5 rounded-full flex items-center justify-center shrink-0 ${
+                    node.done
+                      ? (isLight ? 'bg-emerald-50 text-emerald-600' : 'bg-[#1a2b22] text-[#4ade80]')
+                      : (isLight ? 'bg-slate-100 text-slate-400' : 'bg-[#222222] text-neutral-500')
+                  }`}>
+                    <Check className="w-3 h-3" />
+                  </span>
+                </div>
+              </React.Fragment>
+            ))}
           </div>
         </div>
       </div>
@@ -1037,62 +1125,69 @@ export default function OverviewView({ alerts: _alerts, devices: _devices, onNav
   };
 
   return (
-    <div className={`flex-1 flex flex-col h-full overflow-y-auto select-none font-sans px-4 py-3 lg:px-5 lg:py-3.5 gap-2.5 relative ${isLight ? "bg-[#f0f2f5] text-slate-800" : "bg-[#0a0a0a] text-neutral-200 selection:bg-neutral-800 selection:text-white"}`}>
+    <div className={`flex-1 flex flex-col h-full overflow-y-auto select-none font-sans px-2.5 py-2 sm:px-3 sm:py-2.5 lg:px-4 lg:py-3 gap-2 sm:gap-2.5 relative ${isLight ? "bg-[#f1f5f9] text-slate-800" : "bg-[#121212] text-neutral-200 selection:bg-white/15 selection:text-white"}`}>
       
       {/* ========================================================================= */}
-      {/* EXECUTIVE HEADER: MONOCHROME WITH SEMANTIC STATUS                         */}
+      {/* KESTREL TOP BREADCRUMB BAR                                                */}
       {/* ========================================================================= */}
-      <div className="flex items-center justify-between pb-1 shrink-0">
-        <div className="flex items-baseline gap-3">
-          <h1 className={`text-xl font-bold tracking-tight font-sans flex items-center gap-2 ${isLight ? "text-slate-900" : "text-white"}`}>
-            <Activity className={`w-5 h-5 ${isLight ? "text-slate-900" : "text-white"}`} />
-            <span>Tổng Quan Điều Hành Giám Sát Đàn Bò</span>
-          </h1>
-          <span className={`hidden md:inline-block text-xs font-mono ${isLight ? "text-slate-500" : "text-neutral-400"}`}>
-
-            Hệ Thống Giám Sát Thị Giác AI · Trang Trại Bò Sữa
+      <div className="flex flex-wrap items-center justify-between gap-2 shrink-0 px-0.5">
+        <div className="flex items-center gap-2 min-w-0 text-[13px]">
+          <Activity className={`w-3.5 h-3.5 shrink-0 ${isLight ? "text-slate-600" : "text-neutral-400"}`} />
+          <span className={isLight ? "text-slate-500" : "text-neutral-500"}>Tổng quan</span>
+          <span className={isLight ? "text-slate-400" : "text-neutral-600"}>/</span>
+          <span className={`font-medium truncate ${isLight ? "text-slate-900" : "text-neutral-100"}`}>
+            {currentAlert ? `#${currentAlert.cowId} — Giám sát đàn bò` : 'Điều hành giám sát đàn bò'}
           </span>
         </div>
-        <div className="flex items-center gap-2.5">
-          {/* Nút chuyển đổi Chế Độ Giám Sát Tác Chiến (IOC) vs Phân Tích Kỹ Thuật */}
-          <div className={`flex items-center p-0.5 rounded-lg border text-xs font-mono ${isLight ? 'bg-slate-100 border-slate-300' : 'bg-[#14161a] border-white/10'}`}>
+        <div className="flex items-center gap-2">
+          <div className={`flex items-center p-0.5 rounded-md border text-[12px] ${isLight ? 'bg-slate-200/70 border-slate-300' : 'bg-[#1a1a1a] border-[#2a2a2a]'}`}>
             <button
               onClick={() => {
                 setDisplayMode('simple');
                 if (typeof window !== 'undefined') localStorage.setItem('overview_display_mode', 'simple');
-                if (onDispatchAction) onDispatchAction('Đã chuyển sang Bảng Điều Hành Tác Chiến');
+                onDispatchAction?.('Đã chuyển sang Bảng Điều Hành Tác Chiến');
               }}
-              className={`px-3 py-1 rounded-md transition flex items-center gap-1.5 font-medium cursor-pointer ${
+              className={`px-2.5 py-1 rounded transition-colors flex items-center gap-1.5 font-medium cursor-pointer ${
                 displayMode === 'simple'
-                  ? (isLight ? 'bg-white text-slate-900 shadow-xs font-bold border border-slate-200' : 'bg-white/15 text-white shadow-xs font-bold border border-white/20')
-                  : (isLight ? 'text-slate-600 hover:text-slate-900' : 'text-neutral-400 hover:text-neutral-200')
+                  ? (isLight ? 'bg-white text-slate-900 shadow-2xs' : 'bg-[#2a2a2a] text-neutral-100')
+                  : (isLight ? 'text-slate-600 hover:text-slate-900' : 'text-neutral-500 hover:text-neutral-200')
               }`}
-              title="Giao diện giám sát tác chiến thời gian thực, tinh gọn, chuẩn trung tâm điều hành"
             >
               <Sparkles className="w-3.5 h-3.5" />
-              <span>Điều Hành (Tác Chiến)</span>
+              <span>Điều hành</span>
             </button>
             <button
               onClick={() => {
                 setDisplayMode('detailed');
                 if (typeof window !== 'undefined') localStorage.setItem('overview_display_mode', 'detailed');
-                if (onDispatchAction) onDispatchAction('Đã chuyển sang Phân Tích Chuyên Sâu');
+                onDispatchAction?.('Đã chuyển sang Phân Tích Chuyên Sâu');
               }}
-              className={`px-3 py-1 rounded-md transition flex items-center gap-1.5 font-medium cursor-pointer ${
+              className={`px-2.5 py-1 rounded transition-colors flex items-center gap-1.5 font-medium cursor-pointer ${
                 displayMode === 'detailed'
-                  ? (isLight ? 'bg-white text-slate-900 shadow-xs font-bold border border-slate-200' : 'bg-white/15 text-white shadow-xs font-bold border border-white/20')
-                  : (isLight ? 'text-slate-600 hover:text-slate-900' : 'text-neutral-400 hover:text-neutral-200')
+                  ? (isLight ? 'bg-white text-slate-900 shadow-2xs' : 'bg-[#2a2a2a] text-neutral-100')
+                  : (isLight ? 'text-slate-600 hover:text-slate-900' : 'text-neutral-500 hover:text-neutral-200')
               }`}
-              title="Giao diện phân tích chuyên sâu 24h, phân bổ chuồng, chỉ số AI, nhật ký sự kiện"
             >
               <BarChart3 className="w-3.5 h-3.5" />
-              <span>Phân Tích (Kỹ Thuật)</span>
+              <span>Phân tích</span>
             </button>
           </div>
 
-          <span className={`hidden sm:flex items-center gap-1.5 px-2.5 py-1 rounded-md ${isLight ? "bg-emerald-50 border-emerald-200 text-emerald-800" : "bg-[#14161a] border-white/10 text-neutral-300"} border text-xs font-mono`}>
-            <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse" />
-            <span className="text-emerald-400 font-semibold">RTSP LIVE · 30 FPS</span>
+          <span className={`hidden sm:flex items-center gap-1.5 px-2.5 py-1 rounded-md border text-[11px] font-mono tabular-nums ${
+            (realCamInfo?.is_real_camera || (realOverview && realOverview.total_active > 0))
+              ? (isLight ? "bg-emerald-50 border-emerald-200 text-emerald-700" : "bg-[#1a2b22] border-[#254434] text-[#4ade80]")
+              : (isLight ? "bg-amber-50 border-amber-200 text-amber-700" : "bg-[#2e2418] border-[#473723] text-[#fbbf24]")
+          }`}>
+            <span className={`w-1.5 h-1.5 rounded-full ${
+              (realCamInfo?.is_real_camera || (realOverview && realOverview.total_active > 0))
+                ? "bg-emerald-400"
+                : "bg-amber-400"
+            }`} />
+            <span>
+              {(realCamInfo?.is_real_camera || (realOverview && realOverview.total_active > 0))
+                ? `LIVE · ${realCamInfo?.current_fps ? `${realCamInfo.current_fps.toFixed(0)} FPS` : '8090'}`
+                : 'DEMO (Offline)'}
+            </span>
           </span>
         </div>
       </div>

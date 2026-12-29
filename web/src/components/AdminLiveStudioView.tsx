@@ -9,6 +9,7 @@ import {
 import { syncService, RemoteCommandType, SyncState } from '../lib/syncService';
 import { getCowsForCamera, DetectedCow } from '../data/cowDetectionsData';
 import { getStoredCameras, CameraDef } from '../lib/cameraStore';
+import { aiUrl, camUrl, videoFeedUrl } from '../lib/apiConfig';
 import {
   Sliders,
   Cpu,
@@ -50,6 +51,7 @@ import {
 interface AdminLiveStudioViewProps {
   onBackToClientWeb?: () => void;
   onDispatchAction?: (msg: string) => void;
+  onNavigateToView?: (view: any) => void;
 }
 
 export interface CameraDeepAiConfig {
@@ -105,7 +107,7 @@ const DEFAULT_CAMERA_CONFIG: CameraDeepAiConfig = {
   flipV: false,
 };
 
-export default function AdminLiveStudioView({ onBackToClientWeb, onDispatchAction }: AdminLiveStudioViewProps) {
+export default function AdminLiveStudioView({ onBackToClientWeb, onDispatchAction, onNavigateToView }: AdminLiveStudioViewProps) {
   // 1. Sync State
   const [syncState, setSyncState] = useState<SyncState>(() => syncService.getState());
   const [activeTab, setActiveTab] = useState<'controls' | 'fleet' | 'models' | 'health' | 'feed' | 'export'>('controls');
@@ -148,7 +150,7 @@ export default function AdminLiveStudioView({ onBackToClientWeb, onDispatchActio
   // Helper to send real-time settings to Python PyTorch Backend on Port 8090
   const sendLiveSettingsToBackend = async (payload: Record<string, any>) => {
     try {
-      const res = await fetch('http://localhost:8090/api/settings', {
+      const res = await fetch(aiUrl('/api/settings'), {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(payload)
@@ -166,7 +168,7 @@ export default function AdminLiveStudioView({ onBackToClientWeb, onDispatchActio
     let active = true;
     const pollBackend = async () => {
       try {
-        const res = await fetch('http://localhost:8090/api/state', { signal: AbortSignal.timeout(1200) });
+        const res = await fetch(aiUrl('/api/state'), { signal: AbortSignal.timeout(1200) });
         if (res.ok && active) {
           const st = await res.json();
           setPythonServerAvailable(true);
@@ -185,7 +187,7 @@ export default function AdminLiveStudioView({ onBackToClientWeb, onDispatchActio
       }
 
       try {
-        const cRes = await fetch('http://localhost:8090/api/camera/status', { signal: AbortSignal.timeout(1200) });
+        const cRes = await fetch(aiUrl('/api/camera/status'), { signal: AbortSignal.timeout(1200) });
         if (cRes.ok && active) {
           const cData = await cRes.json();
           setRealCamInfo(cData);
@@ -210,8 +212,8 @@ export default function AdminLiveStudioView({ onBackToClientWeb, onDispatchActio
         barnType: 'housing',
         barnNumber: '01',
         zone: 'Luồng Live Thực Địa (Thu từ Webcam / RTSP IP)',
-        streamUrl: 'http://localhost:8090/video_feed',
-        aiStreamUrl: 'http://localhost:8090/video_feed',
+        streamUrl: videoFeedUrl(),
+        aiStreamUrl: videoFeedUrl(),
         rtspUrl: realCamInfo.url,
         status: 'online',
         functionDesc: 'Luồng camera thật từ Sumo Broadcaster, AI PyTorch GPU phân tích realtime',
@@ -305,7 +307,7 @@ export default function AdminLiveStudioView({ onBackToClientWeb, onDispatchActio
 
     if (targetCam.id === 'real-broadcast-cam') {
       try {
-        await fetch('http://localhost:8090/api/camera/connect_tool', {
+        await fetch(aiUrl('/api/camera/connect_tool'), {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
@@ -330,7 +332,7 @@ export default function AdminLiveStudioView({ onBackToClientWeb, onDispatchActio
     };
     const targetPath = videoMap[camId] || 'data/sources/8_calves/video/pmfeed_4_3_16.mp4';
     try {
-      await fetch('http://localhost:8090/api/select_video', {
+      await fetch(aiUrl('/api/select_video'), {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ path: targetPath })
@@ -489,7 +491,7 @@ export default function AdminLiveStudioView({ onBackToClientWeb, onDispatchActio
       barnNumber: target.barnNumber || '01',
       zone: target.zone,
       isReal,
-      streamUrl: isReal ? 'http://localhost:8090/video_feed' : (target.aiStreamUrl || target.streamUrl || 'http://localhost:8090/video_feed')
+      streamUrl: isReal ? videoFeedUrl() : (target.aiStreamUrl || target.streamUrl || videoFeedUrl())
     });
     if (onDispatchAction) {
       onDispatchAction(`📡 Đã ép phát [${target.code}] sang Web Khách (${target.barnType === 'milking' ? 'Khu Vắt Sữa' : 'Chuồng Nuôi 166m'})`);
@@ -610,9 +612,10 @@ export default function AdminLiveStudioView({ onBackToClientWeb, onDispatchActio
           {onBackToClientWeb && (
             <button
               onClick={onBackToClientWeb}
-              className="px-2.5 py-1 rounded bg-neutral-800 hover:bg-neutral-700 text-neutral-200 text-xs font-mono cursor-pointer"
+              className="px-3 py-1 rounded bg-amber-400 hover:bg-amber-300 text-black font-bold text-xs font-mono flex items-center gap-1 shadow cursor-pointer transition"
+              title="Quay lại bảng điều khiển đầy đủ của Web Khách"
             >
-              Về Giao Diện Chính
+              <span>⬅ Về Giao Diện Khách</span>
             </button>
           )}
         </div>
@@ -636,7 +639,7 @@ export default function AdminLiveStudioView({ onBackToClientWeb, onDispatchActio
 
         <div className="flex items-center gap-2">
           <a
-            href="http://localhost:8554"
+            href={camUrl('/')}
             target="_blank"
             rel="noreferrer"
             className="px-2 py-0.5 rounded bg-black/60 hover:bg-black/90 border border-white/15 text-amber-300 text-[10.5px] flex items-center gap-1 cursor-pointer"
@@ -664,9 +667,12 @@ export default function AdminLiveStudioView({ onBackToClientWeb, onDispatchActio
           {/* Nút bấm chuyển nhanh trạm / chuồng sang Web Khách */}
           <div className="flex items-center gap-1 shrink-0">
             <button
-              onClick={() => handleRemoteNavigateStation('overview', undefined, undefined, 'Tổng Quan Điều Hành')}
+              onClick={() => {
+                handleRemoteNavigateStation('overview', undefined, undefined, 'Tổng Quan Điều Hành');
+                if (onNavigateToView) onNavigateToView('overview');
+              }}
               className="px-2.5 py-1 rounded bg-[#181d2a] hover:bg-neutral-800 border border-white/10 hover:border-amber-400/50 text-neutral-200 text-[11px] font-bold flex items-center gap-1 transition cursor-pointer"
-              title="Ép Web Khách nhảy sang màn hình Tổng Quan Điều Hành Trang Trại"
+              title="Chuyển màn hình sang Tổng Quan Điều Hành Trang Trại"
             >
               <span>🏛️ Tổng Quan</span>
             </button>
@@ -675,13 +681,14 @@ export default function AdminLiveStudioView({ onBackToClientWeb, onDispatchActio
               onClick={() => {
                 handleRemoteNavigateStation('housing_barn', 'housing', '01', 'Chuồng Nuôi 166m');
                 if (selectedCam.barnType === 'housing') handleBroadcastCamToClient();
+                if (onNavigateToView) onNavigateToView('housing_barn');
               }}
               className={`px-2.5 py-1 rounded border text-[11px] font-bold flex items-center gap-1 transition cursor-pointer ${
                 selectedCam.barnType === 'housing'
                   ? 'bg-amber-400/15 border-amber-400/60 text-amber-300'
                   : 'bg-[#181d2a] hover:bg-neutral-800 border-white/10 text-neutral-200'
               }`}
-              title="Ép Web Khách nhảy sang Trạm Chuồng Nuôi 166m (24 Camera)"
+              title="Chuyển sang Trạm Chuồng Nuôi 166m (24 Camera)"
             >
               <span>🐄 Trạm Chuồng 166m (24 Cam)</span>
             </button>
@@ -690,29 +697,36 @@ export default function AdminLiveStudioView({ onBackToClientWeb, onDispatchActio
               onClick={() => {
                 handleRemoteNavigateStation('milking_barn', 'milking', '01', 'Khu Vắt Sữa Rotary');
                 if (selectedCam.barnType === 'milking') handleBroadcastCamToClient();
+                if (onNavigateToView) onNavigateToView('milking_barn');
               }}
               className={`px-2.5 py-1 rounded border text-[11px] font-bold flex items-center gap-1 transition cursor-pointer ${
                 selectedCam.barnType === 'milking'
                   ? 'bg-sky-400/15 border-sky-400/60 text-sky-300'
                   : 'bg-[#181d2a] hover:bg-neutral-800 border-white/10 text-neutral-200'
               }`}
-              title="Ép Web Khách nhảy sang Trạm Khu Vắt Sữa & Mâm Xoay Rotary 72 Chỗ"
+              title="Chuyển sang Trạm Khu Vắt Sữa & Mâm Xoay Rotary 72 Chỗ"
             >
               <span>🥛 Trạm Vắt Sữa Rotary (6 Cam)</span>
             </button>
 
             <button
-              onClick={() => handleRemoteNavigateStation('video_wall', undefined, undefined, 'Tường Video Đa Kênh')}
+              onClick={() => {
+                handleRemoteNavigateStation('video_wall', undefined, undefined, 'Tường Video Đa Kênh');
+                if (onNavigateToView) onNavigateToView('video_wall');
+              }}
               className="px-2.5 py-1 rounded bg-[#181d2a] hover:bg-neutral-800 border border-white/10 hover:border-amber-400/50 text-neutral-200 text-[11px] font-bold flex items-center gap-1 transition cursor-pointer"
-              title="Ép Web Khách nhảy sang Tường Video Ma Trận Đa Kênh"
+              title="Chuyển sang Tường Video Ma Trận Đa Kênh"
             >
               <span>📺 Tường Video Đa Kênh</span>
             </button>
 
             <button
-              onClick={() => handleRemoteNavigateStation('cow_health', undefined, undefined, 'Sổ Khám Bệnh Đàn Bò')}
+              onClick={() => {
+                handleRemoteNavigateStation('cow_health', undefined, undefined, 'Sổ Khám Bệnh Đàn Bò');
+                if (onNavigateToView) onNavigateToView('cow_health');
+              }}
               className="px-2.5 py-1 rounded bg-[#181d2a] hover:bg-neutral-800 border border-white/10 hover:border-amber-400/50 text-neutral-200 text-[11px] font-bold flex items-center gap-1 transition cursor-pointer"
-              title="Ép Web Khách nhảy sang Sổ Khám Bệnh Bò & Tra Cứu Thẻ Tai"
+              title="Chuyển sang Sổ Khám Bệnh Bò & Tra Cứu Thẻ Tai"
             >
               <span>📋 Sổ Khám Bệnh Bò</span>
             </button>
@@ -793,7 +807,7 @@ export default function AdminLiveStudioView({ onBackToClientWeb, onDispatchActio
               /* REAL-TIME AI MJPEG STREAM FROM PORT 8090 - MỌI THAO TÁC CÀI ĐẶT ĐỀU PHẢN ỨNG TỨC THÌ! */
               <img
                 key={selectedCam.id}
-                src={`http://localhost:8090/video_feed?t=${selectedCam.id}`}
+                src={videoFeedUrl(`t=${selectedCam.id}`)}
                 alt="Realtime Livestock AI Stream"
                 onError={() => setStreamError(true)}
                 style={{

@@ -54,6 +54,113 @@ export interface CowProfile {
 
 export const DEFAULT_COW_PROFILES: CowProfile[] = [
   {
+    cowId: 'VN-0002',
+    rfidTag: '982-000002',
+    photoUrl: '/media/demo_pose_cow.jpg',
+    breed: 'Holstein Friesian (HF) Thuần Chủng Úc',
+    barnLocation: 'Chuồng Nuôi 01 · Hành lang di chuyển',
+    barnId: 'B142',
+    lactation: 2,
+    daysInMilk: 114,
+    milkToday: 18.2,
+    milkNormal: 32.5,
+    healthStatus: 'critical',
+    diseaseName: 'Viêm Kẽ Móng Kép (Digital Dermatitis M2) — Chân sau phải',
+    severityText: 'Nguy cấp · Điểm Sprecher 2.8 / 5.0 (AI Realtime Phát Hiện)',
+    detectedTime: 'Vừa phát hiện (Trực tiếp từ Tool Cam & YOLO26)',
+    detectedBy: 'Camera AI CAM-05 (RTX 5060 Ti CUDA 13.0) + Gait Analysis',
+    symptoms: 'Sống lưng cong gù khi di chuyển, chân sau phải chịu tải bất đối xứng, bước đi ngắn tránh tì lực. Phát hiện trực tiếp qua luồng camera thật.',
+    treatmentPlan: 'Gọt tỉa phẳng móng, rửa sạch dung dịch CuSO4 5%, bôi cồn sát trùng Oxytetracycline, dán guốc gỗ nâng cao 2.5cm.',
+    vetNotes: 'Đã đưa vào hàng đợi khám ưu tiên. Cách ly tại rào khám kiểm tra móng.',
+    withholdingDays: 3,
+    tasks: [
+      {
+        id: 'TASK-0002-1',
+        title: 'Gọt tỉa móng chân sau phải & dán guốc gỗ cân bằng 2.5cm',
+        assignedWorker: 'KTV. Nguyễn Văn Hùng',
+        shift: 'Ca sáng (08h - 11h)',
+        isCompleted: false,
+        notes: 'Chờ đưa vào giá gọt móng KVK Box'
+      },
+      {
+        id: 'TASK-0002-2',
+        title: 'Tắm móng dung dịch sát trùng CuSO4 5% tại hố ngâm',
+        assignedWorker: 'Công nhân: Lê Văn Tuấn',
+        shift: 'Ca sáng (08h - 11h)',
+        isCompleted: false,
+        notes: 'Chuẩn bị hố ngâm'
+      }
+    ],
+    workerNotes: [
+      {
+        id: 'NOTE-0002-1',
+        timestamp: '08:50 Hôm nay',
+        author: 'AI Surveillance Master Engine',
+        content: 'YOLO26 Pose ghi nhận sống lưng cong gù 152° khi bước qua rãnh thoát nước. Hệ số bất đối xứng bước chân đạt 0.72.'
+      }
+    ],
+    history: [
+      { date: 'Hôm nay', issue: 'Viêm kẽ móng cấp M2, Sprecher 2.8', method: 'AI Vision Realtime Tool Cam', result: 'Đang xử lý', vet: 'BS. Lê Minh Tuấn' }
+    ]
+  },
+  {
+    cowId: 'VN-0004',
+    rfidTag: '982-000004',
+    photoUrl: '/media/sample_4in1.jpg',
+    breed: 'Holstein Friesian (HF) Thuần Chủng Mỹ',
+    barnLocation: 'Chuồng Nuôi 01 · Dãy Ô Nằm Bắc',
+    barnId: 'B142',
+    lactation: 3,
+    daysInMilk: 145,
+    milkToday: 24.5,
+    milkNormal: 31.0,
+    healthStatus: 'warning',
+    diseaseName: 'Khập Khiễng Nhẹ (Sprecher 2.0) — Chân sau trái',
+    severityText: 'Nghi ngờ · Dáng đi lệch nhẹ khi đi lại',
+    detectedTime: '08:48 Hôm nay',
+    detectedBy: 'Camera AI CAM-01 / CAM-05 (YOLO26 Detect + Pose)',
+    symptoms: 'Bước đi hơi ngập ngừng, nhấc chân sau trái nhanh hơn bình thường. Cần theo dõi tiếp qua ca chiều.',
+    treatmentPlan: 'Vệ sinh sạch móng tại hố ngâm sát trùng, kiểm tra có dăm sạn kẹt kẽ móng.',
+    vetNotes: 'Theo dõi sát trong 24h, nếu không cải thiện sẽ chuyển sang cũi gọt móng.',
+    withholdingDays: 0,
+    tasks: [
+      {
+        id: 'TASK-0004-1',
+        title: 'Vệ sinh & soi đèn kiểm tra kẽ móng chân sau trái',
+        assignedWorker: 'KTV. Đặng Văn Long',
+        shift: 'Ca chiều (13h - 15h)',
+        isCompleted: false,
+        notes: 'Kiểm tra dăm sỏi'
+      }
+    ],
+    workerNotes: [],
+    history: []
+  },
+  {
+    cowId: 'VN-0001',
+    rfidTag: '982-000001',
+    photoUrl: '/media/demo_pose_cow.jpg',
+    breed: 'Holstein Friesian (HF) Thuần Chủng New Zealand',
+    barnLocation: 'Chuồng Nuôi 01 · Rào ăn Headlock',
+    barnId: 'B142',
+    lactation: 2,
+    daysInMilk: 98,
+    milkToday: 32.5,
+    milkNormal: 32.5,
+    healthStatus: 'healthy',
+    diseaseName: 'Khỏe Mạnh — Dáng Đi Đạt Chuẩn (Sprecher 0.0)',
+    severityText: 'Bình thường · Khung xương 18 khớp ổn định',
+    detectedTime: '08:52 Hôm nay',
+    detectedBy: 'Camera AI CAM-05 Live Stream',
+    symptoms: 'Dáng đi thăng bằng, lưng phẳng (172°), nhịp bước đều đặn. Lượng ăn và nhai lại đạt chuẩn.',
+    treatmentPlan: 'Duy trì chế độ dinh dưỡng TMR và tắm móng định kỳ.',
+    vetNotes: 'Đạt chuẩn sản xuất sữa cao sản.',
+    withholdingDays: 0,
+    tasks: [],
+    workerNotes: [],
+    history: []
+  },
+  {
     cowId: 'VN-8842',
     rfidTag: '982-000412',
     photoUrl: '/media/demo_pose_cow.jpg',

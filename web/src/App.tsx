@@ -4,19 +4,48 @@ import SidebarDrawer, { MainNavView } from './components/SidebarDrawer';
 import OverviewView from './components/OverviewView';
 import BarnOverview from './components/BarnOverview';
 import VideoWallView from './components/VideoWallView';
+import BarnMistingCamView from './components/BarnMistingCamView';
+import CorridorAiCamView from './components/CorridorAiCamView';
 import CameraSetupView from './components/CameraSetupView';
 import CowHealthView from './components/CowHealthView';
 import AdminPortalView from './components/AdminPortalView';
 import AdminLiveStudioView from './components/AdminLiveStudioView';
 import AddDeviceModal from './components/AddDeviceModal';
 import IntroScreen from './components/IntroScreen';
+import LoginScreen from './components/LoginScreen';
+import CommandPalette from './components/CommandPalette';
+import MobileBottomNav from './components/MobileBottomNav';
+import ReIdIdentifyModal from './components/ReIdIdentifyModal';
 
 import { initialDevices, initialAlerts } from './data/mockData';
 import { Device, CowAlert } from './types';
 import { CheckCircle2 } from 'lucide-react';
 import { syncService, RemoteCommand } from './lib/syncService';
+import { getStoredAuth, logout, AuthState, AUTH_CHANGED_EVENT } from './lib/authStore';
 
 export default function App() {
+  // Trạng thái Đăng Nhập Tài Khoản (admin / Sumo@123)
+  const [authState, setAuthState] = useState<AuthState>(() => getStoredAuth());
+
+  // Đồng bộ trạng thái đăng nhập liên tab & sự kiện nội bộ
+  useEffect(() => {
+    const handleAuthChange = () => {
+      setAuthState(getStoredAuth());
+    };
+    window.addEventListener(AUTH_CHANGED_EVENT, handleAuthChange);
+    window.addEventListener('storage', handleAuthChange);
+    return () => {
+      window.removeEventListener(AUTH_CHANGED_EVENT, handleAuthChange);
+      window.removeEventListener('storage', handleAuthChange);
+    };
+  }, []);
+
+  const handleLogout = () => {
+    logout();
+    setAuthState({ isAuthenticated: false, user: null });
+    showToast('👋 Đã đăng xuất an toàn khỏi hệ thống!');
+  };
+
   // Chế độ Admin Live Studio (Sumo Admin Tool điều khiển Web Khách)
   const [isAdminStudio, setIsAdminStudio] = useState<boolean>(() => {
     if (typeof window !== 'undefined') {
@@ -57,6 +86,8 @@ export default function App() {
       if (v === 'housing' || v === 'housing_barn') return 'housing_barn';
       if (v === 'milking' || v === 'milking_barn') return 'milking_barn';
       if (v === 'video' || v === 'video_wall') return 'video_wall';
+      if (v === 'video_wall_barn') return 'video_wall_barn';
+      if (v === 'video_wall_corridor') return 'video_wall_corridor';
     }
     return 'overview';
   });
@@ -93,6 +124,46 @@ export default function App() {
   const [devices, setDevices] = useState<Device[]>(initialDevices);
   const [alerts, setAlerts] = useState<CowAlert[]>(initialAlerts);
   const [isAddDeviceOpen, setIsAddDeviceOpen] = useState<boolean>(false);
+  const [isCommandOpen, setIsCommandOpen] = useState<boolean>(false);
+  const [isReIdModalOpen, setIsReIdModalOpen] = useState<boolean>(false);
+  const [deferredInstallPrompt, setDeferredInstallPrompt] = useState<any>(null);
+
+  // Lắng nghe sự kiện cài đặt PWA (Android / Chrome / Edge)
+  useEffect(() => {
+    const onBeforeInstall = (e: Event) => {
+      e.preventDefault();
+      setDeferredInstallPrompt(e);
+    };
+    const onInstalled = () => setDeferredInstallPrompt(null);
+    window.addEventListener('beforeinstallprompt', onBeforeInstall);
+    window.addEventListener('appinstalled', onInstalled);
+    return () => {
+      window.removeEventListener('beforeinstallprompt', onBeforeInstall);
+      window.removeEventListener('appinstalled', onInstalled);
+    };
+  }, []);
+
+  const handleInstallPwa = async () => {
+    if (!deferredInstallPrompt) return;
+    deferredInstallPrompt.prompt();
+    const { outcome } = await deferredInstallPrompt.userChoice;
+    if (outcome === 'accepted') {
+      showToast('Đã cài đặt Cow IOC về màn hình chính!');
+    }
+    setDeferredInstallPrompt(null);
+  };
+
+  // Phím tắt toàn cục Ctrl+K / Cmd+K mở Command Palette tìm nhanh bò / camera / bản đồ
+  useEffect(() => {
+    const handleGlobalKey = (e: KeyboardEvent) => {
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
+        e.preventDefault();
+        setIsCommandOpen((prev) => !prev);
+      }
+    };
+    window.addEventListener('keydown', handleGlobalKey);
+    return () => window.removeEventListener('keydown', handleGlobalKey);
+  }, []);
 
   // ☀️ / 🌙 Chế độ Sáng / Tối (Light / Dark mode)
   const [theme, setTheme] = useState<'dark' | 'light'>(() => {
@@ -205,17 +276,42 @@ export default function App() {
 
   const criticalAlertsCount = alerts.filter(a => a.severity === 'critical' && a.status !== 'treated').length;
 
+  // 🔒 NẾU CHƯA ĐĂNG NHẬP: HIỂN THỊ MÀN HÌNH ĐĂNG NHẬP (TÀI KHOẢN: admin / Sumo@123)
+  if (!authState.isAuthenticated) {
+    return (
+      <LoginScreen
+        onLoginSuccess={(user) => {
+          setAuthState({ isAuthenticated: true, user });
+          showToast(`👋 Chào mừng Quản trị viên [${user.username}] đã đăng nhập thành công!`);
+        }}
+      />
+    );
+  }
+
   // Nếu đang ở chế độ Admin Live Studio (Sumo Admin Tool riêng biệt)
   if (isAdminStudio) {
     return (
       <AdminLiveStudioView
         onDispatchAction={showToast}
+        onBackToClientWeb={() => {
+          setIsAdminStudio(false);
+          if (typeof window !== 'undefined') {
+            const url = new URL(window.location.href);
+            url.searchParams.delete('admin');
+            url.searchParams.delete('studio');
+            window.history.replaceState({}, '', url.toString());
+          }
+        }}
+        onNavigateToView={(view: MainNavView) => {
+          setIsAdminStudio(false);
+          handleSelectView(view);
+        }}
       />
     );
   }
 
   return (
-    <div className={`h-screen w-screen flex flex-col ${theme === 'light' ? 'theme-light bg-[#f1f5f9] text-[#0f172a]' : 'theme-dark bg-[#07090e] text-[#f5f5f5]'} overflow-hidden select-none relative font-sans`}>
+    <div className={`h-[100dvh] w-screen flex flex-col ${theme === 'light' ? 'theme-light bg-[#f1f5f9] text-[#0f172a]' : 'theme-dark bg-[#121212] text-neutral-100'} overflow-hidden select-none relative font-sans`}>
       
       {/* 🎬 1. Intro Screen */}
       {isIntroActive && (
@@ -230,6 +326,12 @@ export default function App() {
         isMenuOpen={isMenuOpen}
         onOpenIntro={() => setIsIntroActive(true)}
         onNavigateToView={handleSelectView}
+        authUser={authState.user}
+        onLogout={handleLogout}
+        onOpenCommandPalette={() => setIsCommandOpen(true)}
+        onOpenReIdModal={() => setIsReIdModalOpen(true)}
+        canInstallPwa={Boolean(deferredInstallPrompt)}
+        onInstallPwa={handleInstallPwa}
       />
 
       {/* 🖥️ 3. Vùng Làm Việc Chính kèm Thanh Menu Bên Trái */}
@@ -245,7 +347,7 @@ export default function App() {
         />
 
         {/* Khu vực hiển thị trung tâm tương ứng với từng view */}
-        <main className={`flex-1 flex flex-col overflow-hidden relative min-w-0 ${theme === 'light' ? 'bg-[#f0f2f5]' : 'bg-[#07090e]'}`}>
+        <main className={`flex-1 flex flex-col overflow-hidden relative min-w-0 ${theme === 'light' ? 'bg-[#f0f2f5]' : 'bg-[#121212]'}`}>
           
           <div className="flex-1 flex overflow-hidden relative min-w-0">
             {/* GROUP 1: VẬN HÀNH TRẠI */}
@@ -281,6 +383,24 @@ export default function App() {
               />
             )}
 
+            {activeView === 'video_wall_barn' && (
+              <BarnMistingCamView
+                theme={theme}
+                onDispatchAction={showToast}
+              />
+            )}
+
+            {activeView === 'video_wall_corridor' && (
+              <CorridorAiCamView
+                theme={theme}
+                onDispatchAction={showToast}
+                onSelectCow={(cowId) => {
+                  setSelectedCowId(cowId);
+                  handleSelectView('cow_health');
+                }}
+              />
+            )}
+
             {/* HỒ SƠ SỨC KHỎE (TRA CỨU BỆNH THEO MÃ BÒ ĐƠN GIẢN, TRỰC QUAN) */}
             {(activeView === 'cow_health' || activeView === 'cow_profile' || activeView === 'vet_command') && (
               <CowHealthView
@@ -312,9 +432,17 @@ export default function App() {
         </main>
       </div>
 
+      {/* 📱 Mobile Bottom Navigation Bar (chỉ hiện trên màn hình < md) */}
+      <MobileBottomNav
+        activeView={activeView}
+        onSelectView={handleSelectView}
+        alertsCount={criticalAlertsCount}
+        theme={theme}
+      />
+
       {/* 🔔 Floating Action Toast Pill */}
       {toastMessage && (
-        <div className="fixed bottom-12 left-1/2 -translate-x-1/2 z-50 max-w-2xl px-4 py-2.5 rounded-xl bg-[#141824]/95 backdrop-blur-md border border-amber-500/50 text-white text-xs shadow-[0_10px_35px_rgba(0,0,0,0.85)] flex items-center gap-3 animate-in fade-in slide-in-from-bottom-3 duration-200">
+        <div className="fixed bottom-20 md:bottom-12 left-1/2 -translate-x-1/2 z-50 max-w-[92vw] md:max-w-2xl px-4 py-2.5 rounded-xl bg-[#181818]/95 backdrop-blur-md border border-[#333333] text-white text-xs shadow-[0_10px_35px_rgba(0,0,0,0.85)] flex items-center gap-3 animate-in fade-in slide-in-from-bottom-3 duration-200">
           <CheckCircle2 className="w-4 h-4 text-amber-400 shrink-0" />
           <span className="font-mono text-neutral-200 leading-snug">{toastMessage}</span>
         </div>
@@ -325,6 +453,28 @@ export default function App() {
         isOpen={isAddDeviceOpen}
         onClose={() => setIsAddDeviceOpen(false)}
         onAddDevice={handleAddDevice}
+      />
+
+      {/* 🔎 Corso-style Command Palette (Ctrl+K) */}
+      <CommandPalette
+        isOpen={isCommandOpen}
+        onClose={() => setIsCommandOpen(false)}
+        onSelectView={handleSelectView}
+        onSelectCow={(cowId) => setSelectedCowId(cowId)}
+        onDispatchToast={showToast}
+        theme={theme}
+      />
+
+      {/* 🧬 Real YOLO26s Coat-Pattern Re-ID Modal */}
+      <ReIdIdentifyModal
+        isOpen={isReIdModalOpen}
+        onClose={() => setIsReIdModalOpen(false)}
+        onOpenCowProfile={(cowId) => {
+          setSelectedCowId(cowId);
+          handleSelectView('cow_health');
+        }}
+        onDispatchToast={showToast}
+        theme={theme}
       />
 
       

@@ -1,10 +1,11 @@
-import React, { useEffect } from 'react';
+import React, { useEffect, useState } from 'react';
 import { 
   LayoutGrid, 
   Grid2X2, 
   Video, 
   Network, 
   ChevronRight,
+  ChevronDown,
   X,
   Warehouse,
   Disc,
@@ -13,7 +14,9 @@ import {
   Tag,
   Thermometer,
   Sliders,
-  Radio
+  Radio,
+  Droplets,
+  ScanSearch
 } from 'lucide-react';
 
 export type MainNavView = 
@@ -22,6 +25,8 @@ export type MainNavView =
   | 'housing_barn'
   | 'milking_barn'
   | 'video_wall'
+  | 'video_wall_barn'
+  | 'video_wall_corridor'
   | 'cow_health'
   // THÚ Y & ĐÀN BÒ (Yêu cầu 1 & 3)
   | 'vet_command'
@@ -72,6 +77,23 @@ export default function SidebarDrawer({
   theme = 'dark'
 }: SidebarDrawerProps) {
   const isLight = theme === 'light';
+  const [isVideoWallExpanded, setIsVideoWallExpanded] = useState<boolean>(() => {
+    return (
+      activeView === 'video_wall' ||
+      activeView === 'video_wall_barn' ||
+      activeView === 'video_wall_corridor'
+    );
+  });
+
+  useEffect(() => {
+    if (
+      activeView === 'video_wall' ||
+      activeView === 'video_wall_barn' ||
+      activeView === 'video_wall_corridor'
+    ) {
+      setIsVideoWallExpanded(true);
+    }
+  }, [activeView]);
 
   // Close drawer on Escape key (mobile / responsive UX)
   useEffect(() => {
@@ -155,6 +177,12 @@ export default function SidebarDrawer({
   // Helper to determine if item is active
   const isItemActive = (item: NavItemConfig): boolean => {
     if (activeView === item.id) return true;
+    if (
+      item.id === 'video_wall' &&
+      (activeView === 'video_wall_barn' || activeView === 'video_wall_corridor')
+    ) {
+      return true;
+    }
     if (item.aliases && item.aliases.includes(activeView as string)) return true;
     return false;
   };
@@ -178,141 +206,153 @@ export default function SidebarDrawer({
         />
       )}
 
-      {/* Main Sidebar Container */}
+      {/* Main Sidebar Container (Kestrel Matte Charcoal w-60) */}
       <aside
-        className={`fixed lg:relative top-0 bottom-0 left-0 z-50 lg:z-20 h-full ${isLight ? 'bg-white border-r border-slate-200 text-slate-800' : 'bg-[#0f1013] border-r border-[#24252a] text-white'} transition-all duration-300 ease-in-out select-none shrink-0 flex flex-col overflow-hidden shadow-2xl lg:shadow-none ${
-          isOpen ? 'w-80 opacity-100 translate-x-0' : 'w-0 opacity-0 -translate-x-full lg:translate-x-0 pointer-events-none border-r-0'
+        className={`fixed lg:relative top-0 bottom-0 left-0 z-50 lg:z-20 h-full ${isLight ? 'bg-white border-r border-slate-200 text-slate-800' : 'bg-[#171717] border-r border-[#262626] text-neutral-200'} transition-all duration-200 ease-out select-none shrink-0 flex flex-col overflow-hidden shadow-2xl lg:shadow-none ${
+          isOpen ? 'w-60 opacity-100 translate-x-0' : 'w-0 opacity-0 -translate-x-full lg:translate-x-0 pointer-events-none border-r-0'
         }`}
       >
-        <div className="w-80 h-full flex flex-col justify-between overflow-hidden shrink-0">
+        <div className="w-60 h-full flex flex-col justify-between overflow-hidden shrink-0">
           
-          {/* 1. TOP HEADER: Navigation Title & Live Pulse */}
-          <div className={`p-3.5 border-b ${isLight ? 'bg-slate-50 border-slate-200' : 'bg-[#131418] border-[#24252a]'} flex items-center justify-between shrink-0`}>
-            <div className="flex items-center gap-2.5">
-              <span className="w-2 h-2 rounded-full bg-emerald-400" />
-              <div>
-                <span className={`text-xs font-semibold ${isLight ? 'text-slate-900' : 'text-white'} block`}>
-                  Trung tâm điều hành
-                </span>
-                <span className={`text-xs ${isLight ? 'text-slate-500' : 'text-neutral-400'} leading-none block mt-0.5`}>
-                  Camera AI giám sát đàn bò
-                </span>
-              </div>
+          {/* 1. TOP COMPACT WORKSPACE LABEL */}
+          <div className={`px-3.5 h-11 border-b ${isLight ? 'bg-slate-50 border-slate-200' : 'bg-[#171717] border-[#262626]'} flex items-center justify-between shrink-0`}>
+            <div className="flex items-center gap-2 min-w-0">
+              <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 shrink-0" />
+              <span className={`text-[12.5px] font-medium truncate ${isLight ? 'text-slate-800' : 'text-neutral-200'}`}>
+                Trang trại TH · AI
+              </span>
             </div>
 
-            {/* Mobile close button */}
             {onClose && (
               <button
                 onClick={onClose}
-                className="lg:hidden p-1.5 rounded text-neutral-400 hover:text-white bg-white/[0.04] hover:bg-white/[0.08] transition-all cursor-pointer"
+                className="lg:hidden p-1 rounded text-neutral-400 hover:text-white hover:bg-white/[0.06] transition-colors cursor-pointer"
                 title="Đóng menu"
               >
-                <X className="w-4 h-4" />
+                <X className="w-3.5 h-3.5" />
               </button>
             )}
           </div>
 
-          {/* 2. SCROLLABLE NAVIGATION LIST WITH 4 GROUPS */}
-          <div className="flex-1 overflow-y-auto px-3 py-3 space-y-4 scrollbar-thin scrollbar-thumb-white/10 scrollbar-track-transparent">
+          {/* 2. ULTRA-CLEAN SINGLE-LINE NAVIGATION LIST */}
+          <div className="flex-1 overflow-y-auto px-2.5 py-3 space-y-5 scrollbar-thin scrollbar-thumb-white/10 scrollbar-track-transparent">
             {navGroups.map((group) => (
-              <div key={group.id} className="space-y-1.5">
-                
-                {/* Group Section Header */}
-                <div className="px-2 pt-1 pb-1 flex items-center justify-between">
-                  <div className="flex items-center gap-1.5">
-                    <span className={`text-xs font-medium ${isLight ? 'text-slate-500' : 'text-neutral-400'}`}>
-                      {group.groupTitle}
-                    </span>
-                  </div>
-                  <span className={`text-[11px] font-medium px-1.5 py-0.5 rounded ${isLight ? 'bg-slate-100 border border-slate-200 text-slate-600' : 'bg-[#363636] border border-[#666666] text-neutral-300'}`}>
-                    {group.groupTag}
+              <div key={group.id} className="space-y-1">
+                <div className="px-2.5 pb-1">
+                  <span className={`text-[11px] font-medium ${isLight ? 'text-slate-500' : 'text-neutral-500'}`}>
+                    {group.groupTitle}
                   </span>
                 </div>
 
-                {/* Group Menu Items */}
-                <div className="space-y-1">
+                <div className="space-y-0.5">
                   {group.items.map((item) => {
                     const active = isItemActive(item);
                     const IconComponent = item.icon;
+                    const isVideoWall = item.id === 'video_wall';
 
                     return (
-                      <button
-                        key={item.id}
-                        onClick={() => handleItemClick(item.id)}
-                        className={`w-full p-2.5 rounded text-left flex items-center justify-between transition-all cursor-pointer relative group border ${
-                          active ? (isLight ? 'bg-emerald-50 text-emerald-900 border-emerald-300 shadow-xs translate-x-0.5 font-semibold' : 'bg-[#38383e] text-white border-2 border-[#71717a] shadow-md translate-x-0.5') : (isLight ? 'bg-slate-50/70 hover:bg-slate-100 text-slate-700 hover:text-slate-900 border-slate-200/60 hover:border-slate-300' : 'bg-[#141518]/70 hover:bg-[#202126] text-neutral-400 hover:text-white border border-transparent hover:border-[#2e3037]')
-                        }`}
-                      >
-                        {/* Active Left Indicator Bar */}
-                        {active && (
-                          <div className={`absolute left-0 top-2 bottom-2 w-1 ${isLight ? 'bg-emerald-500' : 'bg-[#9ca3af]'} rounded-r`} />
-                        )}
-
-                        {/* Icon & Label */}
-                        <div className="flex items-center gap-2.5 min-w-0 pr-2">
-                          <div 
-                            className={`w-7 h-7 rounded flex items-center justify-center shrink-0 transition-colors ${
-                              active ? (isLight ? 'bg-emerald-500 text-white shadow-sm font-bold' : 'bg-white text-black shadow-sm font-bold') : (isLight ? 'bg-white text-slate-500 border border-slate-200 group-hover:text-slate-900 group-hover:border-slate-300' : 'bg-transparent text-neutral-400 border border-white/[0.06] group-hover:text-white group-hover:border-white/[0.12]')
-                            }`}
-                          >
-                            <IconComponent className="w-3.5 h-3.5 stroke-[2]" />
-                          </div>
-
-                          <div className="min-w-0 flex-1">
-                            <div className={`text-[12.5px] font-semibold ${active ? (isLight ? 'text-emerald-950 font-bold' : 'text-white') : (isLight ? 'text-slate-800 group-hover:text-slate-900' : 'text-white')} truncate notranslate`} translate="no">
+                      <div key={item.id} className="space-y-0.5">
+                        <button
+                          onClick={() => {
+                            if (isVideoWall) {
+                              setIsVideoWallExpanded((prev) => !prev);
+                              return;
+                            }
+                            handleItemClick(item.id);
+                          }}
+                          className={`w-full px-2.5 py-2 rounded-md text-left flex items-center justify-between gap-2 transition-colors cursor-pointer ${
+                            active
+                              ? (isLight ? 'bg-slate-100 text-slate-900 font-medium' : 'bg-[#262626] text-neutral-100 font-medium')
+                              : (isLight ? 'text-slate-600 hover:bg-slate-50 hover:text-slate-900' : 'text-neutral-400 hover:bg-[#1f1f1f] hover:text-neutral-200')
+                          }`}
+                          title={item.subtitle}
+                          aria-expanded={isVideoWall ? isVideoWallExpanded : undefined}
+                        >
+                          <div className="flex items-center gap-2.5 min-w-0">
+                            <IconComponent className={`w-4 h-4 shrink-0 stroke-[1.75] ${active ? (isLight ? 'text-slate-900' : 'text-neutral-100') : (isLight ? 'text-slate-400' : 'text-neutral-500')}`} />
+                            <span className="text-[13px] truncate notranslate" translate="no">
                               {item.title}
-                            </div>
-                            <div className={`text-[11px] ${active ? (isLight ? 'text-emerald-700' : 'text-neutral-300') : (isLight ? 'text-slate-500 group-hover:text-slate-700' : 'text-neutral-400')} truncate mt-0.5 leading-tight notranslate`} translate="no">
-                              {item.subtitle}
-                            </div>
-                          </div>
-                        </div>
-
-                        {/* Right: Badge / Chevron */}
-                        <div className="flex items-center gap-1.5 shrink-0">
-                          {item.badge && (
-                            <span 
-                              className={`px-1.5 py-0.5 rounded text-[11px] font-mono leading-none font-semibold ${
-                                active
-                                  ? (isLight ? 'bg-emerald-100 text-emerald-800 border border-emerald-300' : 'bg-[#27272a] text-neutral-200 border border-[#52525b]')
-                                  : (isLight ? 'bg-slate-100 text-slate-700 border border-slate-200' : 'bg-[#18191d] text-neutral-400 border border-[#28292f]')
-                              }`}
-                            >
-                              {item.badge}
                             </span>
-                          )}
-                          <ChevronRight 
-                            className={`w-3.5 h-3.5 transition-transform ${
-                              active ? (isLight ? 'text-emerald-600 translate-x-0.5' : 'text-neutral-200 translate-x-0.5') : (isLight ? 'text-slate-400 group-hover:text-slate-600' : 'text-neutral-600 group-hover:text-neutral-400')
-                            }`} 
-                          />
-                        </div>
+                          </div>
 
-                      </button>
+                          <div className="flex items-center gap-1.5 shrink-0">
+                            {item.badge && item.id === 'video_wall' && alertsCount > 0 ? (
+                              <span className={`px-1.5 py-0.5 rounded text-[10.5px] font-mono tabular-nums shrink-0 ${isLight ? 'bg-rose-50 text-rose-700' : 'bg-[#3a1f24] text-rose-300'}`}>
+                                {alertsCount}
+                              </span>
+                            ) : item.badge && (item.id === 'housing_barn' || item.id === 'milking_barn') ? (
+                              <span className={`text-[11px] font-mono tabular-nums shrink-0 ${isLight ? 'text-slate-400' : 'text-neutral-500'}`}>
+                                {item.id === 'housing_barn' ? '24' : '6'}
+                              </span>
+                            ) : null}
+
+                            {isVideoWall && (
+                              isVideoWallExpanded
+                                ? <ChevronDown className={`w-3.5 h-3.5 ${isLight ? 'text-slate-500' : 'text-neutral-400'}`} />
+                                : <ChevronRight className={`w-3.5 h-3.5 ${isLight ? 'text-slate-400' : 'text-neutral-500'}`} />
+                            )}
+                          </div>
+                        </button>
+
+                        {/* 2 mục con xổ xuống của Giám Sát Đa Kênh */}
+                        {isVideoWall && isVideoWallExpanded && (
+                          <div className={`ml-4 pl-2.5 py-1 space-y-0.5 border-l ${isLight ? 'border-slate-200' : 'border-[#2f2f35]'}`}>
+                            <button
+                              type="button"
+                              onClick={() => handleItemClick('video_wall_barn')}
+                              className={`w-full px-2.5 py-1.5 rounded-md text-left flex items-center gap-2 transition-colors cursor-pointer ${
+                                activeView === 'video_wall_barn'
+                                  ? (isLight ? 'bg-cyan-50 text-cyan-900 font-medium border border-cyan-200' : 'bg-cyan-500/15 text-cyan-200 font-medium border border-cyan-500/30')
+                                  : (isLight ? 'text-slate-600 hover:bg-slate-50 hover:text-slate-900' : 'text-neutral-400 hover:bg-[#1f1f1f] hover:text-neutral-200')
+                              }`}
+                              title="Khoanh vùng ô van phun sương tự động khi có bò vào ô"
+                            >
+                              <Droplets className={`w-3.5 h-3.5 shrink-0 ${activeView === 'video_wall_barn' ? (isLight ? 'text-cyan-700' : 'text-cyan-300') : (isLight ? 'text-slate-400' : 'text-neutral-500')}`} />
+                              <div className="min-w-0">
+                                <div className="text-[12.5px] leading-tight truncate">Cam Chuồng</div>
+                                <div className={`text-[10.5px] leading-tight truncate ${isLight ? 'text-slate-400' : 'text-neutral-500'}`}>
+                                  Phun sương tự động
+                                </div>
+                              </div>
+                            </button>
+
+                            <button
+                              type="button"
+                              onClick={() => handleItemClick('video_wall_corridor')}
+                              className={`w-full px-2.5 py-1.5 rounded-md text-left flex items-center gap-2 transition-colors cursor-pointer ${
+                                activeView === 'video_wall_corridor'
+                                  ? (isLight ? 'bg-amber-50 text-amber-900 font-medium border border-amber-200' : 'bg-amber-500/15 text-amber-200 font-medium border border-amber-500/30')
+                                  : (isLight ? 'text-slate-600 hover:bg-slate-50 hover:text-slate-900' : 'text-neutral-400 hover:bg-[#1f1f1f] hover:text-neutral-200')
+                              }`}
+                              title="Nhận diện bệnh và định danh chính xác từng cá thể bò"
+                            >
+                              <ScanSearch className={`w-3.5 h-3.5 shrink-0 ${activeView === 'video_wall_corridor' ? (isLight ? 'text-amber-700' : 'text-amber-300') : (isLight ? 'text-slate-400' : 'text-neutral-500')}`} />
+                              <div className="min-w-0">
+                                <div className="text-[12.5px] leading-tight truncate">Cam Hành Lang</div>
+                                <div className={`text-[10.5px] leading-tight truncate ${isLight ? 'text-slate-400' : 'text-neutral-500'}`}>
+                                  Nhận diện bệnh & định danh
+                                </div>
+                              </div>
+                            </button>
+                          </div>
+                        )}
+                      </div>
                     );
                   })}
                 </div>
-
               </div>
             ))}
           </div>
 
-          {/* 3. BOTTOM FOOTER: Hardware PoE & Network Health */}
-          <div className={`p-3 border-t ${isLight ? 'bg-slate-50 border-slate-200' : 'bg-[#131418] border-[#24252a]'} shrink-0 space-y-2`}>
-            <div className={`p-2 rounded ${isLight ? 'bg-white border-slate-200 text-slate-700' : 'bg-[#18191d] border border-[#28292f]'} text-xs font-mono space-y-1`}>
-              <div className="flex items-center justify-between text-neutral-400">
-                <span>Hạ Tầng Nguồn:</span>
-                <strong className={isLight ? "text-slate-900 font-bold" : "text-white"}>Cat6 PoE</strong>
-              </div>
-              <div className="flex items-center justify-between text-neutral-400">
-                <span>Hệ Thống Camera AI:</span>
-                <span className={isLight ? "text-slate-900 font-bold" : "text-white font-bold"}>100% Hoạt Động</span>
-              </div>
+          {/* 3. QUIET FOOTER */}
+          <div className={`px-3.5 py-3 border-t ${isLight ? 'bg-slate-50 border-slate-200' : 'bg-[#171717] border-[#262626]'} shrink-0 space-y-1.5`}>
+            <div className="flex items-center justify-between text-[11px] font-mono tabular-nums">
+              <span className={isLight ? 'text-slate-500' : 'text-neutral-500'}>Hạ tầng PoE</span>
+              <span className={isLight ? 'text-emerald-700' : 'text-emerald-400'}>100% online</span>
             </div>
-
-            <div className="px-1 flex items-center justify-between text-xs text-neutral-400">
-              <span>Giám Sát Bò Sữa AI</span>
-              <span>2026</span>
+            <div className="flex items-center justify-between text-[11px] font-mono tabular-nums">
+              <span className={isLight ? 'text-slate-500' : 'text-neutral-500'}>Re-ID Model</span>
+              <span className={isLight ? 'text-slate-700' : 'text-neutral-300'}>YOLO26s · 256D</span>
             </div>
           </div>
 

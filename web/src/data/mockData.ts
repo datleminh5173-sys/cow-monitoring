@@ -184,15 +184,15 @@ export const initialAlerts: CowAlert[] = [
       condition: 'Viêm Kẽ Móng Kép (Digital Dermatitis M2) & Áp Xe Gót Móng',
       beforeNotes: 'Tổn thương loét sâu 3cm tại kẽ móng chân sau phải, móng bở tẽ đôi, bò không dám tì lực.',
       afterNotes: 'Đã gọt tỉa phẳng móng, khử trùng bôi cồn sát khuẩn Oxytetracycline và dán guốc gỗ nâng cao 2.5cm.',
-      beforePhotoUrl: '/media/hardware/colorvu_bullet.jpg',
-      afterPhotoUrl: '/media/hardware/colorvu_bullet.jpg',
+      beforePhotoUrl: '/media/real_cbvd_1.jpg',
+      afterPhotoUrl: '/media/sample_4in1.jpg',
       technicianName: 'KTV Chăm Sóc Móng: Đặng Văn Long',
       dateProcessed: '22/10/2026'
     },
     draftingGateStatus: 'pending',
     status: 'pending',
     assignedVet: 'BS. Lê Minh Tuấn (Ca 1)',
-    snapshotUrl: '/media/real_model_cbvd100_ai.mp4',
+    snapshotUrl: '/media/real_cbvd_1.jpg',
     videoSnippetUrl: '/media/real_model_cbvd100_ai.mp4'
   },
   {
@@ -227,7 +227,7 @@ export const initialAlerts: CowAlert[] = [
     status: 'acknowledged',
     assignedVet: 'BS. Hoàng Văn Nam',
     treatmentNotes: 'Đã gạt cổng cách ly tự động sang Chuồng Thú Y T-02 lúc 08:30',
-    snapshotUrl: '/media/real_model_cbvd100_ai.mp4',
+    snapshotUrl: '/media/sample_4in1.jpg',
     videoSnippetUrl: '/media/real_model_cbvd100_ai.mp4'
   },
   {
@@ -252,7 +252,7 @@ export const initialAlerts: CowAlert[] = [
     status: 'dispatched',
     assignedVet: 'BS. Lê Minh Tuấn (Ca 1)',
     treatmentNotes: 'Đang truyền Calci Borogluconate tĩnh mạch tại chuồng',
-    snapshotUrl: '/media/demo_behavior.mp4',
+    snapshotUrl: '/media/sample_full_barn_detected.jpg',
     videoSnippetUrl: '/media/demo_behavior.mp4'
   },
   {
