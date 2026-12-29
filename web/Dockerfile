@@ -1,4 +1,4 @@
-# Multi-stage Dockerfile for Cow Monitoring Dashboard
+# Multi-stage Dockerfile for Cow Monitoring IOC Dashboard
 FROM node:20-alpine AS builder
 
 WORKDIR /app
@@ -8,13 +8,20 @@ RUN npm ci
 COPY . .
 RUN npm run build
 
-# Stage 2: Serve with Nginx Alpine
-FROM nginx:alpine
+# Stage 2: Lightweight Node server with SPA fallback, HTTP 206 Range, SSE sync hub & API proxy
+FROM node:20-alpine AS runner
 
-COPY --from=builder /app/dist /usr/share/nginx/html
-COPY nginx.conf /etc/nginx/conf.d/default.conf
+WORKDIR /app
+ENV NODE_ENV=production
+ENV PORT=5174
+ENV HOST=0.0.0.0
 
-EXPOSE 80
+COPY --from=builder /app/dist ./dist
+COPY server.mjs ./server.mjs
 
-CMD ["nginx", "-g", "daemon off;"]
+EXPOSE 5174
 
+HEALTHCHECK --interval=30s --timeout=5s --start-period=10s --retries=3 \
+  CMD wget -qO- http://127.0.0.1:5174/api/health || exit 1
+
+CMD ["node", "server.mjs"]

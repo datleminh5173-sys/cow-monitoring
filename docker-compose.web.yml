@@ -1,5 +1,3 @@
-version: '3.8'
-
 services:
   cow-monitoring-web:
     build:
@@ -8,6 +6,19 @@ services:
     container_name: cow-monitoring-web
     restart: always
     ports:
-      - "80:80"
-      # Hoặc đổi thành "8080:80" nếu cổng 80 của VPS đang dùng cho việc khác
-
+      - "5174:5174"
+    environment:
+      - PORT=5174
+      - HOST=0.0.0.0
+      - AI_UPSTREAM_HOST=host.docker.internal
+      - AI_UPSTREAM_PORT=8090
+      - CAM_UPSTREAM_HOST=host.docker.internal
+      - CAM_UPSTREAM_PORT=8554
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:5174/api/health"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
