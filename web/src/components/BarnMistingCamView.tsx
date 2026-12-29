@@ -211,17 +211,6 @@ export default function BarnMistingCamView({ theme = 'light', onDispatchAction }
 
           <button
             type="button"
-            onClick={() => setShowZones((v) => !v)}
-            className={`px-3 py-1.5 rounded-lg text-[12px] font-medium border flex items-center gap-1.5 cursor-pointer transition-colors ${
-              isLight ? 'bg-white text-slate-700 border-slate-200 hover:bg-slate-50' : 'bg-[#232323] text-neutral-200 border-[#333333] hover:bg-[#2a2a2a]'
-            }`}
-          >
-            {showZones ? <Eye className="w-3.5 h-3.5" /> : <EyeOff className="w-3.5 h-3.5" />}
-            <span>{showZones ? 'Hiện ô van' : 'Ẩn ô van'}</span>
-          </button>
-
-          <button
-            type="button"
             onClick={() => setIsSimulating((v) => !v)}
             className={`px-3 py-1.5 rounded-lg text-[12px] font-medium border flex items-center gap-1.5 cursor-pointer transition-colors ${
               isSimulating
@@ -283,106 +272,6 @@ export default function BarnMistingCamView({ theme = 'light', onDispatchAction }
               <span className="text-white/50">|</span>
               <span className="text-white/80">{activeCam.location}</span>
             </div>
-
-            <div className="camera-hud absolute top-3 right-3 px-2.5 py-1 rounded-md text-[11px] font-mono pointer-events-none z-20">
-              Nhấn trực tiếp vào ô để thử bò vào/ra
-            </div>
-
-            {/* Pre-drawn Misting Valve Zone Overlays */}
-            {showZones &&
-              zones.map((z) => {
-                const spraying = isValveOn(z);
-                const selected = selectedZoneId === z.id;
-                return (
-                  <button
-                    key={z.id}
-                    type="button"
-                    onClick={() => {
-                      setSelectedZoneId(z.id);
-                      toggleZoneOccupancy(z.id);
-                    }}
-                    style={{
-                      left: `${z.x}%`,
-                      top: `${z.y}%`,
-                      width: `${z.w}%`,
-                      height: `${z.h}%`,
-                      backgroundColor: spraying
-                        ? 'rgba(6, 182, 212, 0.24)'
-                        : z.occupied
-                          ? 'rgba(245, 158, 11, 0.16)'
-                          : 'rgba(15, 23, 42, 0.14)',
-                    }}
-                    className={`absolute rounded-lg border-2 transition-all duration-300 cursor-pointer text-left flex flex-col justify-between p-2 group z-10 ${
-                      spraying
-                        ? 'border-cyan-300 shadow-[0_0_24px_rgba(34,211,238,0.45),inset_0_0_32px_rgba(165,243,252,0.3)]'
-                        : z.occupied
-                          ? 'border-amber-300 border-dashed'
-                          : 'border-white/55 border-dashed hover:border-white'
-                    } ${selected ? 'ring-2 ring-white/80' : ''}`}
-                    title="Nhấn để bật/tắt trạng thái có bò trong ô"
-                  >
-                    {/* Subtle mist droplet animation layer when spraying */}
-                    {spraying && (
-                      <div
-                        aria-hidden="true"
-                        className="pointer-events-none absolute inset-0 rounded-md opacity-45 animate-pulse"
-                        style={{
-                          backgroundImage:
-                            'radial-gradient(circle at 20% 25%, rgba(224,242,254,0.8) 0 2px, transparent 3px), radial-gradient(circle at 60% 40%, rgba(224,242,254,0.75) 0 2px, transparent 3px), radial-gradient(circle at 80% 70%, rgba(224,242,254,0.7) 0 2px, transparent 3px), radial-gradient(circle at 35% 75%, rgba(224,242,254,0.75) 0 2px, transparent 3px)',
-                        }}
-                      />
-                    )}
-
-                    {/* Zone Header Badge */}
-                    <div className="relative z-10 flex items-center justify-between gap-1 w-full">
-                      <span
-                        className="px-1.5 py-0.5 rounded text-[10px] font-mono font-bold tracking-wide"
-                        style={{
-                          backgroundColor: spraying ? '#0891b2' : 'rgba(15,23,42,0.78)',
-                          color: '#ffffff',
-                        }}
-                      >
-                        {z.valveCode}
-                      </span>
-                      <span
-                        className="px-1.5 py-0.5 rounded text-[10px] font-medium flex items-center gap-1"
-                        style={{
-                          backgroundColor: spraying ? 'rgba(8,145,178,0.92)' : 'rgba(15,23,42,0.72)',
-                          color: spraying ? '#ecfeff' : '#e2e8f0',
-                        }}
-                      >
-                        {spraying ? (
-                          <>
-                            <Droplets className="w-3 h-3" />
-                            <span>ĐANG PHUN</span>
-                          </>
-                        ) : (
-                          <span>Chờ</span>
-                        )}
-                      </span>
-                    </div>
-
-                    {/* Zone Footer Info */}
-                    <div className="relative z-10 flex items-end justify-between gap-1 w-full">
-                      <div
-                        className="px-1.5 py-0.5 rounded text-[10px] font-medium truncate"
-                        style={{ backgroundColor: 'rgba(15,23,42,0.76)', color: '#f8fafc' }}
-                      >
-                        {z.label}
-                      </div>
-                      <div
-                        className="px-1.5 py-0.5 rounded text-[10px] font-mono tabular-nums shrink-0"
-                        style={{
-                          backgroundColor: z.occupied ? 'rgba(217,119,6,0.9)' : 'rgba(15,23,42,0.7)',
-                          color: '#ffffff',
-                        }}
-                      >
-                        {z.cowCount} bò · {z.tempC}°C
-                      </div>
-                    </div>
-                  </button>
-                );
-              })}
           </div>
 
           {/* KPI Strip */}

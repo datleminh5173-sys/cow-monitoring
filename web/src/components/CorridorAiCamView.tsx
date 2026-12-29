@@ -240,41 +240,6 @@ export default function CorridorAiCamView({
               <span className="text-white/50">|</span>
               <span className="text-white/80">{activeCam.location}</span>
             </div>
-
-            {camBoxes.map((d) => {
-              const isCrit = d.severity === 'critical';
-              const isWarn = d.severity === 'warning';
-              const focused = focusedDetId === d.id;
-              const borderCol = isCrit ? '#fb7185' : isWarn ? '#fbbf24' : '#34d399';
-              const badgeBg = isCrit ? '#be123c' : isWarn ? '#b45309' : '#047857';
-
-              return (
-                <button
-                  key={d.id}
-                  type="button"
-                  onClick={() => {
-                    setFocusedDetId(d.id);
-                    onDispatchAction?.(`Đang theo dõi cá thể ${d.cowId} · ${d.scoreLabel}`);
-                  }}
-                  style={{
-                    left: `${d.box.x}%`,
-                    top: `${d.box.y}%`,
-                    width: `${d.box.w}%`,
-                    height: `${d.box.h}%`,
-                    borderColor: borderCol,
-                    backgroundColor: focused ? 'rgba(255,255,255,0.08)' : 'transparent',
-                  }}
-                  className="absolute border-2 rounded-md cursor-pointer transition-all z-10 flex flex-col justify-start items-start"
-                >
-                  <span
-                    style={{ backgroundColor: badgeBg, color: '#ffffff' }}
-                    className="px-1.5 py-0.5 text-[10px] font-mono font-bold rounded-br-md shadow"
-                  >
-                    {d.cowId} · {d.confidence}%
-                  </span>
-                </button>
-              );
-            })}
           </div>
 
           {/* Info strip */}
